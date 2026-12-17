@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Payload Connector Simulator</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 60rem; margin: 0 auto; padding: 1rem; color: #1a1a1a; }
+      [role='note'] { border: 1px solid #b45309; background: #fffbeb; padding: 0.5rem 1rem; border-radius: 4px; }
+      code { font: 14px/1.5 ui-monospace, monospace; word-break: break-all; }
+      table { border-collapse: collapse; }
+      td, th { border: 1px solid #ccc; padding: 0.25rem 0.5rem; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <div role="note"><strong>Links are unsigned here.</strong> The simulator does not sign MAVLink 2 frames; real deployments must sign their links.</div>
+    <h1>Payload Connector Simulator</h1>
+    <p id="release"></p>
+    <h2>HEARTBEAT</h2>
+    <div id="heartbeat">Loading the MAVLink library…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
