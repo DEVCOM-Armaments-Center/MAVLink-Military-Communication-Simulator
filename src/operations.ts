@@ -5,7 +5,7 @@ import type { Fields } from './codec.ts';
 import { type Command, deviceFunction } from './device.ts';
 import {
   type Operation, type State, type Stop, type Traits,
-  conflicts, initialState, outcome, precondition, stopReached, transitional, undoes, undone,
+  conflicts, initialState, outcome, precondition, protectionRemoved, protectiveOf, stopReached, transitional, undoes, undone,
 } from './lifecycle.ts';
 import type { DeviceBehaviour, DeviceOutcome } from './project.ts';
 import type { RequestRecord } from './records.ts';
@@ -81,7 +81,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
         // After a failure the function reports the state actually observed: where it was before.
         if (result === 'faults') fn.health = 'FAULT';
         setState(before.get(c)!, 'REQUEST', requesterOf(op));
-        if (outstanding.includes(op)) end(op, { stage: 'FAILED', result: failure(result, !!op.stop) });
+        if (outstanding.includes(op)) end(op, { stage: 'FAILED', result: failure(result, !!(op.stop ?? protectiveOf(op.operation, traits))) });
       }
       settleStops();
     },
@@ -109,7 +109,11 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
       const cause = { stage: 'CANCELLED', result: 'PREEMPTED', preempting: { system: 0, component: 0, source } };
       for (const o of [...outstanding]) {
         if (!outstanding.includes(o)) continue;
-        if (!o.stop) {
+        const removes = protectiveOf(o.operation, traits);
+        if (removes) {
+          // Completes as a stop does when the change leaves the function where it asks; otherwise the device answers it.
+          if (protectionRemoved(removes, state)) end(o, SUCCESS);
+        } else if (!o.stop) {
           device.withdraw(o);
           end(o, cause); // ended by a change it did not make
         } else if (!o.joined && undone(o.stop, state)) {
@@ -131,6 +135,14 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
   }
 
   function operate(op: Op) {
+    const removes = protectiveOf(op.operation, traits);
+    if (removes) {
+      if (protectionRemoved(removes, counted())) return out.status(op, { ...SUCCESS, rule: RULES.protective });
+      // Refused only when busy; availability and health never refuse it. shortcut: no constraints or inhibitions without a catalogue (ticket 15).
+      if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE', rule: RULES.protective });
+      accept(op);
+      return device.send(op.operation, op);
+    }
     const pre = precondition(op.operation, counted(), traits, outstanding.length > 0);
     if (pre === 'already') return out.status(op, { ...SUCCESS, rule: RULES.lifecycle }); // already in that state: nothing changes
     if (pre === 'wrong-state') return out.status(op, { stage: 'REJECTED', result: 'WRONG_STATE' });

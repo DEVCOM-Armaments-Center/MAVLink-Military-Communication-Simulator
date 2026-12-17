@@ -21,7 +21,8 @@
         "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" }
       }
     },
-    "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } }
+    "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
@@ -31,6 +32,7 @@
     "selector": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "0 selects every current entry; 65535 is reserved and refused." },
     "logicalId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "0 is the wildcard selector and 65535 is reserved." },
     "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
+    "landedState": { "enum": ["MAV_LANDED_STATE_UNDEFINED", "MAV_LANDED_STATE_ON_GROUND", "MAV_LANDED_STATE_IN_AIR", "MAV_LANDED_STATE_TAKEOFF", "MAV_LANDED_STATE_LANDING"] },
     "payloadManager": {
       "type": "object",
       "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them.",
@@ -179,6 +181,16 @@
           "items": {
             "type": "object", "required": ["atMs", "bitsPerSecond"], "additionalProperties": false,
             "properties": { "atMs": { "type": "integer", "minimum": 0 }, "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" } }
+          }
+        },
+        "landedStates": {
+          "type": "array",
+          "description": "The vehicle's landed state changes, at virtual times.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "landedState"],
+            "additionalProperties": false,
+            "properties": { "atMs": { "type": "integer", "minimum": 0 }, "landedState": { "$ref": "#/$defs/landedState" } }
           }
         },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }

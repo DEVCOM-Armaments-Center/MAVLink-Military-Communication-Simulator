@@ -10,6 +10,11 @@ export interface Project {
   /** bitsPerSecond: the link speed used for every transfer time (engine.ts DEFAULT_BPS when absent). */
   connector: { kind: 'direct'; bitsPerSecond?: number };
   deviceBehaviours?: DeviceBehaviour[];
+  /**
+   * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
+   * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
+   */
+  landedState?: string;
 }
 
 /** How the Device behind one function answers each operation, and what it does by itself. */
@@ -74,6 +79,8 @@ export interface Scenario {
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
   linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
+  /** The vehicle's landed state changes, at virtual times. */
+  landedStates?: { atMs: number; landedState: string }[];
   checkpoints?: Checkpoint[];
 }
 

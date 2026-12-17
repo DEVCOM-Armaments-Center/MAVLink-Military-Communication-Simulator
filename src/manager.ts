@@ -5,7 +5,7 @@
 import { REPORT_UNCERTAINTY_USEC, utcUsec } from './clock.ts';
 import { type Fields, endpoint, enumValue, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
-import { type State, keptCurrent, traitsOf } from './lifecycle.ts';
+import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import { type Ending, type Op, functionOperations } from './operations.ts';
 import { processRequest } from './processing.ts';
@@ -79,8 +79,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
       availability: s.availability, activation_state: s.state, health: s.health, data_quality: 'NOT_APPLICABLE',
       change_source: s.changeSource, change_requester_system_id: s.changeRequester.system, change_requester_component_id: s.changeRequester.component,
-      // shortcut: a self-activating function reports UNKNOWN; ticket 10 brings its self_activation.
-      self_activation: fn.traits.flags.has('SELF_ACTIVATING') ? 'UNKNOWN' : 'DISABLED',
+      self_activation: selfActivation(s.state, fn.traits),
     }, rule);
     const generation = ++fn.generation;
     io.after(RENEW_MS, () => {
@@ -114,7 +113,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       op.record.status = fields;
       if (!['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(e.stage)) op.record.finalMs ??= io.now;
     }
-    send(fields, op.source, e.rule ?? ruleFor(e, op));
+    send(fields, op.source, e.rule ?? ruleFor(e, op, fn?.traits));
   };
   /** A status goes to the packet source of the request it answers. */
   const send = (fields: Fields, to: Op['source'], rule: Rule) =>
@@ -199,10 +198,11 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 }
 
 /** The rule behind a status that names none. */
-function ruleFor(e: Ending, op: Op): Rule {
+function ruleFor(e: Ending, op: Op, traits?: Traits): Rule {
   if (e.result === 'PREEMPTED') return RULES.preempted;
   if (e.result === 'WRONG_STATE') return RULES.lifecycle;
   if (e.stage === 'REJECTED') return RULES.processingOrder;
+  if (traits && protectiveOf(op.operation, traits)) return RULES.protective;
   return op.stop ? RULES.stop : RULES.operation;
 }
 

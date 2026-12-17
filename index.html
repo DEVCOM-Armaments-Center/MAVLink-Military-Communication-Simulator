@@ -35,6 +35,8 @@
       .fresh.current { background: #dcfce7; color: #166534; }
       .fresh.stale, .fresh.unknown-age, .fresh.missing { background: #fee2e2; color: #991b1b; }
       .kept { color: #92400e; font-weight: 600; }
+      .attention { color: #991b1b; font-weight: 600; }
+      .caution { color: #92400e; font-weight: 600; }
       .requests { padding-left: 1.25rem; margin: 0; }
       .badge { display: inline-block; padding: 0 0.5rem; border: 1px solid #1d4ed8; border-radius: 4px; color: #1d4ed8; font-size: 14px; font-weight: 600; }
       #refusals li { color: #991b1b; }
@@ -59,6 +61,13 @@
       <label>Link speed <select id="link">
         <option value="1200">1200 bit/s</option><option value="2400">2400 bit/s</option><option value="9600">9600 bit/s</option>
         <option value="57600">57600 bit/s</option><option value="115200">115200 bit/s</option>
+      </select></label>
+      <label title="A setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives.">Vehicle landed state <select id="landed">
+        <option value="MAV_LANDED_STATE_UNDEFINED">Not reported</option>
+        <option value="MAV_LANDED_STATE_ON_GROUND">On the ground</option>
+        <option value="MAV_LANDED_STATE_TAKEOFF">Takeoff</option>
+        <option value="MAV_LANDED_STATE_IN_AIR">In the air</option>
+        <option value="MAV_LANDED_STATE_LANDING">Landing</option>
       </select></label>
       <span id="time" aria-live="polite"></span>
     </div>

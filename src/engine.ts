@@ -64,11 +64,21 @@ export const DEFAULT_BPS = 57600;
 /** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
 export const BITS_PER_BYTE = 10;
 
+/**
+ * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
+ * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
+ */
+export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
+  (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
+
 export function run(project: Project, scenario: Scenario): Result {
   const refused = refusals(project);
   if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
-  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
+  const parties: Party[] = [
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+  ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;

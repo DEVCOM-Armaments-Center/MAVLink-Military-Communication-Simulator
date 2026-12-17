@@ -8,6 +8,7 @@ import { traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
+import { shownWith } from './protective.ts';
 import { RULES } from './rules.ts';
 
 export interface ManagerBelief {
@@ -37,7 +38,8 @@ const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
-export function client(decl: ClientDecl): Party {
+/** `landedState` gives the vehicle's MAV_LANDED_STATE entry name at a virtual time, or undefined while none is reported. */
+export function client(decl: ClientDecl, landedState: (nowMs: number) => string | undefined = () => undefined): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
@@ -78,7 +80,11 @@ export function client(decl: ClientDecl): Party {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
-      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, { ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs) }])),
+      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
+        const state = view(states[`${key}/${fk}`] ?? {}, nowMs);
+        const flags = f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | ');
+        return [fk, { ...f, state: { ...state, ...shownWith(state, traitsOf(flags, f.activationPattern), landedState(nowMs)) } }];
+      })),
     }])),
     start() {},
     act(action: ClientAction, io) {

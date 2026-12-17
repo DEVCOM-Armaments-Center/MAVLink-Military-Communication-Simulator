@@ -29,6 +29,14 @@ export const initialState = (t: Traits): State => (canReportArmed(t) ? 'DISARMED
 export const stopOf = (op: Operation, t: Traits | undefined): Stop | undefined =>
   (op === 'DISARM' || op === 'DEACTIVATE') && !t?.flags.has('PROTECTIVE') ? op : undefined;
 
+/**
+ * PAYLOAD_STATE.self_activation: a SELF_ACTIVATING function may activate without a further request
+ * from ARMED, or from INACTIVE if it cannot be armed. A function without the flag always reports DISABLED.
+ * shortcut: every arming enables it; none releases only on command.
+ */
+export const selfActivation = (state: State, t: Traits) =>
+  !t.flags.has('SELF_ACTIVATING') ? 'DISABLED' : state === 'UNKNOWN' ? 'UNKNOWN' : state === (canReportArmed(t) ? 'ARMED' : 'INACTIVE') ? 'ENABLED' : 'DISABLED';
+
 /** The conditions under which the Payload Manager keeps PAYLOAD_STATE current, and a Client keeps it in view. */
 export function keptCurrent(state: State, t: Traits): boolean {
   if (t.flags.has('SELF_ACTIVATING')) return true;
@@ -59,6 +67,13 @@ export function outcome(op: Operation, t: Traits, before: State): State {
 /** Whether a stop already has what it asks for: DISARMED or COMPLETED for a disarm, any resting state for a deactivate. */
 export const stopReached = (stop: Stop, state: State) =>
   (stop === 'DISARM' ? ['DISARMED', 'COMPLETED'] : ['DISARMED', 'ARMED', 'INACTIVE', 'COMPLETED']).includes(state);
+
+/** A generic DISARM or DEACTIVATE of a function that advertises PROTECTIVE: it removes a protection, so it is not a stop. */
+export const protectiveOf = (op: Operation, t: Traits): Stop | undefined =>
+  (op === 'DISARM' || op === 'DEACTIVATE') && t.flags.has('PROTECTIVE') ? op : undefined;
+
+/** Whether a protective disarm or deactivate already has what it asks for: as a stop, except that COMPLETED may still hold its arming. */
+export const protectionRemoved = (kind: Stop, state: State) => (kind === 'DISARM' ? state === 'DISARMED' : stopReached(kind, state));
 
 /** Whether an operation still on the device could undo a stop. */
 export const undoes = (stop: Stop, op: Operation) => op === 'ACTIVATE' || (stop === 'DISARM' && op === 'ARM');
@@ -93,7 +108,6 @@ export function precondition(op: Operation, state: State, t: Traits, othersOutst
     }
     default:
       // A disarm or deactivate of a protective function is accepted in any state.
-      // shortcut: its other step-13 limits (busy, constraint, ACTIVE inhibition) arrive with ticket 10.
       return 'met';
   }
 }

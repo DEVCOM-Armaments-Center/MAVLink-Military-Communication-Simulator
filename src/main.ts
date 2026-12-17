@@ -1,6 +1,6 @@
 import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json';
 import { check } from './checkpoints.ts';
-import { type LogEntry, type Result, run } from './engine.ts';
+import { type LogEntry, type Result, landedStateAt, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
@@ -37,6 +37,7 @@ const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
 const linkSelect = $('link') as HTMLSelectElement;
+const landedSelect = $('landed') as HTMLSelectElement;
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
 let scenario: Scenario;
@@ -87,9 +88,9 @@ function renderRequirements() {
   }));
 }
 
-/** The visitor acts as a Client's operator, or changes the link speed: the run is replayed with that change at the playhead. */
+/** The visitor acts as a Client's operator, or changes the link speed or landed state: the run is replayed with that change at the playhead. */
 type Untimed<T> = T extends unknown ? Omit<T, 'atMs'> : never;
-function operate(action: Untimed<ClientAction> | { bitsPerSecond: number }) {
+function operate(action: Untimed<ClientAction> | { bitsPerSecond: number } | { landedState: string }) {
   const atMs = Math.round(playhead);
   const wasPlaying = playing;
   start({
@@ -98,6 +99,8 @@ function operate(action: Untimed<ClientAction> | { bitsPerSecond: number }) {
     untilMs: Math.max(scenario.untilMs, atMs + 15000),
     ...('bitsPerSecond' in action
       ? { linkSpeeds: [...(scenario.linkSpeeds ?? []), { atMs, bitsPerSecond: action.bitsPerSecond }] }
+      : 'landedState' in action
+      ? { landedStates: [...(scenario.landedStates ?? []), { atMs, landedState: action.landedState }] }
       : { actions: [...(scenario.actions ?? []), { atMs, ...action } as ClientAction] }),
     checkpoints: [], // the specification's checkpoints no longer describe this run
   }, atMs);
@@ -158,6 +161,7 @@ function summary(e: LogEntry): string {
 function render() {
   linkSelect.value = String(linkAt(playhead));
   $('time').textContent = `${(playhead / 1000).toFixed(3)} s of ${(result.endMs / 1000).toFixed(1)} s virtual time`;
+  landedSelect.value = landedStateAt(examples.get(exampleSelect.value)!, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const shown = result.log.slice(0, visible());
 
   // Sequence diagram: one column per party, one row per message.
@@ -225,6 +229,7 @@ const VERBS: Record<string, [string, string]> = {
   ACTIVATE: ['PAYLOAD_OPERATION_ACTIVATE', 'Activate'], DEACTIVATE: ['PAYLOAD_OPERATION_DEACTIVATE', 'Deactivate'],
   RESET: ['PAYLOAD_OPERATION_RESET', 'Reset'], SELF_TEST: ['PAYLOAD_OPERATION_RUN_SELF_TEST', 'Run self-test'],
 };
+const FLAGS_RULE = 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_CAPABILITY_FLAGS';
 function renderBeliefs(beliefs: Record<string, any>) {
   const sections = result.parties.filter((p) => p.role === 'Client').map((c) => {
     const managers = Object.entries(beliefs[c.id] ?? {}) as [string, ManagerBelief][];
@@ -236,8 +241,10 @@ function renderBeliefs(beliefs: Record<string, any>) {
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
         const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
         const [payloadId, functionId] = fk.split('/').map(Number);
+        // A disarm or deactivate of a protective function removes a protection: it is not a stop.
+        const removes = (op: string) => f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE') && /_(DISARM|DEACTIVATE)$/.test(op);
         const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
-          .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
+          .map(([op, verb]) => el('button', { type: 'button', textContent: removes(op) ? `${verb} (removes a protection, not a stop)` : verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
         const stream = (intervalUs?: number) => () => operate({ client: c.id, command: intervalUs === undefined
           ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
           : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
@@ -247,11 +254,18 @@ function renderBeliefs(beliefs: Record<string, any>) {
           el('button', { type: 'button', textContent: 'Stream state every 100 ms', onclick: stream(100000) }),
           el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
         );
+        // How a protective or self-activating function is shown, from its state and the vehicle's landed state.
+        const flagged = [
+          ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'attention' }, `Needs attention: ${s.attention}`)] : []),
+          ...(s.caution && s.caution !== 'none' ? [el('p', { className: 'caution' }, `Caution: ${s.caution}`)] : []),
+          ...(s.mayActivate ? [el('p', {}, 'Able to activate without a request')] : []),
+        ];
+        if (flagged.length) flagged.at(-1)!.append(' ', el('a', { href: FLAGS_RULE, textContent: 'Read the rule' }));
         body.push(el('div', { className: 'function' },
           el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
             ...(s.freshness === 'missing' ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
-          kept,
+          kept, ...flagged,
           el('div', { className: 'controls' }, ...buttons),
         ));
       }
@@ -271,6 +285,7 @@ try {
   await mavlinkReady();
   exampleSelect.onchange = load;
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
+  landedSelect.onchange = () => operate({ landedState: landedSelect.value });
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
