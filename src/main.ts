@@ -3,7 +3,8 @@ import { check } from './checkpoints.ts';
 import { type LogEntry, type Result, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
-import type { Project, Scenario } from './project.ts';
+import type { ClientAction, Project, Scenario } from './project.ts';
+import { DEFAULT_BPS } from './engine.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
@@ -34,6 +35,7 @@ const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
+const linkSelect = $('link') as HTMLSelectElement;
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
 let scenario: Scenario;
@@ -64,19 +66,27 @@ function start(s: Scenario, at = 0) {
   render();
 }
 
-/** The visitor acts as a Client's operator: the run is replayed with that request added at the playhead. */
-function operate(client: string, payloadId: number, functionId: number, operation: string) {
+/** The visitor acts as a Client's operator, or changes the link speed: the run is replayed with that change at the playhead. */
+type Untimed<T> = T extends unknown ? Omit<T, 'atMs'> : never;
+function operate(action: Untimed<ClientAction> | { bitsPerSecond: number }) {
   const atMs = Math.round(playhead);
   const wasPlaying = playing;
   start({
     ...scenario,
     name: `${scenario.name.replace(/ \(your requests\)$/, '')} (your requests)`,
     untilMs: Math.max(scenario.untilMs, atMs + 15000),
-    actions: [...(scenario.actions ?? []), { atMs, client, operation, payloadId, functionId }],
+    ...('bitsPerSecond' in action
+      ? { linkSpeeds: [...(scenario.linkSpeeds ?? []), { atMs, bitsPerSecond: action.bitsPerSecond }] }
+      : { actions: [...(scenario.actions ?? []), { atMs, ...action } as ClientAction] }),
     checkpoints: [], // the specification's checkpoints no longer describe this run
   }, atMs);
   setPlaying(wasPlaying);
 }
+
+/** The link speed at the playhead. */
+const linkAt = (ms: number) =>
+  (scenario.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
+  ?? examples.get(exampleSelect.value)!.connector.bitsPerSecond ?? DEFAULT_BPS;
 
 const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
 
@@ -119,11 +129,13 @@ function summary(e: LogEntry): string {
     const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
   }
+  if (e.name === 'STATUSTEXT') return `STATUSTEXT(${f.text})`;
   if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
   return e.name;
 }
 
 function render() {
+  linkSelect.value = String(linkAt(playhead));
   $('time').textContent = `${(playhead / 1000).toFixed(3)} s of ${(result.endMs / 1000).toFixed(1)} s virtual time`;
   const shown = result.log.slice(0, visible());
 
@@ -204,7 +216,16 @@ function renderBeliefs(beliefs: Record<string, any>) {
         const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
         const [payloadId, functionId] = fk.split('/').map(Number);
         const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
-          .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate(c.id, payloadId, functionId, op) }));
+          .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
+        const stream = (intervalUs?: number) => () => operate({ client: c.id, command: intervalUs === undefined
+          ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
+          : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
+        buttons.push(
+          el('button', { type: 'button', textContent: 'Query state', onclick: stream() }),
+          el('button', { type: 'button', textContent: 'Stream state every 1 s', onclick: stream(1000000) }),
+          el('button', { type: 'button', textContent: 'Stream state every 100 ms', onclick: stream(100000) }),
+          el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
+        );
         body.push(el('div', { className: 'function' },
           el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
@@ -228,6 +249,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
 try {
   await mavlinkReady();
   exampleSelect.onchange = load;
+  linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
