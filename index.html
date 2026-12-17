@@ -36,6 +36,8 @@
       .fresh.stale, .fresh.unknown-age, .fresh.missing { background: #fee2e2; color: #991b1b; }
       .kept { color: #92400e; font-weight: 600; }
       .requests { padding-left: 1.25rem; margin: 0; }
+      .badge { display: inline-block; padding: 0 0.5rem; border: 1px solid #1d4ed8; border-radius: 4px; color: #1d4ed8; font-size: 14px; font-weight: 600; }
+      #refusals li { color: #991b1b; }
     </style>
   </head>
   <body>
@@ -72,6 +74,10 @@
         <div id="detail">Loading the MAVLink library…</div>
       </section>
     </div>
+    <section aria-labelledby="requirements-heading">
+      <h2 id="requirements-heading">What the payload must implement</h2>
+      <div id="requirements"></div>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

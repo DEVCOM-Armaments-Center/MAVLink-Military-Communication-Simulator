@@ -5,6 +5,7 @@ import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
 import { DEFAULT_BPS } from './engine.ts';
+import type { Rule } from './rules.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
@@ -63,7 +64,27 @@ function start(s: Scenario, at = 0) {
   playhead = at;
   selected = visible() - 1;
   setPlaying(false);
+  renderRequirements();
   render();
+}
+
+/** The refusals of an invalid Project, or what each Payload Manager must implement; factual costs only, no RAM estimates. */
+function renderRequirements() {
+  const rule = (r: Rule) => [' ', el('a', { href: r.href, textContent: 'Read the rule' }), ...(r.reading ? [' ', el('em', { textContent: '(simulator’s reading)', title: r.reading })] : [])];
+  if (result.refusals.length) {
+    return $('requirements').replaceChildren(
+      el('p', { textContent: 'This configuration is refused before simulation, because the specification forbids it:' }),
+      el('ul', { id: 'refusals' }, ...result.refusals.map((r) => el('li', {}, r.text, ...rule(r.rule)))),
+    );
+  }
+  $('requirements').replaceChildren(...Object.entries(result.tiers).map(([id, tier]) => {
+    const own = result.requirements.filter((r) => r.manager === id);
+    const groups = [...new Set(own.map((r) => r.group))];
+    return el('section', {},
+      el('h3', {}, result.parties.find((p) => p.id === id)?.name ?? id, ' ', el('span', { className: 'badge' }, tier)),
+      ...groups.flatMap((g) => [el('h4', { textContent: g }), el('ul', {}, ...own.filter((r) => r.group === g).map((r) => el('li', {}, r.text, ...rule(r.rule))))]),
+    );
+  }));
 }
 
 /** The visitor acts as a Client's operator, or changes the link speed: the run is replayed with that change at the playhead. */
