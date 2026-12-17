@@ -29,8 +29,9 @@ for (const { file, key, doc } of folder('examples')) {
   if (!validate(file, doc, 'project')) continue;
   examples.set(key, doc);
   try {
-    run(doc, { name: 'free run', untilMs: 10000 });
-    console.log(`ok: ${file} runs`);
+    const { refusals } = run(doc, { name: 'free run', untilMs: 10000 });
+    for (const r of refusals) errors.push(`${file}: refused: ${r.text}`);
+    console.log(`${refusals.length ? 'REFUSED' : 'ok'}: ${file} runs`);
   } catch (e) {
     errors.push(`${file}: the engine failed: ${e.stack}`);
   }
