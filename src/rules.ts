@@ -15,6 +15,10 @@ const RUNTIME_ONLY =
   'with UNSUPPORTED and sends PAYLOAD_CATALOGUE_STATUS with state UNAVAILABLE, its real definition manifest digest, ' +
   'zero catalogue revision and CRC, and unknown payload and function counts.';
 
+const RESOURCE_ID =
+  'The simulator’s reading of a point the specification does not settle: without metadata nothing assigns resource_id. ' +
+  'A Runtime-only Payload Manager here gives each function’s resource its function_id, a stable nonzero value.';
+
 export const RULES = {
   heartbeat: { text: 'HEARTBEAT describes the Payload Manager component, not the functions behind it.', href: `${GP}#payload-manager-payloads-and-functions` },
   announce: { text: 'The Payload Manager sends PAYLOAD_CATALOGUE_STATUS and each function’s PAYLOAD_INFO after startup and whenever they change.', href: `${GP}#discovery`, reading: RUNTIME_ONLY },
@@ -32,5 +36,7 @@ export const RULES = {
   repeat: { text: 'A repeat under a recorded key is never executed again: it is answered from the record.', href: `${GP}#repeated-requests-and-records` },
   lifecycle: { text: 'Each generic operation is accepted only in the states its lifecycle precondition lists; one already in the state it leads to completes with SUCCESS.', href: `${GP}#lifecycle-preconditions` },
   stop: { text: 'A stop is never refused because of the function’s condition, is always attempted on the device, and completes once the function is in the state it asks for.', href: `${GP}#stops` },
+  resourceQuery: { text: 'An accepted query is answered with one PAYLOAD_RESOURCE for every matching current resource.', href: `${GP}#querying-and-streaming-reports`, reading: RESOURCE_ID },
+  resourceChange: { text: 'One unit is one future activation. A unit leaves the count once it cannot be used again, however the operation ended, and only a new replenishment_epoch replenishes the resource.', href: `${GP}#operations`, reading: RESOURCE_ID },
   preempted: { text: 'An operation that a stop, or another change of the function’s state, ends reports CANCELLED with PREEMPTED and names the cause.', href: `${GP}#stops` },
 } satisfies Record<string, Rule>;

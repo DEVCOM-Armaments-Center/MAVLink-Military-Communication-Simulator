@@ -41,17 +41,21 @@ export function keptCurrent(state: State, t: Traits): boolean {
 export const transitional = (op: Operation): State | undefined =>
   ({ ARM: 'ARMING', ACTIVATE: 'ACTIVATING', DEACTIVATE: 'DEACTIVATING' } as const)[op as 'ARM'];
 
-/** The state a successful operation leaves the function in. */
-export function outcome(op: Operation, t: Traits, before: State): State {
+/** The state a function with nothing going on rests in. `spent`: its last unit is gone, so it has nothing left to do. */
+export const resting = (t: Traits, armed: boolean, spent: boolean): State =>
+  // After its last unit a function stays ARMED until it is disarmed, and only then reports COMPLETED.
+  // shortcut: a protective function reports COMPLETED at once; ticket 10 brings that exception.
+  armed ? 'ARMED' : spent ? 'COMPLETED' : initialState(t);
+
+/** The state a successful operation leaves the function in. `spent`: its last unit is gone. */
+export function outcome(op: Operation, t: Traits, before: State, spent = false): State {
   switch (op) {
     case 'ARM': return 'ARMED';
-    case 'DISARM': return 'DISARMED';
+    case 'DISARM': return resting(t, false, spent);
     case 'DEACTIVATE': return canReportArmed(t) ? 'ARMED' : 'INACTIVE';
     case 'ACTIVATE':
       if (t.pattern === 'CONTINUOUS') return 'ACTIVE';
-      // shortcut: a SINGLE item is spent and a MULTIPLE function never runs out; ticket 09 brings units.
-      if (t.pattern === 'SINGLE') return 'COMPLETED';
-      return canReportArmed(t) ? 'ARMED' : 'INACTIVE';
+      return resting(t, canReportArmed(t), spent);
     default: return before; // RESET and RUN_SELF_TEST change no lifecycle state
   }
 }

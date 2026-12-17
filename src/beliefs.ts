@@ -54,3 +54,19 @@ export function view(b: StateBelief, nowMs: number) {
   if (!kept || (kept === r && shown.freshness === 'current')) return shown;
   return { ...shown, keptInView: { activationState: kept.activation_state, freshness: freshness(kept, nowMs) } };
 }
+
+/** Takes in a received PAYLOAD_RESOURCE: the newest report is held, by the same ordering as PAYLOAD_STATE. */
+export const observeResource = (held: Fields | undefined, r: Fields): Fields => (newer(r as Report, held as Report | undefined) ? r : held!);
+
+/** What the belief panel shows of a function's PAYLOAD_RESOURCE, with its own freshness. XML PAYLOAD_RESOURCE. */
+export function resourceView(r: Fields | undefined, nowMs: number) {
+  if (!r) return { freshness: 'missing' as const, available: false };
+  const count = (n: unknown) => (n === 0xffffffff ? 'unknown' : (n as number));
+  const fresh = freshness(r as Report, nowMs);
+  return {
+    resourceState: r.resource_state as string, remaining: count(r.remaining_count), capacity: count(r.capacity),
+    replenishmentEpoch: r.replenishment_epoch as number, freshness: fresh,
+    // A missing, stale, or age-unknown resource report is never treated as available.
+    available: r.resource_state === 'AVAILABLE' && fresh === 'current',
+  };
+}

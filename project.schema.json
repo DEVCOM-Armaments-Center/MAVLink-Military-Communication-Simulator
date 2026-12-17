@@ -107,7 +107,31 @@
             "additionalProperties": false,
             "properties": {
               "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
-              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." }
+              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." },
+              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." }
+            }
+          }
+        },
+        "resource": {
+          "type": "object",
+          "description": "The units behind a SINGLE or MULTIPLE function. One unit is one future activation.",
+          "required": ["capacity"],
+          "additionalProperties": false,
+          "properties": {
+            "capacity": { "type": "integer", "minimum": 1, "maximum": 4294967294, "description": "Units loaded at the start and after each replenishment, for a MULTIPLE function. A SINGLE function always has one, and a MULTIPLE function with no resource declared has one." },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "The Device's units change without a request.",
+                "required": ["atMs", "change", "changeSource"],
+                "additionalProperties": false,
+                "properties": {
+                  "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
+                  "change": { "enum": ["unit-spent", "replenished"], "description": "unit-spent: one unit is gone, which also settles a unit whose fate was unknown. replenished: the resource is loaded to its capacity under a new replenishment epoch, and a fault of the Device is cleared with it." },
+                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when the change moves the function's state." }
+                }
+              }
             }
           }
         },

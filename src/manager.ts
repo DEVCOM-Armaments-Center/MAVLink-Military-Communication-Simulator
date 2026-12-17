@@ -16,6 +16,7 @@ import { type Rule, RULES } from './rules.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
+const UINT32_MAX = 0xffffffff;
 /** PAYLOAD_STATE validity, and its renewal at intervals of at most half of it, as GP's Non-Safe State Kept Current draws them. */
 export const VALID_MS = 3000;
 export const RENEW_MS = 1000;
@@ -57,6 +58,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
     ops: undefined as unknown as ReturnType<typeof functionOperations>,
     seq: 0, generation: 0, renewUntil: -1, kept: false,
+    resourceSeq: 0,
   })));
   type Fn = (typeof functions)[number];
   const find = (payloadId: number, functionId: number) => functions.find(({ p, f }) => p.payloadId === payloadId && f.functionId === functionId);
@@ -94,6 +96,19 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     else if (fn.kept || io.now < fn.renewUntil) fn.renewUntil = io.now + 3 * VALID_MS;
     fn.kept = kept;
     reportState(fn, RULES.stateChange);
+  };
+
+  /** One new PAYLOAD_RESOURCE observation. It is not renewed as PAYLOAD_STATE is: without a stream rule it goes stale. */
+  const reportResource = (fn: Fn, rule: Rule) => {
+    const u = fn.ops.units;
+    if (!u || !fn.traits.flags.has('RESOURCE')) return;
+    io.send('PAYLOAD_RESOURCE', {
+      ...clock(), instance_epoch: instanceEpoch, report_sequence: ++fn.resourceSeq, valid_for_msec: VALID_MS,
+      time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, replenishment_epoch: u.epoch,
+      remaining_count: u.known ? u.remaining : UINT32_MAX, capacity: u.capacity,
+      payload_id: fn.p.payloadId, function_id: fn.f.functionId, resource_id: fn.f.functionId, ...ids,
+      resource_state: !u.known ? 'UNKNOWN' : u.remaining ? 'AVAILABLE' : 'EXHAUSTED',
+    }, rule);
   };
 
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
@@ -150,11 +165,14 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     start(own) {
       io = own;
       for (const fn of functions) {
-        fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn) });
+        fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn), unitsChanged: () => reportResource(fn, RULES.resourceChange) });
         fn.kept = keptCurrent(fn.ops.fn.state, fn.traits);
         fn.renewUntil = fn.kept ? Infinity : -1;
         for (const ev of fn.behaviour?.events ?? []) {
           io.after(ev.atMs, () => fn.ops.event(short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
+        }
+        for (const ev of fn.behaviour?.resource?.events ?? []) {
+          io.after(ev.atMs, () => fn.ops.unitsEvent(ev.change, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
         }
       }
       io.after(STARTUP_MS, () => {
@@ -183,6 +201,10 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE) {
         ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
         for (const fn of matches) reportState(fn, RULES.stateQuery);
+      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_RESOURCE) {
+        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
+        // Request parameter 3 selects the resource_id, which here is the function_id.
+        for (const fn of matches) if (!m.param4 || m.param4 === fn.f.functionId) reportResource(fn, RULES.resourceQuery);
       } else {
         ack(mavlink20.MAV_RESULT_UNSUPPORTED, RULES.unsupported);
       }

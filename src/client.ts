@@ -1,6 +1,6 @@
 // The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
-import { type Report, type StateBelief, observe, view } from './beliefs.ts';
+import { type Report, type StateBelief, observe, observeResource, resourceView, view } from './beliefs.ts';
 import { utcUsec } from './clock.ts';
 import { type Fields, display, endpoint, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
@@ -29,6 +29,8 @@ export interface FunctionBelief {
   capabilityFlags: string;
   /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
   state?: ReturnType<typeof view>;
+  /** PAYLOAD_RESOURCE as the Client shows it, for a function that advertises RESOURCE. */
+  resource?: ReturnType<typeof resourceView>;
 }
 
 /** How long a request stays valid, from its stamp. */
@@ -41,6 +43,7 @@ export function client(decl: ClientDecl): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
+  const resources: Record<string, Fields> = {}; // the newest PAYLOAD_RESOURCE, keyed alike
   const SESSION = 7; // shortcut: one fixed session per run; restarts and multiple Clients (tickets 08, 11) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
@@ -58,7 +61,10 @@ export function client(decl: ClientDecl): Party {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
-      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, { ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs) }])),
+      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, {
+        ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs),
+        ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], nowMs) } : {}),
+      }])),
     }])),
     start() {},
     act(action: ClientAction, io) {
@@ -117,6 +123,10 @@ export function client(decl: ClientDecl): Party {
           capabilityFlags: f.capability_flags as string,
         };
         if (isNew) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE, [m.payload_id, m.function_id]);
+        if (isNew && m.capability_flags & mavlink20.PAYLOAD_CAPABILITY_FLAGS_RESOURCE) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_RESOURCE, [m.payload_id, m.function_id]);
+      } else if (m._name === 'PAYLOAD_RESOURCE') {
+        const k = `${key}/${m.payload_id}/${m.function_id}`;
+        if (known.functions[`${m.payload_id}/${m.function_id}`]) resources[k] = observeResource(resources[k], named(m));
       } else if (m._name === 'PAYLOAD_STATE') {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];
