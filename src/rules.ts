@@ -41,5 +41,6 @@ export const RULES = {
   instanceChanges: { text: 'A replaced payload takes a greater instance_epoch; a restarted Payload Manager takes a new manager_epoch and new instance epochs, and holds no records.', href: `${GP}#instance-changes` },
   restart: { text: 'After a restart the Payload Manager takes a new manager_epoch, restarts report_sequence, and announces PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO; the instance epochs change, so each function’s PAYLOAD_STATE is reported again.', href: `${PM}#runtime-changes` },
   replaced: { text: 'A request the replaced instance accepted, or that had passed steps 1 to 12, ends FAILED with STALE_INSTANCE and is never carried out on the replacement, which is announced with a greater instance_epoch.', href: `${GP}#instance-changes` },
+  reinstall: { text: 'A restart may discard stream rules: a Client that detects one through manager_epoch reinstalls the rules it needs.', href: `${GP}#querying-and-streaming-reports` },
   probe: { text: 'A Client that sees a new instance_epoch it cannot show as current probes with operation NONE, which step 6 rejects without effect, so that the status names the current epoch.', href: `${GP}#instance-changes` },
 } satisfies Record<string, Rule>;

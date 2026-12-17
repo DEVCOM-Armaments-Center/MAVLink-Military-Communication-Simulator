@@ -184,5 +184,10 @@ export function streams(host: StreamHost) {
     },
     /** The link's capacity changed: suspend or resume rules. */
     capacityChanged: rebalance,
+    /** A restart discards every rule and its schedule (ticket 08). */
+    discard() {
+      rules.length = 0;
+      timers.clear();
+    },
   };
 }
