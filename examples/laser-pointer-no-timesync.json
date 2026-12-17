@@ -1,0 +1,33 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Laser pointer, Client without TIMESYNC",
+  "description": "The laser pointer's beam behind a Payload Manager with a monotonic clock only, and a Client that runs no TIMESYNC exchanges, so that it has no usable time basis.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "clock": "monotonic",
+      "payloads": [
+        {
+          "payloadId": 1,
+          "label": "Laser pointer",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Beam",
+              "type": "PAYLOAD_FUNCTION_TYPE_LASER_POINTER",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190, "timesync": false }],
+  "connector": { "kind": "direct" }
+}

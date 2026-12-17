@@ -1,7 +1,7 @@
 // The Payload Manager's processing order for PAYLOAD_OPERATION_REQUEST, steps 1 to 12.
 // Step 13, the function's condition, belongs to the operations it checks (operations.ts).
 // GP #processing-order, with the stop exceptions of GP #stops.
-import { TOLERANCE_MS, msOfUtc } from './clock.ts';
+import { type ManagerClock, TOLERANCE_MS } from './clock.ts';
 import type { Fields } from './codec.ts';
 import { type Operation, type Stop, type Traits, stopOf } from './lifecycle.ts';
 import type { RequestRecord } from './records.ts';
@@ -11,6 +11,7 @@ export interface Context {
   systemId: number;
   componentId: number;
   nowMs: number;
+  clock: ManagerClock;
   /** The function's current description and instance, or undefined when it does not exist. */
   lookup(payloadId: number, functionId: number): { traits: Traits; instanceEpoch: bigint; descriptorRevision: number } | undefined;
   records: {
@@ -73,11 +74,12 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   // 9. Freshness. A stop is rejected only when its lifetime has demonstrably ended.
   const valid = r.valid_for_msec as number;
   const lifetime = Math.min(valid, 60000);
-  const evaluable = r.time_basis === 'UNIX_UTC' && r.request_time_usec !== 0n; // trusted UTC on both sides
-  const stampedMs = evaluable ? msOfUtc(r.request_time_usec as bigint) : NaN;
+  // A time estimated for another instance's clock cannot be placed on this one; only a stop gets this far with one.
+  const otherInstance = r.time_basis === 'INSTANCE_MONOTONIC' && r.instance_epoch !== fn.instanceEpoch;
+  const stampedMs = otherInstance ? undefined : ctx.clock.stampedMs(r);
   if (stop) {
-    if (!valid || (evaluable && stampedMs <= ctx.nowMs + TOLERANCE_MS && ctx.nowMs > stampedMs + lifetime)) return reject('EXPIRED');
-  } else if (!evaluable || !valid || valid > 60000 || stampedMs > ctx.nowMs + TOLERANCE_MS || ctx.nowMs > stampedMs + valid) {
+    if (!valid || (stampedMs !== undefined && stampedMs <= ctx.nowMs + TOLERANCE_MS && ctx.nowMs > stampedMs + lifetime)) return reject('EXPIRED');
+  } else if (stampedMs === undefined || !valid || valid > 60000 || stampedMs > ctx.nowMs + TOLERANCE_MS || ctx.nowMs > stampedMs + valid) {
     return reject('EXPIRED');
   }
 
