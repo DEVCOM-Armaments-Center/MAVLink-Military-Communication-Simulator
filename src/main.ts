@@ -2,6 +2,7 @@ import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json'
 import { check } from './checkpoints.ts';
 import { type LogEntry, type Result, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
+import type { ManagerBelief } from './client.ts';
 import type { Project, Scenario } from './project.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -28,13 +29,14 @@ const byName = <T>(files: Record<string, { default: T }>) =>
   new Map(Object.entries(files).map(([path, m]) => [path.split('/').pop()!.slice(0, -5), m.default]));
 const examples = byName(import.meta.glob<{ default: Project }>('../examples/*.json', { eager: true }));
 const scenarios = [...byName(import.meta.glob<{ default: Scenario & { example: string } }>('../scenarios/*.json', { eager: true })).values()];
-const FREE_RUN: Scenario = { name: 'Free run (10 s)', untilMs: 10000 };
+const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
+let scenario: Scenario;
 let result: Result;
 let checks: ReturnType<typeof check> = [];
 let playhead = 0; // virtual ms
@@ -48,17 +50,32 @@ function load() {
   start(options[0]);
 }
 
-function start(scenario: Scenario) {
+function start(s: Scenario, at = 0) {
+  scenario = s;
   result = run(examples.get(exampleSelect.value)!, scenario);
   checks = check(result, scenario.checkpoints);
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
     ...(scenario.rule ? [el('a', { href: scenario.rule, textContent: 'Specification sequence' })] : []),
   );
-  playhead = 0;
-  selected = -1;
+  playhead = at;
+  selected = visible() - 1;
   setPlaying(false);
   render();
+}
+
+/** The visitor acts as a Client's operator: the run is replayed with that request added at the playhead. */
+function operate(client: string, payloadId: number, functionId: number, operation: string) {
+  const atMs = Math.round(playhead);
+  const wasPlaying = playing;
+  start({
+    ...scenario,
+    name: `${scenario.name.replace(/ \(your requests\)$/, '')} (your requests)`,
+    untilMs: Math.max(scenario.untilMs, atMs + 15000),
+    actions: [...(scenario.actions ?? []), { atMs, client, operation, payloadId, functionId }],
+    checkpoints: [], // the specification's checkpoints no longer describe this run
+  }, atMs);
+  setPlaying(wasPlaying);
 }
 
 const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
@@ -92,11 +109,17 @@ function setPlaying(on: boolean) {
 // One summary per message, for its arrow label.
 function summary(e: LogEntry): string {
   const f = e.fields as Record<string, any>;
-  const short = (v: string) => String(v).replace(/^(MAV_RESULT|PAYLOAD_CATALOGUE_STATE|MAV_CMD)_/, '');
+  const short = (v: string) => String(v).replace(/^(MAV_RESULT|PAYLOAD_CATALOGUE_STATE|MAV_CMD|PAYLOAD_OPERATION_STAGE|PAYLOAD_OPERATION_RESULT|PAYLOAD_OPERATION|PAYLOAD_ACTIVATION_STATE|PAYLOAD_CHANGE_SOURCE)_/, '');
   if (e.name === 'COMMAND_LONG') return `${short(f.command)}(${String(f.param1).replace(/^\d+ \((.*)\)$/, '$1')})`;
   if (e.name === 'COMMAND_ACK') return `COMMAND_ACK(${short(f.result)})`;
   if (e.name === 'PAYLOAD_CATALOGUE_STATUS') return `PAYLOAD_CATALOGUE_STATUS(${short(f.catalogue_state)}${f.request_id ? `, request=${f.request_id}` : ''})`;
   if (e.name === 'PAYLOAD_INFO') return `PAYLOAD_INFO(payload ${f.payload_id}, function ${f.function_id})`;
+  if (e.name === 'PAYLOAD_OPERATION_REQUEST') return `PAYLOAD_OPERATION_REQUEST(request=${f.request_id}, ${short(f.operation)}, function ${f.function_id})`;
+  if (e.name === 'PAYLOAD_OPERATION_STATUS') {
+    const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
+    return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
+  }
+  if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
   return e.name;
 }
 
@@ -142,6 +165,8 @@ function render() {
   }));
   $('checkpoints-section').hidden = !checks.length;
 
+  renderBeliefs(shown.at(-1)?.beliefs ?? {});
+
   // Message detail.
   const e = shown[selected];
   if (!e) return $('detail').replaceChildren(el('p', { textContent: 'Step or click a message to see its fields, bytes and rule.' }));
@@ -161,12 +186,52 @@ function render() {
   );
 }
 
+// What each Client believes about each Function, beside the requests it can make.
+const VERBS: Record<string, [string, string]> = {
+  ARM: ['PAYLOAD_OPERATION_ARM', 'Arm'], DISARM: ['PAYLOAD_OPERATION_DISARM', 'Disarm'],
+  ACTIVATE: ['PAYLOAD_OPERATION_ACTIVATE', 'Activate'], DEACTIVATE: ['PAYLOAD_OPERATION_DEACTIVATE', 'Deactivate'],
+  RESET: ['PAYLOAD_OPERATION_RESET', 'Reset'], SELF_TEST: ['PAYLOAD_OPERATION_RUN_SELF_TEST', 'Run self-test'],
+};
+function renderBeliefs(beliefs: Record<string, any>) {
+  const sections = result.parties.filter((p) => p.role === 'Client').map((c) => {
+    const managers = Object.entries(beliefs[c.id] ?? {}) as [string, ManagerBelief][];
+    const body: Node[] = [el('h3', { textContent: c.name })];
+    if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
+    for (const [key, m] of managers) {
+      for (const [fk, f] of Object.entries(m.functions)) {
+        const s = f.state as any;
+        const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
+        const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
+        const [payloadId, functionId] = fk.split('/').map(Number);
+        const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
+          .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate(c.id, payloadId, functionId, op) }));
+        body.push(el('div', { className: 'function' },
+          el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
+          el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
+            ...(s.freshness === 'missing' ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
+          kept,
+          el('div', { className: 'controls' }, ...buttons),
+        ));
+      }
+      const requests = Object.entries(m.requests);
+      if (requests.length) {
+        const list = el('ul', { className: 'requests' });
+        for (const [id, r] of requests) list.append(el('li', { textContent: `Request ${id}: ${r.operation} function ${r.function}: ${r.stage}${r.result === 'UNKNOWN' ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}` }));
+        body.push(el('h4', { textContent: 'Its requests' }), list);
+      }
+    }
+    return el('section', {}, ...body);
+  });
+  $('beliefs').replaceChildren(...sections);
+}
+
 try {
   await mavlinkReady();
   exampleSelect.onchange = load;
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
+  scenarioSelect.title = 'Built-in Scenarios replay the specification’s sequences';
   load();
 } catch (e) {
   $('detail').textContent = `The simulator failed: ${e}`;
