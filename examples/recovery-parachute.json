@@ -1,0 +1,42 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Recovery parachute",
+  "description": "A Runtime-only Payload Manager presenting a recovery parachute: a protective function that may release by itself. Disarming it removes a protection, so it is not a stop. The specification's parachute is armed through the parachute bound service and reports inhibitions; the simulator has neither, so this one advertises the generic ARM instead and no INHIBIT.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 1,
+          "label": "Recovery parachute",
+          "category": "PAYLOAD_CATEGORY_SAFETY_SYSTEM",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Parachute",
+              "type": "PAYLOAD_FUNCTION_TYPE_RECOVERY_PARACHUTE",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING", "PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
+  "connector": { "kind": "direct" },
+  "landedState": "MAV_LANDED_STATE_ON_GROUND",
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 1,
+      "operations": {
+        "PAYLOAD_OPERATION_ARM": { "durationMs": 1000, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DISARM": { "durationMs": 500, "outcome": "succeeds" }
+      }
+    }
+  ]
+}

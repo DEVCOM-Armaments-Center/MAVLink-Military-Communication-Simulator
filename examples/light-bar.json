@@ -1,0 +1,39 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Light Bar",
+  "description": "A Runtime-only Payload Manager presenting payload 10, a light bar with two lamps that are switched on and off independently. Its two functions show how stream rules over one payload overlap.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 10,
+          "label": "Light Bar",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Left Lamp",
+              "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            },
+            {
+              "functionId": 2,
+              "label": "Right Lamp",
+              "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
+  "connector": { "kind": "direct", "bitsPerSecond": 57600 }
+}
