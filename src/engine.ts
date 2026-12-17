@@ -5,7 +5,7 @@ import { type Fields, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
-import type { Rule } from './rules.ts';
+import { type Rule, RULES } from './rules.ts';
 
 export interface Result {
   /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
@@ -21,6 +21,7 @@ export interface LogEntry {
   sentMs: number;
   receivedMs: number;
   from: string;
+  /** Every party the frame reached, the one it is addressed to first. */
   to: string[];
   name: string;
   /** Decoded as the receiver parsed them, with enum names. */
@@ -58,6 +59,8 @@ const FRAME_MS = 5;
 export function run(project: Project, scenario: Scenario): Result {
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
   const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
+  const refusals = duplicateClientIdentities(project);
+  if (refusals.length) return { refusals, requirements: [], parties: parties.map(({ id, name, role }) => ({ id, name, role })), log: [], endMs: scenario.untilMs };
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
@@ -77,8 +80,9 @@ export function run(project: Project, scenario: Scenario): Result {
     after: (ms, action) => at(now + ms, action),
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
-      // A direct Connector: every other party is on the far end.
-      const receivers = parties.filter((p) => p !== party);
+      // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
+      const addressed = (p: Party) => +(p.tx.srcSystem === fields.target_system && p.tx.srcComponent === fields.target_component);
+      const receivers = parties.filter((p) => p !== party).sort((a, b) => addressed(b) - addressed(a));
       const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + FRAME_MS;
       busyUntil.set(party.id, receivedMs);
       const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
@@ -111,3 +115,9 @@ export function run(project: Project, scenario: Scenario): Result {
   };
 }
 
+/** Clients that share a system and component ID: a Payload Manager and they themselves could not tell their requests apart. */
+function duplicateClientIdentities(project: Project): Result['refusals'] {
+  return project.clients.flatMap((c, i) => project.clients.slice(0, i)
+    .filter((earlier) => earlier.systemId === c.systemId && earlier.componentId === c.componentId)
+    .map((earlier) => ({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each Client its own system or component ID.`, rule: RULES.clientIdentity })));
+}

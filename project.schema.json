@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 2 holds Runtime-only Payload Managers described by their runtime declarations, their Device Behaviours, one Client, and a direct Connector.",
+  "description": "One saved simulator setup. version 2 holds Runtime-only Payload Managers described by their runtime declarations, their Device Behaviours, Clients, and a direct Connector.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
@@ -11,12 +11,12 @@
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
     "payloadManagers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/payloadManager" } },
-    "clients": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/client" } },
+    "clients": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity: two Clients with the same system and component ID cannot be told apart, and the Project is then refused.", "items": { "$ref": "#/$defs/client" } },
     "connector": {
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
-      "properties": { "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." } }
+      "properties": { "kind": { "const": "direct", "description": "One shared Connector: every party receives every frame the others send, whoever it is addressed to." } }
     },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } }
   },

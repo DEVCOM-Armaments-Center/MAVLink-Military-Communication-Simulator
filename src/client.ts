@@ -41,7 +41,7 @@ export function client(decl: ClientDecl): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
-  const SESSION = 7; // shortcut: one fixed session per run; restarts and multiple Clients (tickets 08, 11) need fresh ones
+  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
   const sent = new Map<number, { to: string; fields: Fields }>();
@@ -67,7 +67,7 @@ export function client(decl: ClientDecl): Party {
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
         return;
       }
-      // shortcut: the operator addresses the first manager the Client discovered; tickets 11 and 12 bring several.
+      // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
       const [key, b] = Object.entries(belief)[0] ?? [];
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
