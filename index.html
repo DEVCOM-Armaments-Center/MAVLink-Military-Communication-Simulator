@@ -35,6 +35,8 @@
       .fresh.current { background: #dcfce7; color: #166534; }
       .fresh.stale, .fresh.unknown-age, .fresh.missing { background: #fee2e2; color: #991b1b; }
       .kept { color: #92400e; font-weight: 600; }
+      .attention { color: #991b1b; font-weight: 600; }
+      .caution { color: #92400e; font-weight: 600; }
       .requests { padding-left: 1.25rem; margin: 0; }
     </style>
   </head>
@@ -53,6 +55,13 @@
         <option value="0.1" selected>0.1×</option>
         <option value="0.5">0.5×</option>
         <option value="1">1×</option>
+      </select></label>
+      <label title="A setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives.">Vehicle landed state <select id="landed">
+        <option value="MAV_LANDED_STATE_UNDEFINED">Not reported</option>
+        <option value="MAV_LANDED_STATE_ON_GROUND">On the ground</option>
+        <option value="MAV_LANDED_STATE_TAKEOFF">Takeoff</option>
+        <option value="MAV_LANDED_STATE_IN_AIR">In the air</option>
+        <option value="MAV_LANDED_STATE_LANDING">Landing</option>
       </select></label>
       <span id="time" aria-live="polite"></span>
     </div>

@@ -55,9 +55,19 @@ export interface Io {
 // shortcut: every frame takes a fixed 5 ms on the Connector; ticket 07 brings link speed.
 const FRAME_MS = 5;
 
+/**
+ * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
+ * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
+ */
+export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
+  (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
+
 export function run(project: Project, scenario: Scenario): Result {
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
-  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
+  const parties: Party[] = [
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+  ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;

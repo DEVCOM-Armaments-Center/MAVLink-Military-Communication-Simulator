@@ -1,0 +1,57 @@
+{
+  "name": "Recovery Parachute Through Two Flights",
+  "description": "The Client shows the parachute by its state and the vehicle's landed state. It needs attention while airborne unless a current report shows it protecting, and is a caution on the ground while it is ARMED or COMPLETED. In the second flight it releases, which needs attention again; after landing the caution stays until the crew's DISARM leaves it DISARMED. That DISARM removes a protection, so it is not a stop: a spent parachute may still hold its arming, and the request completes only from the device's answer. The specification's parachute is armed through the parachute bound service and its landed state comes from the autopilot's EXTENDED_SYS_STATE; the simulator has neither, so here Device events arm, disarm and release it, and the landed state is a setting the Client reads.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#recovery-parachute-through-two-flights",
+  "example": "recovery-parachute",
+  "untilMs": 22000,
+  "actions": [
+    { "atMs": 18000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "landedStates": [
+    { "atMs": 2000, "landedState": "MAV_LANDED_STATE_TAKEOFF" },
+    { "atMs": 6000, "landedState": "MAV_LANDED_STATE_ON_GROUND" },
+    { "atMs": 12000, "landedState": "MAV_LANDED_STATE_IN_AIR" },
+    { "atMs": 16000, "landedState": "MAV_LANDED_STATE_ON_GROUND" }
+  ],
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 1,
+      "functionId": 1,
+      "operations": {
+        "PAYLOAD_OPERATION_DISARM": {
+          "durationMs": 500,
+          "outcome": "succeeds"
+        }
+      },
+      "events": [
+        { "atMs": 4000, "activationState": "PAYLOAD_ACTIVATION_STATE_ARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" },
+        { "atMs": 8000, "activationState": "PAYLOAD_ACTIVATION_STATE_DISARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" },
+        { "atMs": 10000, "activationState": "PAYLOAD_ACTIVATION_STATE_ARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" },
+        { "atMs": 14000, "activationState": "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" },
+        { "atMs": 14400, "activationState": "PAYLOAD_ACTIVATION_STATE_COMPLETED", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" }
+      ]
+    }
+  ],
+  "checkpoints": [
+    { "label": "On the ground and DISARMED: nothing shown", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current", "attention": "none", "caution": "none" } } } } } } },
+    { "label": "After takeoff: attention, DISARMED while airborne", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "DISARMED while airborne", "caution": "none" } } } } } } },
+    { "label": "PAYLOAD_STATE(ARMED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "Attention cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "attention": "none", "caution": "none" } } } } } } },
+    { "label": "After landing: caution, ARMED on the ground", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "none", "caution": "ARMED on the ground" } } } } } } },
+    { "label": "PAYLOAD_STATE(DISARMED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
+    { "label": "Caution cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "attention": "none", "caution": "none" } } } } } } },
+    { "label": "Second flight, armed before takeoff: PAYLOAD_STATE(ARMED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" } } },
+    { "label": "Caution: ARMED on the ground", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "none", "caution": "ARMED on the ground" } } } } } } },
+    { "label": "In the air: caution cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "attention": "none", "caution": "none" } } } } } } },
+    { "label": "PAYLOAD_STATE(ACTIVATING): the parachute releases", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING" } } },
+    { "label": "PAYLOAD_STATE(COMPLETED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_COMPLETED" } } },
+    { "label": "Attention: COMPLETED while airborne", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "COMPLETED while airborne", "caution": "none" } } } } } } },
+    { "label": "After landing: caution, COMPLETED on the ground", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "none", "caution": "COMPLETED on the ground" } } } } } } },
+    { "label": "The crew's DISARM is sent as an ordinary request", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM" } } },
+    { "label": "It does not complete on arrival, as a stop would while COMPLETED: ACCEPTED first", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_STATE(DISARMED, change_source=REQUEST, requester=Client)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255, "change_requester_component_id": 190 } } },
+    { "label": "The DISARM completes with SUCCESS from the device's answer", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Caution cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "attention": "none", "caution": "none" } } } } } } }
+  ]
+}
