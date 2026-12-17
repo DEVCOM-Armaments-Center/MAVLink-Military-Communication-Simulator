@@ -5,9 +5,11 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "check:library": "node scripts/check-library.mjs"
+    "check:library": "node scripts/check-library.mjs",
+    "check:scenarios": "node scripts/check-scenarios.mjs"
   },
   "devDependencies": {
+    "ajv": "8.20.0",
     "typescript": "7.1.2",
     "vite": "8.4.4"
   }

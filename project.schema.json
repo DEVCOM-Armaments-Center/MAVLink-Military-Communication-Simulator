@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Payload Connector Simulator Project",
+  "description": "One saved simulator setup. version 1 holds Runtime-only Payload Managers described by their runtime declarations, one Client, and a direct Connector.",
+  "type": "object",
+  "required": ["version", "name", "payloadManagers", "clients", "connector"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "payloadManagers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/payloadManager" } },
+    "clients": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/client" } },
+    "connector": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": { "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." } }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
+    "systemId": { "type": "integer", "minimum": 1, "maximum": 255 },
+    "componentId": { "type": "integer", "minimum": 1, "maximum": 255 },
+    "logicalId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "0 is the wildcard selector and 65535 is reserved." },
+    "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
+    "payloadManager": {
+      "type": "object",
+      "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them.",
+      "required": ["id", "name", "systemId", "componentId", "payloads"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "systemId": { "$ref": "#/$defs/systemId" },
+        "componentId": { "$ref": "#/$defs/componentId" },
+        "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } }
+      }
+    },
+    "payload": {
+      "type": "object",
+      "required": ["payloadId", "label", "category", "functions"],
+      "additionalProperties": false,
+      "properties": {
+        "payloadId": { "$ref": "#/$defs/logicalId" },
+        "label": { "$ref": "#/$defs/label" },
+        "category": {
+          "enum": ["PAYLOAD_CATEGORY_UNKNOWN", "PAYLOAD_CATEGORY_SENSOR", "PAYLOAD_CATEGORY_EFFECTOR", "PAYLOAD_CATEGORY_DELIVERY", "PAYLOAD_CATEGORY_COMMUNICATION", "PAYLOAD_CATEGORY_SAFETY_SYSTEM", "PAYLOAD_CATEGORY_SUPPORT", "PAYLOAD_CATEGORY_OTHER"]
+        },
+        "functions": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/function" } }
+      }
+    },
+    "function": {
+      "type": "object",
+      "required": ["functionId", "label", "type", "activationPattern", "capabilityFlags"],
+      "additionalProperties": false,
+      "properties": {
+        "functionId": { "$ref": "#/$defs/logicalId" },
+        "label": { "$ref": "#/$defs/label" },
+        "type": {
+          "enum": ["PAYLOAD_FUNCTION_TYPE_UNKNOWN", "PAYLOAD_FUNCTION_TYPE_VISIBLE_IMAGING", "PAYLOAD_FUNCTION_TYPE_INFRARED_IMAGING", "PAYLOAD_FUNCTION_TYPE_GIMBAL_POINTING", "PAYLOAD_FUNCTION_TYPE_TARGET_TRACKING", "PAYLOAD_FUNCTION_TYPE_GEOPOINTING", "PAYLOAD_FUNCTION_TYPE_LASER_POINTER", "PAYLOAD_FUNCTION_TYPE_LASER_RANGEFINDER", "PAYLOAD_FUNCTION_TYPE_LASER_DESIGNATOR", "PAYLOAD_FUNCTION_TYPE_RF_ELECTRONIC_SUPPORT", "PAYLOAD_FUNCTION_TYPE_ELECTRONIC_SAFE_AND_ARM", "PAYLOAD_FUNCTION_TYPE_RECOVERY_PARACHUTE", "PAYLOAD_FUNCTION_TYPE_CARGO_GRIPPER", "PAYLOAD_FUNCTION_TYPE_CARGO_WINCH", "PAYLOAD_FUNCTION_TYPE_CARGO_RELEASE", "PAYLOAD_FUNCTION_TYPE_CARGO_DISPENSING", "PAYLOAD_FUNCTION_TYPE_COMMUNICATIONS_RELAY", "PAYLOAD_FUNCTION_TYPE_COMMUNICATIONS_GATEWAY", "PAYLOAD_FUNCTION_TYPE_DATA_RECORDING", "PAYLOAD_FUNCTION_TYPE_DATA_PROCESSING", "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "PAYLOAD_FUNCTION_TYPE_POWER_SUPPORT", "PAYLOAD_FUNCTION_TYPE_THERMAL_MANAGEMENT", "PAYLOAD_FUNCTION_TYPE_ENVIRONMENTAL_SUPPORT", "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED"]
+        },
+        "activationPattern": {
+          "enum": ["PAYLOAD_ACTIVATION_PATTERN_UNKNOWN", "PAYLOAD_ACTIVATION_PATTERN_SINGLE", "PAYLOAD_ACTIVATION_PATTERN_MULTIPLE", "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE", "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS"]
+        },
+        "capabilityFlags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": ["PAYLOAD_CAPABILITY_FLAGS_RESOURCE", "PAYLOAD_CAPABILITY_FLAGS_INHIBIT", "PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT", "PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_RESET", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING", "PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE"]
+          }
+        }
+      }
+    },
+    "client": {
+      "type": "object",
+      "required": ["id", "name", "systemId", "componentId"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string", "minLength": 1 },
+        "systemId": { "$ref": "#/$defs/systemId" },
+        "componentId": { "$ref": "#/$defs/componentId" }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "required": ["name", "untilMs"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "rule": { "type": "string", "pattern": "^https://", "description": "The specification sequence this Scenario reproduces." },
+        "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
+        "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }
+      }
+    },
+    "builtInScenario": {
+      "description": "A Scenario shipped in the scenarios folder, run against one Example.",
+      "type": "object",
+      "$ref": "#/$defs/scenario",
+      "required": ["example"],
+      "properties": { "example": { "type": "string", "description": "File name of the Example in the examples folder, without .json." } },
+      "unevaluatedProperties": false
+    },
+    "checkpoint": {
+      "type": "object",
+      "description": "Checked in order: each must be met at or after the log entry that met the one before.",
+      "required": ["label"],
+      "oneOf": [{ "required": ["message"] }, { "required": ["belief"] }],
+      "additionalProperties": false,
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "message": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "from": { "$ref": "#/$defs/id" },
+            "to": { "$ref": "#/$defs/id" },
+            "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." }
+          }
+        },
+        "belief": {
+          "type": "object",
+          "required": ["client", "expect"],
+          "additionalProperties": false,
+          "properties": {
+            "client": { "$ref": "#/$defs/id" },
+            "expect": { "type": "object", "description": "Part of the Client's belief, keyed by the manager's system/component." }
+          }
+        }
+      }
+    }
+  }
+}

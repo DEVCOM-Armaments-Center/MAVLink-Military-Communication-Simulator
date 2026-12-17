@@ -26,6 +26,8 @@ jobs:
           ls mavlink-m-*-wire.json mavlink-m-*-manifest.json mavlink-m-*-definitions.tar.gz
       - name: Library matches the wire table and the pinned development.xml
         run: npm run check:library
+      - name: Examples and built-in Scenarios match the Project schema and meet every checkpoint
+        run: npm run check:scenarios
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:
