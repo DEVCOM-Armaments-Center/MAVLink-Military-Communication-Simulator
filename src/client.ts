@@ -1,10 +1,10 @@
 // The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
 import { type Report, type StateBelief, freshness, observe, view } from './beliefs.ts';
-import { utcUsec } from './clock.ts';
-import { type Fields, display, endpoint, named } from './codec.ts';
+import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
+import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
-import { canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
+import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
@@ -14,6 +14,8 @@ import { RULES } from './rules.ts';
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
   catalogue?: string;
+  /** The Client's time basis for this manager's reports and for its requests to it. */
+  time: 'trusted UTC' | 'TIMESYNC estimate' | 'no usable basis';
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
@@ -92,6 +94,25 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       s.heard = io.now;
       watch(io, id);
     });
+  /** What the Client knows of each manager's clock, keyed like `belief`. */
+  const clocks: Record<string, { basis?: string; probes: number; sent?: { ts1: bigint; ms: number }; estimate?: Estimate }> = {};
+  /** One TIMESYNC probe to a manager whose reports use the INSTANCE_MONOTONIC basis, repeated until a newer probe replaces it. */
+  const probe = (io: Io, key: string) => {
+    const c = clocks[key];
+    const n = ++c.probes;
+    const [system, component] = key.split('/').map(Number);
+    c.sent = { ts1: utcUsec(io.now) * 1000n, ms: io.now };
+    io.send('TIMESYNC', { tc1: 0n, ts1: c.sent.ts1, target_system: system, target_component: component }, RULES.timesyncProbe);
+    io.after(PROBE_MS, () => { if (c.probes === n) probe(io, key); });
+  };
+  /**
+   * The time now on a manager's clock of the given basis, for one payload instance: the Client's own
+   * UTC, or its TIMESYNC estimate. Undefined when the Client has no usable time basis.
+   */
+  const timeOn = (key: string, basis: unknown, nowMs: number, payloadId: unknown, epoch: unknown): Reading | undefined =>
+    basis === 'UNIX_UTC' ? { usec: utcUsec(nowMs), uncertaintyUsec: 0 }
+      : basis === 'INSTANCE_MONOTONIC' ? estimated(clocks[key]?.estimate, nowMs, payloadId, epoch) : undefined;
+  const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern);
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
     const [param2 = 0, param3 = 0, param4 = 0, param5 = 0] = params;
@@ -110,13 +131,13 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     const e = named(m).instance_epoch as bigint; // raw uint64 fields are not bigints
     const a = adopted.get(k);
     // shortcut: the first epoch seen is used at once, since discovery's PAYLOAD_STATE query follows; the docs ask for evidence even then.
-    if (a === undefined) return adopted.set(k, e), 'use';
+    if (a === undefined) return adopted.set(k, e), clockProbe(io, key), 'use';
     if (e === a) return 'use';
     if (e === 0n || (e < a && !forgotten.has(k))) return 'discard'; // the later instance is the one adopted most recently
     // shortcut: observation times never order two epochs; ticket 06 brings clocks that can.
     if (current) return adopt(io, key, from, m.payload_id, e), 'use';
     pending.set(k, e);
-    probe(io, key, from, m.payload_id);
+    probeEpoch(io, key, from, m.payload_id);
     return 'hold';
   };
 
@@ -126,6 +147,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     adopted.set(k, e);
     pending.delete(k);
     forgotten.delete(k);
+    clockProbe(io, key); // the estimate ages only reports of the epoch adopted when it was made
     const b = belief[key];
     for (const fk of Object.keys(b.functions)) {
       if (!fk.startsWith(`${payloadId}/`)) continue;
@@ -140,7 +162,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   };
 
   /** Probes a pending epoch with operation NONE: one outstanding per payload, each retry under a new request_id, backing off. */
-  const probe = (io: Io, key: string, from: any, payloadId: number, wait = ROUND_TRIP_MS) => {
+  const probeEpoch = (io: Io, key: string, from: any, payloadId: number, wait = ROUND_TRIP_MS) => {
     const k = `${key}/${payloadId}`;
     const fk = Object.keys(belief[key].functions).find((f) => f.startsWith(`${payloadId}/`));
     if (probes.has(k) || !fk) return;
@@ -153,20 +175,27 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     io.after(ROUND_TRIP_MS + wait, () => {
       if (probes.get(k) !== id || !pending.has(k)) return;
       probes.delete(k);
-      probe(io, key, from, payloadId, Math.min(2 * wait, BOUNDED_MS));
+      probeEpoch(io, key, from, payloadId, Math.min(2 * wait, BOUNDED_MS));
     });
   };
 
   const operationFields = (io: Io, key: string, f: FunctionBelief | undefined, id: number, payloadId: number, functionId: number, operation: string): Fields => {
     const [system, component] = key.split('/').map(Number);
+    // Stamped at the estimate less its uncertainty, so that an error makes it look older, never newer, than it is.
+    const basis = clocks[key].basis;
+    const at = timeOn(key, basis, io.now, payloadId, f?.instanceEpoch);
     return {
-      request_time_usec: utcUsec(io.now), time_basis: 'UNIX_UTC', valid_for_msec: VALID_FOR_MS,
+      request_time_usec: at ? at.usec - BigInt(at.uncertaintyUsec) : 0n, time_basis: at ? basis : 'UNKNOWN', valid_for_msec: VALID_FOR_MS,
       // A function not yet described still gets a request: a generic stop needs neither its instance nor its description.
       instance_epoch: BigInt(f?.instanceEpoch ?? 0), descriptor_revision: f?.descriptorRevision ?? 0,
       request_id: id, session_id: SESSION, payload_id: payloadId, function_id: functionId,
       target_system: system, target_component: component, requester_system_id: decl.systemId, requester_component_id: decl.componentId,
       operation, profile_version: 0, action_id: 0, property_id: 0, binding_id: 0, input_len: 0, // a generic operation
     };
+  };
+
+  const clockProbe = (io: Io, key: string) => {
+    if (clocks[key].basis === 'INSTANCE_MONOTONIC' && decl.timesync !== false) probe(io, key);
   };
 
   const pendingOf = (key: string): Pick<ManagerBelief, 'pendingEpochs'> => {
@@ -221,8 +250,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
+      time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
+        : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
-        const state = view(states[`${key}/${fk}`] ?? {}, nowMs);
+        const state = view(states[`${key}/${fk}`] ?? {}, (r) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch));
         const flags = f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | ');
         return [fk, { ...f, state: { ...state, ...shownWith(state, traitsOf(flags, f.activationPattern), landedState(nowMs)) } }];
       })),
@@ -242,11 +273,13 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const [key, b] = Object.entries(belief)[0] ?? [];
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
+      const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
       const id = ++requestId;
-      const fields = operationFields(io, key, b.functions[fk], id, action.payloadId, action.functionId, action.operation.replace('PAYLOAD_OPERATION_', ''));
+      const fields = operationFields(io, key, b.functions[fk], id, action.payloadId, action.functionId, operation);
       sent.set(id, { to: key, fields, heard: io.now, first: io.now });
-      b.requests[id] = { operation: fields.operation as string, function: fk, stage: 'SENT', result: 'UNKNOWN' };
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, RULES.request);
+      b.requests[id] = { operation, function: fk, stage: 'SENT', result: 'UNKNOWN' };
+      const f = b.functions[fk];
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, fields.request_time_usec ? RULES.request : stopOf(operation, f && traits(f)) ? RULES.stopWithoutBasis : RULES.requestWithoutBasis);
       watch(io, id);
       io.after(TIMEOUT_MS, () => {
         if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
@@ -258,13 +291,23 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const known = belief[key];
       heard.set(key, io.now);
       if (m._name === 'HEARTBEAT' && !known) {
-        belief[key] = { manifest: 'unknown', functions: {}, requests: {} };
+        belief[key] = { manifest: 'unknown', time: 'no usable basis', functions: {}, requests: {} };
+        clocks[key] = { probes: 0 };
         awaitingMetadata.add(key);
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
       }
       if (!known) return;
       const f = display(m);
-      if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
+      const c = clocks[key];
+      if (f.time_basis) c.basis = String(f.time_basis).replace('PAYLOAD_TIME_BASIS_', '');
+      if (m._name === 'TIMESYNC') {
+        // An estimate is taken only from the reporting component's own answer, addressed to this Client, to its latest probe.
+        const { tc1, ts1 } = values(m) as { tc1: bigint; ts1: bigint };
+        if (!forMe(m) || !tc1 || ts1 !== c.sent?.ts1) return;
+        const epochs = Object.fromEntries([...adopted].filter(([k]) => k.startsWith(`${key}/`)).map(([k, e]) => [k.slice(key.length + 1), String(e)]));
+        c.estimate = estimate(c.sent.ms, io.now, tc1, epochs);
+        c.sent = undefined;
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
         // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one; only UNSUPPORTED is simulated (ticket 14 brings catalogues).
         // No general metadata: catalogue support is unknown, but the status still names the release.
         request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
@@ -299,10 +342,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const fn = known.functions[fk];
         const report = named(m) as Report;
         if (!fn) return; // a report for a function not yet described is dropped; discovery queries it once described
-        const traits = traitsOf(fn.capabilityFlags === '0' ? [] : fn.capabilityFlags.split(' | '), fn.activationPattern);
-        const use = epoch(io, key, from, m, freshness(report, io.now) === 'current');
+        const current = freshness(report, (r) => timeOn(key, r.time_basis, io.now, r.payload_id, r.instance_epoch)) === 'current';
+        const use = epoch(io, key, from, m, current);
         if (use === 'hold') held.set(`${key}/${fk}`, report);
-        if (use === 'use') observe((states[`${key}/${fk}`] ??= {}), report, traits);
+        if (use === 'use') observe((states[`${key}/${fk}`] ??= {}), report, traits(fn));
       } else if (m._name === 'PAYLOAD_OPERATION_STATUS') {
         const s = named(m);
         const mine = sent.get(m.request_id);

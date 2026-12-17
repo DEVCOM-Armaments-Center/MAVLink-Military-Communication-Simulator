@@ -41,6 +41,8 @@ export interface PayloadManagerDecl {
   name: string;
   systemId: number;
   componentId: number;
+  /** Trusted UTC, or a monotonic clock only (the default), which Clients estimate with TIMESYNC. */
+  clock?: 'trusted-utc' | 'monotonic';
   payloads: PayloadDecl[];
   /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
   sameEquipmentAcrossRestarts?: boolean;
@@ -66,6 +68,8 @@ export interface ClientDecl {
   name: string;
   systemId: number;
   componentId: number;
+  /** false: it runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic-only Payload Manager. */
+  timesync?: boolean;
 }
 
 export interface Scenario {
