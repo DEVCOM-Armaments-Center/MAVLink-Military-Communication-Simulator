@@ -140,6 +140,10 @@ function summary(e: LogEntry): string {
     const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
   }
+  if (e.name === 'PAYLOAD_RESOURCE') {
+    const left = f.remaining_count === 0xffffffff ? 'unknown' : f.remaining_count;
+    return `PAYLOAD_RESOURCE(function ${f.function_id}, ${String(f.resource_state).replace('PAYLOAD_RESOURCE_STATE_', '')}, remaining=${left}, replenishment=${f.replenishment_epoch})`;
+  }
   if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
   return e.name;
 }
@@ -223,6 +227,12 @@ function renderBeliefs(beliefs: Record<string, any>) {
         const s = f.state as any;
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
         const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
+        // PAYLOAD_RESOURCE is its own observation, with its own freshness; only a current report shows a unit as available.
+        const u = f.resource;
+        const units = !u ? '' : u.freshness === 'missing' ? el('p', { textContent: 'Units: no report' })
+          : el('p', {}, `Units: ${u.remaining} of ${u.capacity} left, ${u.resourceState}, replenishment ${u.replenishmentEpoch} `,
+            el('span', { className: `fresh ${u.freshness.replace(' ', '-')}` }, u.freshness),
+            u.resourceState === 'AVAILABLE' && !u.available ? ' · not known to be available now' : '');
         const [payloadId, functionId] = fk.split('/').map(Number);
         const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
           .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate(c.id, payloadId, functionId, op) }));
@@ -231,6 +241,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
             ...(s.freshness === 'missing' ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
           kept,
+          units,
           el('div', { className: 'controls' }, ...buttons),
         ));
       }
