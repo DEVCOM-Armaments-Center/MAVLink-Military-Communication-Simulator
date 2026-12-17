@@ -1898,11 +1898,12 @@ mavlink20.MAV_CMD_EXTERNAL_WIND_ESTIMATE = 43004 // Set an external estimate of 
                         // estimate to the estimator (EKF) in the case
                         // where the vehicle is wind dead-reckoning,
                         // extending the time when operating without
-                        // GPS before position drift builds to an
-                        // unsafe level. For this use case the command
-                        // might reasonably be sent every few minutes
-                        // when operating at altitude, and the value
-                        // is cleared if the estimator resets itself.
+                        // GPS before before position drift builds to
+                        // an unsafe level. For this use case the
+                        // command might reasonably be sent every few
+                        // minutes when operating at altitude, and the
+                        // value is cleared if the estimator resets
+                        // itself.
 mavlink20.MAV_CMD_ESTIMATOR_SENSOR_ENABLE = 43006 // Enable or disable a specific estimator sensor fusion source at
                         // runtime.           This allows a GCS or
                         // companion computer to dynamically control
@@ -3632,12 +3633,7 @@ mavlink20.MAV_SYS_STATUS_SENSOR_ATTITUDE_STABILIZATION = 2048 // 0x800 attitude 
 mavlink20.MAV_SYS_STATUS_SENSOR_YAW_POSITION = 4096 // 0x1000 yaw position
 mavlink20.MAV_SYS_STATUS_SENSOR_Z_ALTITUDE_CONTROL = 8192 // 0x2000 z/altitude control
 mavlink20.MAV_SYS_STATUS_SENSOR_XY_POSITION_CONTROL = 16384 // 0x4000 x/y position control
-mavlink20.MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS = 32768 // 0x8000 Motor outputs enabled (safety off). Enabled if motor outputs
-                        // are not inhibited by a safety switch. The
-                        // health bit for this sensor is not used and
-                        // should always be set (report ESC, motor and
-                        // propeller health using
-                        // MAV_SYS_STATUS_SENSOR_PROPULSION).
+mavlink20.MAV_SYS_STATUS_SENSOR_MOTOR_OUTPUTS = 32768 // 0x8000 motor outputs / control
 mavlink20.MAV_SYS_STATUS_SENSOR_RC_RECEIVER = 65536 // 0x10000 RC receiver
 mavlink20.MAV_SYS_STATUS_SENSOR_3D_GYRO2 = 131072 // 0x20000 2nd 3D gyro
 mavlink20.MAV_SYS_STATUS_SENSOR_3D_ACCEL2 = 262144 // 0x40000 2nd 3D accelerometer
@@ -4601,11 +4597,7 @@ mavlink20.ESTIMATOR_PRED_POS_HORIZ_ABS = 512 // True if the EKF has sufficient d
                         // a (absolute) position estimate
 mavlink20.ESTIMATOR_GPS_GLITCH = 1024 // True if the EKF has detected a GPS glitch
 mavlink20.ESTIMATOR_ACCEL_ERROR = 2048 // True if the EKF has detected bad accelerometer data
-mavlink20.ESTIMATOR_UNINITIALIZED = 4096 // True if the estimator has not been healthy at any time since it
-                        // started (for example, it is still
-                        // aligning). Estimators that cannot report
-                        // this leave it clear.
-mavlink20.ESTIMATOR_STATUS_FLAGS_ENUM_END = 4097 // 
+mavlink20.ESTIMATOR_STATUS_FLAGS_ENUM_END = 2049 // 
 
 // MOTOR_TEST_ORDER
 mavlink20.MOTOR_TEST_ORDER_DEFAULT = 0 // Default autopilot motor test method.
@@ -4723,21 +4715,7 @@ mavlink20.VIDEO_STREAM_TYPE_RTPUDP = 1 // Stream is RTP UDP (URI gives the port 
 mavlink20.VIDEO_STREAM_TYPE_TCP_MPEG = 2 // Stream is MPEG on TCP
 mavlink20.VIDEO_STREAM_TYPE_MPEG_TS = 3 // Stream is MPEG TS (URI gives the port number)
 mavlink20.VIDEO_STREAM_TYPE_WHEP = 4 // Stream is WHEP (WebRTC-HTTP Egress Protocol)
-mavlink20.VIDEO_STREAM_TYPE_SRT = 5 // Stream is SRT (Secure Reliable Transport).           The payload is
-                        // MPEG-TS (as for VIDEO_STREAM_TYPE_MPEG_TS);
-                        // streams other than video (e.g. KLV
-                        // metadata, audio) may be ignored.
-                        // VIDEO_STREAM_INFORMATION.uri is a full URI
-                        // with the prefix `srt://host:port` followed
-                        // by query parameters.           Recognised
-                        // parameters include: mode (caller, listener
-                        // or rendezvous), latency (ms), streamid
-                        // (opaque string, e.g. for hub access
-                        // control).           Encryption passphrases
-                        // should be exchanged out of band rather than
-                        // in the URI, as MAVLink messages are not
-                        // encrypted.
-mavlink20.VIDEO_STREAM_TYPE_ENUM_END = 6 // 
+mavlink20.VIDEO_STREAM_TYPE_ENUM_END = 5 // 
 
 // VIDEO_STREAM_ENCODING
 mavlink20.VIDEO_STREAM_ENCODING_UNKNOWN = 0 // Stream encoding is unknown
@@ -4819,7 +4797,7 @@ mavlink20.PARAM_ACK_IN_PROGRESS = 3 // Parameter value received but not yet set/
                         // PARAM_EXT_ACK with the final result will
                         // follow once operation is completed. This is
                         // returned immediately for parameters that
-                        // take longer to set, indicating that the
+                        // take longer to set, indicating that the the
                         // parameter was received and does not need to
                         // be resent.
 mavlink20.PARAM_ACK_ENUM_END = 4 // 
@@ -5589,7 +5567,7 @@ mavlink20.MAV_STANDARD_MODE_SAFE_RECOVERY = 5 // Safe recovery mode (auto).     
                         // to a predefined safe location via a safe
                         // flight path, and may also automatically
                         // land the vehicle.           This mode is
-                        // more commonly referred to as RTL and/or
+                        // more commonly referred to as RTL and/or or
                         // Smart RTL.           The precise return
                         // location, flight path, and landing
                         // behaviour depend on vehicle configuration
@@ -5770,8 +5748,7 @@ mavlink20.MAV_AUTOPILOT_SMARTAP = 18 // SmartAP Autopilot - http://sky-drones.co
 mavlink20.MAV_AUTOPILOT_AIRRAILS = 19 // AirRails - http://uaventure.com
 mavlink20.MAV_AUTOPILOT_REFLEX = 20 // Fusion Reflex - https://fusion.engineering
 mavlink20.MAV_AUTOPILOT_FLIX = 21 // Flix quadcopter - https://quadcopter.dev
-mavlink20.MAV_AUTOPILOT_BETAFLIGHT = 22 // Betaflight - https://betaflight.com
-mavlink20.MAV_AUTOPILOT_ENUM_END = 23 // 
+mavlink20.MAV_AUTOPILOT_ENUM_END = 22 // 
 
 // MAV_TYPE
 mavlink20.MAV_TYPE_GENERIC = 0 // Generic micro air vehicle
@@ -12541,7 +12518,7 @@ command the vehicle (manual controller or other system).
                 time_boot_ms              : Timestamp (time since system boot). The rationale for the timestamp in the setpoint is to allow the system to compensate for the transport delay of the setpoint. This allows the system to compensate processing latency. (uint32_t)
                 target_system             : System ID (uint8_t)
                 target_component          : Component ID (uint8_t)
-                coordinate_frame          : Valid options are: MAV_FRAME_GLOBAL = 0, MAV_FRAME_GLOBAL_RELATIVE_ALT = 3, MAV_FRAME_GLOBAL_TERRAIN_ALT = 10 (MAV_FRAME_GLOBAL_INT, MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, MAV_FRAME_GLOBAL_TERRAIN_ALT_INT are allowed synonyms, but have been superseded) (uint8_t)
+                coordinate_frame          : Valid options are: MAV_FRAME_GLOBAL = 0, MAV_FRAME_GLOBAL_RELATIVE_ALT = 3, MAV_FRAME_GLOBAL_TERRAIN_ALT = 10 (MAV_FRAME_GLOBAL_INT, MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, MAV_FRAME_GLOBAL_TERRAIN_ALT_INT are allowed synonyms, but have been deprecated) (uint8_t)
                 type_mask                 : Bitmap to indicate which dimensions should be ignored by the vehicle. (uint16_t)
                 lat_int                   : Latitude in WGS84 frame (int32_t)
                 lon_int                   : Longitude in WGS84 frame (int32_t)
@@ -12593,7 +12570,7 @@ commands sent in SET_POSITION_TARGET_GLOBAL_INT if the vehicle is
 being controlled this way.
 
                 time_boot_ms              : Timestamp (time since system boot). The rationale for the timestamp in the setpoint is to allow the system to compensate for the transport delay of the setpoint. This allows the system to compensate processing latency. (uint32_t)
-                coordinate_frame          : Valid options are: MAV_FRAME_GLOBAL = 0, MAV_FRAME_GLOBAL_RELATIVE_ALT = 3, MAV_FRAME_GLOBAL_TERRAIN_ALT = 10 (MAV_FRAME_GLOBAL_INT, MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, MAV_FRAME_GLOBAL_TERRAIN_ALT_INT are allowed synonyms, but have been superseded) (uint8_t)
+                coordinate_frame          : Valid options are: MAV_FRAME_GLOBAL = 0, MAV_FRAME_GLOBAL_RELATIVE_ALT = 3, MAV_FRAME_GLOBAL_TERRAIN_ALT = 10 (MAV_FRAME_GLOBAL_INT, MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, MAV_FRAME_GLOBAL_TERRAIN_ALT_INT are allowed synonyms, but have been deprecated) (uint8_t)
                 type_mask                 : Bitmap to indicate which dimensions should be ignored by the vehicle. (uint16_t)
                 lat_int                   : Latitude in WGS84 frame (int32_t)
                 lon_int                   : Longitude in WGS84 frame (int32_t)
@@ -16404,10 +16381,11 @@ sequence numbers:         MAV_CMD_REQUEST_MESSAGE.param2 indicates the
 sequence number the first image to send, or set to -1 to send the
 message for all sequence numbers.
 MAV_CMD_REQUEST_MESSAGE.param3 is used to specify a range of messages
-to send:         set to 0 (default) to send just the message for the
-sequence number in param 2,         set to -1 to send the message for
-the sequence number in param 2 and all the following sequence numbers,
-set to the sequence number of the final message in the range.
+to send:         set to 0 (default) to send just the the message for
+the sequence number in param 2,         set to -1 to send the message
+for the sequence number in param 2 and all the following sequence
+numbers,         set to the sequence number of the final message in
+the range.
 
                 time_boot_ms              : Timestamp (time since system boot). (uint32_t)
                 time_utc                  : Timestamp (time since UNIX epoch) in UTC. 0 for unknown. (uint64_t)
@@ -16674,20 +16652,19 @@ for all streams, 1 for first, 2 for second, etc.
                 rotation                  : Video image rotation clockwise. (uint16_t)
                 hfov                      : Horizontal Field of view. (uint16_t)
                 name                      : Stream name. (char)
-                uri                       : Video stream URI (TCP, RTSP or SRT URI ground station should connect to) or port number (UDP port ground station should listen to). (char)
+                uri                       : Video stream URI (TCP or RTSP URI ground station should connect to) or port number (UDP port ground station should listen to). (char)
                 encoding                  : Encoding of stream. (uint8_t)
                 camera_device_id          : Camera id of a non-MAVLink camera attached to an autopilot (1-6).  0 if the component is a MAVLink camera (with its own component id). (uint8_t)
-                vfov                      : Vertical field of view (0 if unknown). (uint16_t)
 
 */
     mavlink20.messages.video_stream_information = function( ...moreargs ) {
-    [ this.stream_id , this.count , this.type , this.flags , this.framerate , this.resolution_h , this.resolution_v , this.bitrate , this.rotation , this.hfov , this.name , this.uri , this.encoding , this.camera_device_id , this.vfov ] = moreargs;
+    [ this.stream_id , this.count , this.type , this.flags , this.framerate , this.resolution_h , this.resolution_v , this.bitrate , this.rotation , this.hfov , this.name , this.uri , this.encoding , this.camera_device_id ] = moreargs;
 
-    this._format = '<fIHHHHHBBB32s160sBBH';
+    this._format = '<fIHHHHHBBB32s160sBB';
     this._id = mavlink20.MAVLINK_MSG_ID_VIDEO_STREAM_INFORMATION;
-    this.order_map = [7, 8, 9, 2, 0, 3, 4, 1, 5, 6, 10, 11, 12, 13, 14];
-    this.len_map = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
-    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 160, 0, 0, 0];
+    this.order_map = [7, 8, 9, 2, 0, 3, 4, 1, 5, 6, 10, 11, 12, 13];
+    this.len_map = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 160, 0, 0];
     this.crc_extra = 109;
     this._name = 'VIDEO_STREAM_INFORMATION';
 
@@ -16697,13 +16674,13 @@ for all streams, 1 for first, 2 for second, etc.
     this._target_system_fieldname = null;
     this._target_component_fieldname = null;
 
-    this.fieldnames = ['stream_id', 'count', 'type', 'flags', 'framerate', 'resolution_h', 'resolution_v', 'bitrate', 'rotation', 'hfov', 'name', 'uri', 'encoding', 'camera_device_id', 'vfov'];
+    this.fieldnames = ['stream_id', 'count', 'type', 'flags', 'framerate', 'resolution_h', 'resolution_v', 'bitrate', 'rotation', 'hfov', 'name', 'uri', 'encoding', 'camera_device_id'];
 
 }
 
 mavlink20.messages.video_stream_information.prototype = new mavlink20.message;
 mavlink20.messages.video_stream_information.prototype.pack = function(mav) {
-    var orderedfields = [ this.framerate, this.bitrate, this.flags, this.resolution_h, this.resolution_v, this.rotation, this.hfov, this.stream_id, this.count, this.type, this.name, this.uri, this.encoding, this.camera_device_id, this.vfov];
+    var orderedfields = [ this.framerate, this.bitrate, this.flags, this.resolution_h, this.resolution_v, this.rotation, this.hfov, this.stream_id, this.count, this.type, this.name, this.uri, this.encoding, this.camera_device_id];
     var j = jspack.Pack(this._format, orderedfields);
     if (j === false ) throw new Error("jspack unable to handle this packet");
     return mavlink20.message.prototype.pack.call(this, mav, this.crc_extra, j );
@@ -16723,17 +16700,16 @@ using MAV_CMD_REQUEST_MESSAGE.
                 rotation                  : Video image rotation clockwise (uint16_t)
                 hfov                      : Horizontal Field of view (uint16_t)
                 camera_device_id          : Camera id of a non-MAVLink camera attached to an autopilot (1-6).  0 if the component is a MAVLink camera (with its own component id). (uint8_t)
-                vfov                      : Vertical field of view (0 if unknown). (uint16_t)
 
 */
     mavlink20.messages.video_stream_status = function( ...moreargs ) {
-    [ this.stream_id , this.flags , this.framerate , this.resolution_h , this.resolution_v , this.bitrate , this.rotation , this.hfov , this.camera_device_id , this.vfov ] = moreargs;
+    [ this.stream_id , this.flags , this.framerate , this.resolution_h , this.resolution_v , this.bitrate , this.rotation , this.hfov , this.camera_device_id ] = moreargs;
 
-    this._format = '<fIHHHHHBBH';
+    this._format = '<fIHHHHHBB';
     this._id = mavlink20.MAVLINK_MSG_ID_VIDEO_STREAM_STATUS;
-    this.order_map = [7, 2, 0, 3, 4, 1, 5, 6, 8, 9];
-    this.len_map = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
-    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    this.order_map = [7, 2, 0, 3, 4, 1, 5, 6, 8];
+    this.len_map = [1, 1, 1, 1, 1, 1, 1, 1, 1];
+    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     this.crc_extra = 59;
     this._name = 'VIDEO_STREAM_STATUS';
 
@@ -16743,13 +16719,13 @@ using MAV_CMD_REQUEST_MESSAGE.
     this._target_system_fieldname = null;
     this._target_component_fieldname = null;
 
-    this.fieldnames = ['stream_id', 'flags', 'framerate', 'resolution_h', 'resolution_v', 'bitrate', 'rotation', 'hfov', 'camera_device_id', 'vfov'];
+    this.fieldnames = ['stream_id', 'flags', 'framerate', 'resolution_h', 'resolution_v', 'bitrate', 'rotation', 'hfov', 'camera_device_id'];
 
 }
 
 mavlink20.messages.video_stream_status.prototype = new mavlink20.message;
 mavlink20.messages.video_stream_status.prototype.pack = function(mav) {
-    var orderedfields = [ this.framerate, this.bitrate, this.flags, this.resolution_h, this.resolution_v, this.rotation, this.hfov, this.stream_id, this.camera_device_id, this.vfov];
+    var orderedfields = [ this.framerate, this.bitrate, this.flags, this.resolution_h, this.resolution_v, this.rotation, this.hfov, this.stream_id, this.camera_device_id];
     var j = jspack.Pack(this._format, orderedfields);
     if (j === false ) throw new Error("jspack unable to handle this packet");
     return mavlink20.message.prototype.pack.call(this, mav, this.crc_extra, j );
@@ -16758,10 +16734,7 @@ mavlink20.messages.video_stream_status.prototype.pack = function(mav) {
 
 /* 
 Information about the field of view of a camera. Can be requested with
-a MAV_CMD_REQUEST_MESSAGE command, where param2 indicates the video
-stream id: 0 for all streams, 1 for first, 2 for second, etc. A camera
-with multiple streams that have different fields of view should send
-one message per stream, with stream_id set.
+a MAV_CMD_REQUEST_MESSAGE command.
 
                 time_boot_ms              : Timestamp (time since system boot). (uint32_t)
                 lat_camera                : Latitude of camera (INT32_MAX if unknown). (int32_t)
@@ -16774,33 +16747,32 @@ one message per stream, with stream_id set.
                 hfov                      : Horizontal field of view (NaN if unknown). (float)
                 vfov                      : Vertical field of view (NaN if unknown). (float)
                 camera_device_id          : Camera id of a non-MAVLink camera attached to an autopilot (1-6).  0 if the component is a MAVLink camera (with its own component id). (uint8_t)
-                stream_id                 : Video Stream ID (1 for first, 2 for second, etc.), as in VIDEO_STREAM_INFORMATION. 0 if unknown or the field of view is not specific to a stream. (uint8_t)
 
 */
     mavlink20.messages.camera_fov_status = function( ...moreargs ) {
-    [ this.time_boot_ms , this.lat_camera , this.lon_camera , this.alt_camera , this.lat_image , this.lon_image , this.alt_image , this.q , this.hfov , this.vfov , this.camera_device_id , this.stream_id ] = moreargs;
+    [ this.time_boot_ms , this.lat_camera , this.lon_camera , this.alt_camera , this.lat_image , this.lon_image , this.alt_image , this.q , this.hfov , this.vfov , this.camera_device_id ] = moreargs;
 
-    this._format = '<Iiiiiii4fffBB';
+    this._format = '<Iiiiiii4fffB';
     this._id = mavlink20.MAVLINK_MSG_ID_CAMERA_FOV_STATUS;
-    this.order_map = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-    this.len_map = [1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1, 1];
-    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0];
+    this.order_map = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    this.len_map = [1, 1, 1, 1, 1, 1, 1, 4, 1, 1, 1];
+    this.array_len_map = [0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0];
     this.crc_extra = 22;
     this._name = 'CAMERA_FOV_STATUS';
 
-    this._instance_field = 'stream_id';
-    this._instance_offset = 53;
+    this._instance_field = undefined;
+    this._instance_offset = -1;
 
     this._target_system_fieldname = null;
     this._target_component_fieldname = null;
 
-    this.fieldnames = ['time_boot_ms', 'lat_camera', 'lon_camera', 'alt_camera', 'lat_image', 'lon_image', 'alt_image', 'q', 'hfov', 'vfov', 'camera_device_id', 'stream_id'];
+    this.fieldnames = ['time_boot_ms', 'lat_camera', 'lon_camera', 'alt_camera', 'lat_image', 'lon_image', 'alt_image', 'q', 'hfov', 'vfov', 'camera_device_id'];
 
 }
 
 mavlink20.messages.camera_fov_status.prototype = new mavlink20.message;
 mavlink20.messages.camera_fov_status.prototype.pack = function(mav) {
-    var orderedfields = [ this.time_boot_ms, this.lat_camera, this.lon_camera, this.alt_camera, this.lat_image, this.lon_image, this.alt_image, this.q, this.hfov, this.vfov, this.camera_device_id, this.stream_id];
+    var orderedfields = [ this.time_boot_ms, this.lat_camera, this.lon_camera, this.alt_camera, this.lat_image, this.lon_image, this.alt_image, this.q, this.hfov, this.vfov, this.camera_device_id];
     var j = jspack.Pack(this._format, orderedfields);
     if (j === false ) throw new Error("jspack unable to handle this packet");
     return mavlink20.message.prototype.pack.call(this, mav, this.crc_extra, j );
@@ -18243,7 +18215,7 @@ of multiple modems.         Message data should be from a single
 modem, but that is not guaranteed.
 
                 status                    : Cellular modem status (uint8_t)
-                failure_reason            : Failure reason when status is CELLULAR_STATUS_FLAG_FAILED (uint8_t)
+                failure_reason            : Failure reason when status in in CELLULAR_STATUS_FLAG_FAILED (uint8_t)
                 type                      : Cellular network radio type: gsm, cdma, lte... (uint8_t)
                 quality                   : Signal quality in percent. If unknown, set to UINT8_MAX (uint8_t)
                 mcc                       : Mobile country code. If unknown, set to UINT16_MAX (uint16_t)
@@ -20735,9 +20707,9 @@ mavlink20.map = {
         266: { format: '<HBBBB249s', type: mavlink20.messages.logging_data, order_map: [1, 2, 0, 3, 4, 5], crc_extra: 193 },
         267: { format: '<HBBBB249s', type: mavlink20.messages.logging_data_acked, order_map: [1, 2, 0, 3, 4, 5], crc_extra: 35 },
         268: { format: '<HBB', type: mavlink20.messages.logging_ack, order_map: [1, 2, 0], crc_extra: 14 },
-        269: { format: '<fIHHHHHBBB32s160sBBH', type: mavlink20.messages.video_stream_information, order_map: [7, 8, 9, 2, 0, 3, 4, 1, 5, 6, 10, 11, 12, 13, 14], crc_extra: 109 },
-        270: { format: '<fIHHHHHBBH', type: mavlink20.messages.video_stream_status, order_map: [7, 2, 0, 3, 4, 1, 5, 6, 8, 9], crc_extra: 59 },
-        271: { format: '<Iiiiiii4fffBB', type: mavlink20.messages.camera_fov_status, order_map: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], crc_extra: 22 },
+        269: { format: '<fIHHHHHBBB32s160sBB', type: mavlink20.messages.video_stream_information, order_map: [7, 8, 9, 2, 0, 3, 4, 1, 5, 6, 10, 11, 12, 13], crc_extra: 109 },
+        270: { format: '<fIHHHHHBB', type: mavlink20.messages.video_stream_status, order_map: [7, 2, 0, 3, 4, 1, 5, 6, 8], crc_extra: 59 },
+        271: { format: '<Iiiiiii4fffB', type: mavlink20.messages.camera_fov_status, order_map: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], crc_extra: 22 },
         275: { format: '<fffffffBBBB', type: mavlink20.messages.camera_tracking_image_status, order_map: [7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 10], crc_extra: 126 },
         276: { format: '<iiffffffffffBB', type: mavlink20.messages.camera_tracking_geo_status, order_map: [12, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13], crc_extra: 18 },
         277: { format: '<IffffffBB', type: mavlink20.messages.camera_thermal_range, order_map: [0, 7, 8, 1, 2, 3, 4, 5, 6], crc_extra: 62 },
