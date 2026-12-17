@@ -1,0 +1,105 @@
+// The simulation engine: a pure, deterministic function of a Project and a Scenario, on
+// virtual time. Parties exchange real MAVLink 2 frames over a Connector; the UI only
+// renders the result.
+import { type Fields, display, encode, parse } from './codec.ts';
+import { client } from './client.ts';
+import { payloadManager } from './manager.ts';
+import type { Project, Scenario } from './project.ts';
+import type { Rule } from './rules.ts';
+
+export interface Result {
+  /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
+  refusals: { text: string; rule: Rule }[];
+  /** What the configured payload must implement, each with its rule and cost. */
+  requirements: { text: string; rule: Rule }[];
+  parties: { id: string; name: string; role: Party['role'] }[];
+  log: LogEntry[];
+  endMs: number;
+}
+
+export interface LogEntry {
+  sentMs: number;
+  receivedMs: number;
+  from: string;
+  to: string[];
+  name: string;
+  /** Decoded as the receiver parsed them, with enum names. */
+  fields: Fields;
+  frame: number[];
+  rule: Rule;
+  /** Each Client's belief once this message has been received. */
+  beliefs: Record<string, unknown>;
+}
+
+/** One simulated MAVLink component. It sees only frames, and acts only through `io`. */
+export interface Party {
+  id: string;
+  name: string;
+  role: 'Client' | 'Payload Manager';
+  /** Its MAVLink endpoint (identity and outgoing sequence). */
+  tx: any;
+  start(io: Io): void;
+  receive(message: any, io: Io): void;
+  belief?(): unknown;
+}
+
+export interface Io {
+  now: number;
+  send(name: string, fields: Fields, rule: Rule): void;
+  after(ms: number, action: () => void): void;
+}
+
+// shortcut: every frame takes a fixed 5 ms on the Connector; ticket 07 brings link speed.
+const FRAME_MS = 5;
+
+export function run(project: Project, scenario: Scenario): Result {
+  const parties: Party[] = [...project.payloadManagers.map(payloadManager), ...project.clients.map(client)];
+  const log: LogEntry[] = [];
+  const queue: { t: number; n: number; action: () => void }[] = [];
+  let now = 0;
+  let n = 0;
+  const at = (t: number, action: () => void) => {
+    queue.push({ t, n: n++, action });
+    queue.sort((a, b) => a.t - b.t || a.n - b.n);
+  };
+  const busyUntil = new Map<string, number>();
+  const beliefs = () =>
+    Object.fromEntries(parties.filter((p) => p.belief).map((p) => [p.id, structuredClone(p.belief!())]));
+
+  const io = (party: Party): Io => ({
+    get now() {
+      return now;
+    },
+    after: (ms, action) => at(now + ms, action),
+    send(name, fields, rule) {
+      const frame = encode(party.tx, name, fields);
+      // A direct Connector: every other party is on the far end.
+      const receivers = parties.filter((p) => p !== party);
+      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + FRAME_MS;
+      busyUntil.set(party.id, receivedMs);
+      const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
+      log.push(entry);
+      at(receivedMs, () => {
+        const message = parse(frame);
+        entry.fields = display(message);
+        for (const r of receivers) r.receive(message, io(r));
+        entry.beliefs = beliefs();
+      });
+    },
+  });
+
+  for (const p of parties) p.start(io(p));
+  while (queue.length && queue[0].t <= scenario.untilMs) {
+    const next = queue.shift()!;
+    now = next.t;
+    next.action();
+  }
+  return {
+    refusals: [],
+    requirements: [],
+    parties: parties.map(({ id, name, role }) => ({ id, name, role })),
+    log: log.filter((e) => e.receivedMs <= scenario.untilMs).sort((a, b) => a.receivedMs - b.receivedMs),
+    endMs: scenario.untilMs,
+  };
+}
+

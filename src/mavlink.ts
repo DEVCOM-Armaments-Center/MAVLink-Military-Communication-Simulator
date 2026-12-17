@@ -1,5 +1,5 @@
 // The generated MAVLink-M library (mavlink/v2.0.js), loaded for the browser.
-import './mavlink-globals';
+import './mavlink-globals.ts';
 import '../mavlink/v2.0.js';
 
 // The library is untyped generated code.
