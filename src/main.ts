@@ -3,7 +3,7 @@ import { check } from './checkpoints.ts';
 import { type LogEntry, type Result, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
-import type { Project, Scenario } from './project.ts';
+import type { ConnectorFault, Project, Scenario } from './project.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
@@ -78,6 +78,38 @@ function operate(client: string, payloadId: number, functionId: number, operatio
   setPlaying(wasPlaying);
 }
 
+/** The visitor applies a Connector Fault at the playhead: the run is replayed with it added. */
+function inject(fault: Record<string, unknown>) {
+  const atMs = Math.round(playhead);
+  const wasPlaying = playing;
+  start({
+    ...scenario,
+    name: `${scenario.name.replace(/ \(your requests\)$/, '')} (your requests)`,
+    untilMs: Math.max(scenario.untilMs, atMs + 15000),
+    faults: [...(scenario.faults ?? []), { atMs, ...fault } as ConnectorFault],
+    checkpoints: [],
+  }, atMs);
+  setPlaying(wasPlaying);
+}
+
+const FAULTS: [string, (manager: string, payloadId: number) => Record<string, unknown>][] = [
+  ['Drop the next message to the Client', () => ({ fault: 'drop', direction: 'downlink' })],
+  ['Drop the next message to the Payload Manager', () => ({ fault: 'drop', direction: 'uplink' })],
+  ['Delay the next message to the Client by 1 s', () => ({ fault: 'delay', direction: 'downlink', delayMs: 1000 })],
+  ['Duplicate the next message to the Payload Manager', () => ({ fault: 'duplicate', direction: 'uplink' })],
+  ['Take the downlink down', () => ({ fault: 'link-down', direction: 'downlink' })],
+  ['Take the uplink down', () => ({ fault: 'link-down', direction: 'uplink' })],
+  ['Bring both directions up', () => ({ fault: 'link-up', direction: 'both' })],
+  ['Restart the Payload Manager', (manager) => ({ fault: 'restart', manager })],
+  ['Hot-swap the payload', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
+];
+const faultSelect = $('fault') as HTMLSelectElement;
+faultSelect.replaceChildren(...FAULTS.map(([label], i) => el('option', { value: String(i), textContent: label })));
+$('apply-fault').onclick = () => {
+  const m = examples.get(exampleSelect.value)!.payloadManagers[0];
+  inject(FAULTS[+faultSelect.value][1](m.id, m.payloads[0].payloadId));
+};
+
 const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
 
 function step() {
@@ -120,6 +152,7 @@ function summary(e: LogEntry): string {
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
   }
   if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
+  if (e.name.startsWith('Connector Fault')) return `${e.name}${f.direction ? ` (${f.direction})` : ''}${f.message ? ` ${f.message}` : ''}`;
   return e.name;
 }
 
@@ -137,15 +170,23 @@ function render() {
     diagram.append(svg('text', { x: x.get(p.id)!, y: 20, 'text-anchor': 'middle', 'font-weight': 'bold' }, p.name === p.role ? p.name : `${p.name} (${p.role})`));
     diagram.append(svg('line', { x1: x.get(p.id)!, y1: 28, x2: x.get(p.id)!, y2: height, stroke: '#999', 'stroke-dasharray': '4 4' }));
   }
+  const middle = LEFT + (COL * result.parties.length - LEFT) / 2;
   shown.forEach((e, i) => {
     const y = TOP + i * ROW + ROW / 2;
-    const [x1, x2] = [x.get(e.from)!, x.get(e.to[0])!];
-    const row = svg('g', { role: 'listitem', tabindex: 0, class: i === selected ? 'row selected' : 'row', 'aria-label': `received ${(e.receivedMs / 1000).toFixed(3)} s, ${e.from} to ${e.to.join(', ')}: ${summary(e)}` });
+    // A fault with no single party is a note across the diagram; one that has a party is a note over its column.
+    const isNote = !e.to.length;
+    const [x1, x2] = isNote ? [x.get(e.from) ?? middle, x.get(e.from) ?? middle] : [x.get(e.from)!, x.get(e.to[0])!];
+    const label = e.lost ? `${summary(e)} ✗ lost (${e.lost})` : summary(e);
+    const row = svg('g', { role: 'listitem', tabindex: 0, class: `${i === selected ? 'row selected' : 'row'}${e.lost ? ' lost' : ''}${isNote ? ' note' : ''}`, 'aria-label': `${e.lost ? 'lost' : 'received'} ${(e.receivedMs / 1000).toFixed(3)} s, ${e.from}${isNote ? '' : ` to ${e.to.join(', ')}`}: ${label}` });
     row.append(
       svg('rect', { x: 0, y: y - ROW / 2, width: '100%', height: ROW, class: 'hit' }),
       svg('text', { x: 4, y: y + 4, class: 'time' }, `${(e.receivedMs / 1000).toFixed(3)} s`),
-      svg('line', { x1, y1: y + 6, x2: x2 + (x2 > x1 ? -6 : 6), y2: y + 6, stroke: 'currentColor', 'marker-end': 'url(#arrow)' }),
-      svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, summary(e)),
+      ...(isNote ? [] : [svg('line', {
+        x1, y1: y + 6, x2: e.lost ? (x1 + x2) / 2 : x2 + (x2 > x1 ? -6 : 6), y2: y + 6, stroke: 'currentColor',
+        ...(e.frame.length ? {} : { 'stroke-dasharray': '2 3' }), // no frame: the Device interface
+        ...(e.lost ? {} : { 'marker-end': 'url(#arrow)' }),
+      })]),
+      svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, label),
     );
     row.addEventListener('click', () => { selected = i; render(); });
     row.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter') { selected = i; render(); } });
@@ -174,13 +215,15 @@ function render() {
   table.append(el('tr', {}, el('th', { textContent: 'Field' }), el('th', { textContent: 'Value' })));
   for (const [k, v] of Object.entries(e.fields)) table.append(el('tr', {}, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', { textContent: String(v) }))));
   $('detail').replaceChildren(
-    el('h3', { textContent: `${e.name}: ${e.from} → ${e.to.join(', ')}` }),
-    el('p', { textContent: `Sent at ${(e.sentMs / 1000).toFixed(3)} s, received at ${(e.receivedMs / 1000).toFixed(3)} s.` }),
+    el('h3', { textContent: e.to.length ? `${e.name}: ${e.from} → ${e.to.join(', ')}` : e.name }),
+    el('p', { textContent: e.lost ? `Sent at ${(e.sentMs / 1000).toFixed(3)} s, and lost on the Connector: ${e.lost}.` : `Sent at ${(e.sentMs / 1000).toFixed(3)} s, received at ${(e.receivedMs / 1000).toFixed(3)} s.` }),
     el('p', {}, 'Rule: ', e.rule.text, ' ', el('a', { href: e.rule.href, textContent: 'Read the rule' })),
     ...(e.rule.reading ? [el('div', { role: 'note' }, el('strong', { textContent: 'Simulator’s reading. ' }), e.rule.reading)] : []),
     el('h4', { textContent: 'Decoded fields' }), table,
-    el('h4', { textContent: `Frame bytes (${e.frame.length}, MAVLink 2, unsigned)` }),
-    el('code', { textContent: e.frame.map((b) => b.toString(16).padStart(2, '0')).join(' ') }),
+    ...(e.frame.length ? [
+      el('h4', { textContent: `Frame bytes (${e.frame.length}, MAVLink 2, unsigned)` }),
+      el('code', { textContent: e.frame.map((b) => b.toString(16).padStart(2, '0')).join(' ') }),
+    ] : [el('p', { textContent: 'No MAVLink frame: this happens off the Connector.' })]),
     el('h4', { textContent: 'Each Client’s belief after this message' }),
     el('pre', { textContent: JSON.stringify(e.beliefs, null, 2) }),
   );
@@ -198,6 +241,19 @@ function renderBeliefs(beliefs: Record<string, any>) {
     const body: Node[] = [el('h3', { textContent: c.name })];
     if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
     for (const [key, m] of managers) {
+      if (m.noReturnPath) {
+        // The Client tells its operator and offers each stop; only the operator's choice sends one.
+        body.push(el('div', { role: 'note' },
+          el('strong', { textContent: `Nothing has come back from manager ${key} for ${(m.noReturnPath.silentForMs / 1000).toFixed(1)} s. ` }),
+          m.noReturnPath.offers.length ? 'Last reported not safe; choose whether to stop each: ' : 'No function was last reported not safe.',
+          ...m.noReturnPath.offers.map((o) => {
+            const [payloadId, functionId] = o.function.split('/').map(Number);
+            return el('button', { type: 'button', textContent: `${o.operation === 'DISARM' ? 'Disarm' : 'Deactivate'} function ${o.function} (instance ${o.instanceEpoch})`, onclick: () => operate(c.id, payloadId, functionId, `PAYLOAD_OPERATION_${o.operation}`) });
+          })));
+      }
+      for (const [payloadId, epoch] of Object.entries(m.pendingEpochs ?? {})) {
+        body.push(el('p', { className: 'kept', textContent: `Payload ${payloadId}: an instance change (epoch ${epoch}) is being confirmed.` }));
+      }
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;

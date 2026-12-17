@@ -36,6 +36,9 @@
       .fresh.stale, .fresh.unknown-age, .fresh.missing { background: #fee2e2; color: #991b1b; }
       .kept { color: #92400e; font-weight: 600; }
       .requests { padding-left: 1.25rem; margin: 0; }
+      .row.lost text:not(.time) { fill: #b91c1c; }
+      .row.lost line { stroke: #b91c1c; }
+      .row.note text:not(.time) { fill: #92400e; font-style: italic; }
     </style>
   </head>
   <body>
@@ -56,13 +59,17 @@
       </select></label>
       <span id="time" aria-live="polite"></span>
     </div>
+    <div class="controls">
+      <label>Connector Fault <select id="fault"></select></label>
+      <button id="apply-fault" type="button">Apply now</button>
+    </div>
     <p id="scenario-about"></p>
     <div class="main">
       <section aria-label="Sequence diagram"><div id="diagram"></div></section>
       <section aria-label="Message detail">
         <section id="checkpoints-section"><h2>Checkpoints</h2><ul id="checkpoints"></ul></section>
         <h2>What each Client believes</h2>
-        <p>Use a function’s buttons to send that request from the Client at the current time; the run is replayed with it.</p>
+        <p>Use a function’s buttons to send that request from the Client at the current time, or apply a Connector Fault above; the run is replayed with it.</p>
         <div id="beliefs"></div>
         <h2>Message</h2>
         <div id="detail">Loading the MAVLink library…</div>
