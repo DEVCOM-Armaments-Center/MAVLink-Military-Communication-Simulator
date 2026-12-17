@@ -26,6 +26,7 @@ export const RULES = {
   stateQuery: { text: 'An accepted query is answered with one PAYLOAD_STATE for every matching function for which state is available.', href: `${GP}#querying-and-streaming-reports` },
   stateChange: { text: 'PAYLOAD_STATE reports each lifecycle change with its change source and, for a request, its requester.', href: `${GP}#operations` },
   renewal: { text: 'While a function is armed, active or changing, its PAYLOAD_STATE is renewed at intervals of at most half its validity, and for three validity periods after it leaves that condition.', href: `${GP}#report-renewal-and-display` },
+  operatorCommand: { text: 'A Client queries reports with MAV_CMD_REQUEST_MESSAGE and sets stream rules with MAV_CMD_SET_MESSAGE_INTERVAL, selecting by payload, function and record, with 0 as the wildcard.', href: `${GP}#querying-and-streaming-reports` },
   request: { text: 'A Client requests a generic operation with PAYLOAD_OPERATION_REQUEST, naming the instance and descriptor it read from PAYLOAD_INFO.', href: `${GP}#operations` },
   operation: { text: 'A status reports how far processing has got; the function’s physical state is observed separately in PAYLOAD_STATE.', href: `${GP}#operations` },
   processingOrder: { text: 'The Payload Manager checks a request in a fixed order and answers REJECTED at the first check that fails.', href: `${GP}#processing-order` },

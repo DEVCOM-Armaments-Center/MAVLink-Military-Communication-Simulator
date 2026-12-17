@@ -13,6 +13,7 @@ import type { DeviceBehaviour, PayloadManagerDecl } from './project.ts';
 import { records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { type Rule, RULES } from './rules.ts';
+import { streams } from './streams.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
@@ -145,6 +146,30 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     }
   };
 
+  /** The COMMAND_LONG being answered. */
+  let asked: any;
+  // shortcut: one output path, the Connector; a Router (ticket 12) adds paths of its own.
+  const queries = streams({
+    now: () => io.now,
+    bitsPerSecond: () => io.bitsPerSecond,
+    functions: () => functions.map(({ p, f }) => ({ payloadId: p.payloadId, functionId: f.functionId })),
+    after: (ms, action) => io.after(ms, action),
+    ack: (result, rule) => {
+      const { srcSystem, srcComponent } = asked._header;
+      io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
+    },
+    report(message, target, rule, correlation) {
+      const fn = target && find(target.payloadId, target.functionId)!;
+      if (message === 'PAYLOAD_STATE') return reportState(fn!, rule);
+      if (message === 'PAYLOAD_INFO') return payloadInfo(fn!, rule);
+      const { srcSystem, srcComponent } = asked._header;
+      catalogueStatus(rule, correlation && {
+        ...correlation, requester_system_id: srcSystem, requester_component_id: srcComponent, target_system: srcSystem, target_component: srcComponent,
+      });
+    },
+    statustext: (text, rule) => io.send('STATUSTEXT', { severity: mavlink20.MAV_SEVERITY_NOTICE, text }, rule),
+  });
+
   return {
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
     start(own) {
@@ -163,29 +188,12 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         for (const fn of functions) payloadInfo(fn, RULES.announce);
       });
     },
+    linkChanged: () => queries.capacityChanged(),
     receive(m) {
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
-      const { srcSystem, srcComponent } = m._header;
-      const ack = (result: number, rule: Rule) =>
-        io.send('COMMAND_ACK', { command: m.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
-      // shortcut: selectors are not yet checked for DENIED or FAILED; ticket 07 brings the full Command Results table.
-      const matches = functions.filter(({ p, f }) => (!m.param2 || m.param2 === p.payloadId) && (!m.param3 || m.param3 === f.functionId));
-      if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        catalogueStatus(RULES.catalogueStatus, {
-          request_id: m.param4, session_id: m.param5, requester_system_id: srcSystem, requester_component_id: srcComponent,
-          target_system: srcSystem, target_component: srcComponent,
-        });
-      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        for (const fn of matches) payloadInfo(fn, RULES.payloadInfo);
-      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        for (const fn of matches) reportState(fn, RULES.stateQuery);
-      } else {
-        ack(mavlink20.MAV_RESULT_UNSUPPORTED, RULES.unsupported);
-      }
+      asked = m;
+      queries.command(m);
     },
   };
 }

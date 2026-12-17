@@ -7,7 +7,8 @@ export interface Project {
   description?: string;
   payloadManagers: PayloadManagerDecl[];
   clients: ClientDecl[];
-  connector: { kind: 'direct' };
+  /** bitsPerSecond: the link speed used for every transfer time (engine.ts DEFAULT_BPS when absent). */
+  connector: { kind: 'direct'; bitsPerSecond?: number };
   deviceBehaviours?: DeviceBehaviour[];
 }
 
@@ -71,6 +72,8 @@ export interface Scenario {
   actions?: ClientAction[];
   /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
   deviceBehaviours?: DeviceBehaviour[];
+  /** The Connector's link speed changes at virtual times. */
+  linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
   checkpoints?: Checkpoint[];
 }
 
@@ -78,7 +81,19 @@ export interface Scenario {
 export type ClientAction = { atMs: number; client: string } & (
   | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
   | { resend: number } // request_id
+  | { command: ReportCommand }
 );
+
+/** MAV_CMD_REQUEST_MESSAGE or MAV_CMD_SET_MESSAGE_INTERVAL for a report; a selector left out is 0, the wildcard. */
+export interface ReportCommand {
+  name: 'MAV_CMD_REQUEST_MESSAGE' | 'MAV_CMD_SET_MESSAGE_INTERVAL';
+  message: string; // message name, such as PAYLOAD_STATE
+  /** MAV_CMD_SET_MESSAGE_INTERVAL only, in microseconds: positive schedules, -1 removes the rule, 0 restores the default. */
+  intervalUs?: number;
+  payloadId?: number;
+  functionId?: number;
+  recordId?: number;
+}
 
 /**
  * Checked in order: each one must be met at or after the log entry that met the one before.
@@ -86,6 +101,6 @@ export type ClientAction = { atMs: number; client: string } & (
  * `belief` matches part of a Client's belief after a log entry.
  */
 export type Checkpoint = { label: string } & (
-  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown> } }
+  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown>; count?: number; withinMs?: number } }
   | { belief: { client: string; expect: Record<string, unknown> } }
 );

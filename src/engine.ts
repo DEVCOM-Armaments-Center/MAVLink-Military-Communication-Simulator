@@ -44,16 +44,22 @@ export interface Party {
   act?(action: ClientAction, io: Io): void;
   /** What it believes at virtual time `nowMs` (Clients only). */
   belief?(nowMs: number): unknown;
+  /** The Connector's link speed changed (`io.bitsPerSecond`). */
+  linkChanged?(io: Io): void;
 }
 
 export interface Io {
   now: number;
+  /** The Connector's current link speed. */
+  bitsPerSecond: number;
   send(name: string, fields: Fields, rule: Rule): void;
   after(ms: number, action: () => void): void;
 }
 
-// shortcut: every frame takes a fixed 5 ms on the Connector; ticket 07 brings link speed.
-const FRAME_MS = 5;
+/** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
+export const DEFAULT_BPS = 57600;
+/** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
+export const BITS_PER_BYTE = 10;
 
 export function run(project: Project, scenario: Scenario): Result {
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
@@ -62,6 +68,7 @@ export function run(project: Project, scenario: Scenario): Result {
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
   let n = 0;
+  let bitsPerSecond = project.connector.bitsPerSecond ?? DEFAULT_BPS;
   const at = (t: number, action: () => void) => {
     queue.push({ t, n: n++, action });
     queue.sort((a, b) => a.t - b.t || a.n - b.n);
@@ -74,12 +81,15 @@ export function run(project: Project, scenario: Scenario): Result {
     get now() {
       return now;
     },
+    get bitsPerSecond() {
+      return bitsPerSecond;
+    },
     after: (ms, action) => at(now + ms, action),
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
       // A direct Connector: every other party is on the far end.
       const receivers = parties.filter((p) => p !== party);
-      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + FRAME_MS;
+      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond;
       busyUntil.set(party.id, receivedMs);
       const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
       log.push(entry);
@@ -96,6 +106,12 @@ export function run(project: Project, scenario: Scenario): Result {
   for (const a of scenario.actions ?? []) {
     const party = parties.find((p) => p.id === a.client);
     at(a.atMs, () => party?.act?.(a, io(party)));
+  }
+  for (const l of scenario.linkSpeeds ?? []) {
+    at(l.atMs, () => {
+      bitsPerSecond = l.bitsPerSecond;
+      for (const p of parties) p.linkChanged?.(io(p));
+    });
   }
   while (queue.length && queue[0].t <= scenario.untilMs) {
     const next = queue.shift()!;
