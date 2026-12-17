@@ -1,0 +1,6455 @@
+{
+  "c": {
+    "MAVLINK_MAX_PACKET_LEN": 287,
+    "MAVLINK_VERSION": 2,
+    "id32_flags": true,
+    "sizeof_mavlink_message_t": 298
+  },
+  "commands": [
+    {
+      "name": "MAV_CMD_MAVLINK_M_STORE_SAFE",
+      "value": 53090
+    },
+    {
+      "name": "MAV_CMD_MAVLINK_M_STORE_RUN_BIT",
+      "value": 53091
+    },
+    {
+      "name": "MAV_CMD_MAVLINK_M_STORE_REQUEST_STATUS",
+      "value": 53092
+    },
+    {
+      "name": "MAV_CMD_MAVLINK_M_STORE_SET_DECEL_THRESHOLD",
+      "value": 53093
+    }
+  ],
+  "commit": "6375c3447c08ee41efc4803d4533af6d64478c8c",
+  "dialect": "military.xml",
+  "enums": [
+    {
+      "entries": [
+        {
+          "name": "ABORT_AUTHORITY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "ABORT_AUTHORITY_NOT_ESTABLISHED",
+          "value": 15
+        },
+        {
+          "name": "ABORT_AUTHORITY_ESTABLISHED",
+          "value": 51
+        }
+      ],
+      "name": "ABORT_AUTHORITY"
+    },
+    {
+      "entries": [
+        {
+          "name": "COMP_METADATA_TYPE_PAYLOAD_CATALOGUE",
+          "value": 53000
+        }
+      ],
+      "name": "COMP_METADATA_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "DANGER_CLOSE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "DANGER_CLOSE_NO",
+          "value": 15
+        },
+        {
+          "name": "DANGER_CLOSE_YES",
+          "value": 51
+        }
+      ],
+      "name": "DANGER_CLOSE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ACK_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ACK_RECEIVED",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ACK_ACCEPTED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ACK_REJECTED",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_ACK_UNSUPPORTED",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_ACK_FAILED",
+          "value": 90
+        },
+        {
+          "name": "MAVLINK_M_ACK_EXPIRED",
+          "value": 102
+        },
+        {
+          "name": "MAVLINK_M_ACK_NOT_APPLICABLE",
+          "value": 105
+        },
+        {
+          "name": "MAVLINK_M_ACK_HELD",
+          "value": 150
+        },
+        {
+          "name": "MAVLINK_M_ACK_NO_TIME",
+          "value": 153
+        }
+      ],
+      "name": "MAVLINK_M_ACK_RESULT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ADJUSTMENT_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ADJUSTMENT_AREA",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ADJUSTMENT_PRECISION",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_ADJUSTMENT_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ACFT_CALL_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ACFT_CALL_IN",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ACFT_CALL_OFF",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ACFT_CALL_VISUAL",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_ACFT_CALL_TALLY",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_AIRCRAFT_CALL"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ATR_CONF_NA",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ATR_CONF_LOW",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ATR_CONF_MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ATR_CONF_HIGH",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_ATR_CONFIDENCE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_CAS_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_CAS_CONTINUE",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_CAS_CLEARED_HOT",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_CAS_ABORT",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_CAS_CEASE_FIRE",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_CAS_CLEARANCE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_1",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_2",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_3",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_4",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_CDE_LEVEL_5",
+          "value": 5
+        }
+      ],
+      "name": "MAVLINK_M_CDE_LEVEL"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_CUE_TYPE_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_CUE_TYPE_INVESTIGATE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_CUE_TYPE_OBSERVE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_CUE_TYPE_MARK",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_CUE_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_DMPI_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_DMPI_TARGET_LOCATION",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_DMPI_OFFSET_REF",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_DMPI_REFERENCE_KIND"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_EFFECT_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_SUPPRESS",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_NEUTRALIZE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_DESTROY",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_HARASS",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_INTERDICT",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_OBSCURE",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_ILLUMINATE",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_MARK",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_EFFECT_SEAD",
+          "value": 9
+        }
+      ],
+      "name": "MAVLINK_M_EFFECT_VERB"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE_ABORT",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE_CHECK_FIRE",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE_RESUME",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE_RETARGET",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_ENGAGEMENT_DIRECTIVE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_SPACE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_AIR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_SURFACE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_SUBSURFACE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_ENVIRONMENT_LAND",
+          "value": 5
+        }
+      ],
+      "name": "MAVLINK_M_ENVIRONMENT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_REQUEST_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_REQUEST_ARM",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_REQUEST_DISARM",
+          "value": 51
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_ARMING_REQUEST"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_ARMING_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARMING_DISARMED",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARMING_ARMED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARMING_FAULT",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_ARMING_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_ARM_DELAY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARM_DELAY_SETTING_1",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARM_DELAY_SETTING_2",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ESAD_ARM_DELAY_SETTING_3",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_ARM_DELAY_SETTING"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_FAULT_WIRING",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ESAD_FAULT_POWER_GLITCH",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ESAD_FAULT_SIGNAL_INTEGRITY",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_FAULT_FLAGS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_IGNITION_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_IGNITION_OPEN",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_IGNITION_CLOSED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ESAD_IGNITION_FIRED",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_ESAD_IGNITION_FAULT",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_IGNITION_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_MUNITION_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_MUNITION_NOT_PRESENT",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_MUNITION_PRESENT",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ESAD_MUNITION_READY",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_ESAD_MUNITION_FAULT",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_MUNITION_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_PIN_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_PIN_PRESENT",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_PIN_REMOVED",
+          "value": 51
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_PIN_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ESAD_TRIG_DIST_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ESAD_TRIG_DIST_STANDOFF_1",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ESAD_TRIG_DIST_STANDOFF_2",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_ESAD_TRIG_DIST_MANUAL",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_ESAD_TRIGGER_DISTANCE_MODE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_FCM_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_FCM_WHEN_READY",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_FCM_AT_MY_COMMAND",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_FCM_TIME_ON_TARGET",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_FCM_CANNOT_OBSERVE",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_FCM_CONTINUOUS_ILLUM",
+          "value": 90
+        },
+        {
+          "name": "MAVLINK_M_FCM_COORDINATED_ILLUM",
+          "value": 102
+        },
+        {
+          "name": "MAVLINK_M_FCM_CONTINUOUS_FIRE",
+          "value": 105
+        }
+      ],
+      "name": "MAVLINK_M_FIRE_CONTROL_METHOD"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_FMC_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_FMC_FIRE_FOR_EFFECT",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_FMC_END_OF_MISSION",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_FMC_RECORD_AS_TARGET",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_FMC_REPEAT",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_FMC_CHECK_FIRING",
+          "value": 90
+        },
+        {
+          "name": "MAVLINK_M_FMC_CANCEL_CHECK_FIRING",
+          "value": 102
+        },
+        {
+          "name": "MAVLINK_M_FMC_CEASE_LOADING",
+          "value": 105
+        },
+        {
+          "name": "MAVLINK_M_FMC_CANCEL_AT_MY_COMMAND",
+          "value": 150
+        },
+        {
+          "name": "MAVLINK_M_FMC_CANCEL_HIGH_ANGLE",
+          "value": 153
+        },
+        {
+          "name": "MAVLINK_M_FMC_CHECK_SOLUTION",
+          "value": 165
+        },
+        {
+          "name": "MAVLINK_M_FMC_FRESH_TARGET",
+          "value": 170
+        },
+        {
+          "name": "MAVLINK_M_FMC_NEW_TARGET",
+          "value": 195
+        }
+      ],
+      "name": "MAVLINK_M_FIRE_MISSION_COMMAND"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_NONE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_MOBILITY",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_FIREPOWER",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_COMMS",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_MISSION",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_FUNCTIONAL_DAMAGE_CATASTROPHIC",
+          "value": 6
+        }
+      ],
+      "name": "MAVLINK_M_FUNCTIONAL_DAMAGE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_FUZE_HEALTH_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_FUZE_HEALTH_NOMINAL",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_FUZE_HEALTH_FAULT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_FUZE_HEALTH_NOT_PRESENT",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_FUZE_HEALTH"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_FUZE_MODE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_PD",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_PD_SQ",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_DELAY",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_TIME",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_ET",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_MTSQ",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_VT",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_FUZE_MODE_CVT",
+          "value": 8
+        }
+      ],
+      "name": "MAVLINK_M_FUZE_MODE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_HOB_INTENT_NA",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_HOB_INTENT_LOW",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_HOB_INTENT_HIGH",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_HOB_INTENT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ID_METHOD_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_VISUAL_EO",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_IR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_SAR",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_RADAR",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_SIGINT",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_AUTOMATED_ATR",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_HUMAN_CONFIRM",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_MULTI_SOURCE",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_ID_METHOD_GMTI",
+          "value": 9
+        }
+      ],
+      "name": "MAVLINK_M_ID_METHOD"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_LM_CONSENT_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_LM_CONSENT_REQUESTED",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_LM_CONSENT_GRANTED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_LM_CONSENT_WITHHELD",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_LM_CONSENT_WITHDRAWN",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_LM_CONSENT_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_LM_TERMINATE_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_LM_TERMINATE_WAVE_OFF",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_LM_TERMINATE_ABORT",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_LM_TERMINATE_SELF_DESTRUCT",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_LM_TERMINATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MARK_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MARK_WP",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MARK_ILLUM",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MARK_LASER",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MARK_IR",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_MARK_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MATCH_MEDIA_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MATCH_MEDIA_IMAGE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MATCH_MEDIA_VIDEO_CLIP",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MATCH_MEDIA_IR_IMAGE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MATCH_MEDIA_SAR_IMAGE",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_MATCH_MEDIA_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_ADJUST_FIRE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_FIRE_FOR_EFFECT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_SUPPRESSION",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_IMMEDIATE_SUPPRESSION",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_IMMEDIATE_SMOKE",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_SEAD",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_REGISTRATION",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_MISSION_TYPE_DESTRUCTION",
+          "value": 8
+        }
+      ],
+      "name": "MAVLINK_M_MISSION_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_HE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_WP",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_ILLUM",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_SMOKE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_DPICM",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_CLASS_PGM",
+          "value": 6
+        }
+      ],
+      "name": "MAVLINK_M_MUNITION_CLASS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MUN_FAM_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_HE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_DPICM",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_APICM",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_SMOKE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_ILLUM",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_SCATTERABLE_MINE",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_SENSOR_FUZED",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_PRECISION",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_PGK",
+          "value": 9
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_THERMOBARIC",
+          "value": 10
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_ANTIPERSONNEL",
+          "value": 11
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_ROCKET_MISSILE",
+          "value": 12
+        },
+        {
+          "name": "MAVLINK_M_MUN_FAM_LOITERING",
+          "value": 13
+        }
+      ],
+      "name": "MAVLINK_M_MUNITION_FAMILY"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_UNGUIDED",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_GPS_INS",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_LASER",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_IR",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_RADAR",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_EO",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_GUIDANCE_MULTI",
+          "value": 7
+        }
+      ],
+      "name": "MAVLINK_M_MUNITION_GUIDANCE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MUN_PAY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_HE_FRAG",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_HEAT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_WP",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_HC_SMOKE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_ILLUM",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_SUBMUNITION",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_MUN_PAY_MINE",
+          "value": 7
+        }
+      ],
+      "name": "MAVLINK_M_MUNITION_PAYLOAD"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_INERT",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_HE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_FRAG",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_SHAPED",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_THERMOBARIC",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_SMOKE",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_MUNITION_WARHEAD_ILLUM",
+          "value": 7
+        }
+      ],
+      "name": "MAVLINK_M_MUNITION_WARHEAD"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_NOSTRIKE_STATUS_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_NOSTRIKE_STATUS_CLEAR",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_NOSTRIKE_STATUS_NEAR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_NOSTRIKE_STATUS_ON_LIST",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_NOSTRIKE_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_DELIVERY_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_DELIVERY_BOC",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_DELIVERY_BOT",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_ORDNANCE_DELIVERY"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_NO_ASSESSMENT",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_NONE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_LIGHT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_MODERATE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_SEVERE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_PHYSICAL_DAMAGE_DESTROYED",
+          "value": 5
+        }
+      ],
+      "name": "MAVLINK_M_PHYSICAL_DAMAGE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_PID_STATUS_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_PID_STATUS_TENTATIVE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_PID_STATUS_POSITIVE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_PID_STATUS_LOST",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_PID_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_PPLI_TYPE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_PPLI_TYPE_AIR",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_PPLI_TYPE_LAND",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_PPLI_TYPE_SURFACE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_PPLI_TYPE_SUBSURFACE",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_PPLI_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_REQUESTED_EFFECT_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_REQUESTED_EFFECT_PROXIMITY",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_REQUESTED_EFFECT_IMPACT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_REQUESTED_EFFECT_DELAY",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_REQUESTED_EFFECT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_RTL_NO_STRIKE_LIST",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_RTL_RESTRICTED_TARGET",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_RTL_NO_FIRE_AREA",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_RESTRICTED_TARGET_FLAGS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ROE_STATE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ROE_STATE_HOLD",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ROE_STATE_INVESTIGATE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ROE_STATE_CLEARED",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_ROE_STATE_RESTRICTED",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_ROE_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_RWS_ARMING_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_RWS_ARMING_SAFE",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_RWS_ARMING_ARMED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_RWS_ARMING_FAULT",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_RWS_ARMING_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SD_NA",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SD_SHORT",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SD_LONG",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_SD_DURATION"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_OK",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_DEGRADED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_FAULT",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_NOT_PRESENT",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_CALIBRATING",
+          "value": 90
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_HEALTH_OUT_OF_RANGE",
+          "value": 102
+        }
+      ],
+      "name": "MAVLINK_M_SENSOR_HEALTH"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_WIDE_AREA_SEARCH",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_POINT_TRACK",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_LASER_DESIGNATE",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_LASER_RANGE",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_IR_MARK",
+          "value": 90
+        },
+        {
+          "name": "MAVLINK_M_SENSOR_MODE_STANDBY",
+          "value": 102
+        }
+      ],
+      "name": "MAVLINK_M_SENSOR_MODE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SHEAF_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SHEAF_CONVERGED",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SHEAF_OPEN",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SHEAF_PARALLEL",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_SHEAF_SPECIAL",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_SHEAF"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SIDC_CONTEXT_REALITY",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SIDC_CONTEXT_EXERCISE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SIDC_CONTEXT_SIMULATION",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_SIDC_CONTEXT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SPLASH_DEVIATION_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_DEVIATION_LINE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_DEVIATION_LEFT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_DEVIATION_RIGHT",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_SPLASH_DEVIATION"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_NA",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_AIR",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_GRAZE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_MIXED",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_MIXED_AIR",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_MIXED_GRAZE",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_RIPPED_CHUTE",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_HOB_DARK_STAR",
+          "value": 7
+        }
+      ],
+      "name": "MAVLINK_M_SPLASH_HOB"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_TERRAIN",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_SMOKE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_WEATHER",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_VEGETATION",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_OBSCURATION_SENSOR_LIMIT",
+          "value": 5
+        }
+      ],
+      "name": "MAVLINK_M_SPLASH_OBSCURATION"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_OVER",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_SHORT",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_TARGET",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_RANGE_CORRECT",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_STRADDLE",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_DOUBTFUL",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_LOST",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_UNOBSERVED",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_RANGE_NEGLECT",
+          "value": 9
+        }
+      ],
+      "name": "MAVLINK_M_SPLASH_RANGE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_GROUND",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_WATER",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_STRUCTURE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_VEHICLE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_SURFACE_VESSEL",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_SPLASH_SURFACE_FOLIAGE",
+          "value": 6
+        }
+      ],
+      "name": "MAVLINK_M_SPLASH_SURFACE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_PENDING",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_UNKNOWN",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_ASSUMED_FRIEND",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_FRIEND",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_NEUTRAL",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_SUSPECT",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_STANAG_IDENTITY_HOSTILE",
+          "value": 6
+        }
+      ],
+      "name": "MAVLINK_M_STANAG_IDENTITY"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_STORE_READINESS_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_STORE_READINESS_NOT_READY",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_STORE_READINESS_READY",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_STORE_READINESS_FAULT",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_STORE_READINESS_RELEASED",
+          "value": 85
+        }
+      ],
+      "name": "MAVLINK_M_STORE_READINESS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_BARO",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_MMWAVE_RADAR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_AIRSPEED",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_LIDAR",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_TOF",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_IMU",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_STORE_SENSOR_GNSS",
+          "value": 7
+        }
+      ],
+      "name": "MAVLINK_M_STORE_SENSOR_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TAC_TYPE_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TAC_TYPE_1",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_TAC_TYPE_2",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_TAC_TYPE_3",
+          "value": 60
+        }
+      ],
+      "name": "MAVLINK_M_TAC_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_GROUND_VEHICLE_UNKNOWN",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_MAIN_BATTLE_TANK",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_INFANTRY_FIGHTING_VEHICLE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ARMORED_PERSONNEL_CARRIER",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_LIGHT_TACTICAL_VEHICLE",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_LOGISTICS_VEHICLE",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ARTILLERY_TOWED",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ARTILLERY_SELF_PROPELLED",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_MLRS",
+          "value": 9
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_AIR_DEFENSE_SYSTEM",
+          "value": 10
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_RADAR_VEHICLE",
+          "value": 11
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_EW_VEHICLE",
+          "value": 12
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_COMMAND_POST_VEHICLE",
+          "value": 13
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ENGINEERING_VEHICLE",
+          "value": 14
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UNMANNED_GROUND_VEHICLE",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_PERSONNEL_UNKNOWN",
+          "value": 50
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_PERSONNEL_SINGLE",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_PERSONNEL_GROUP",
+          "value": 52
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_WEAPON_CREW",
+          "value": 53
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_AIRCRAFT_UNKNOWN",
+          "value": 80
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_FIXED_WING_AIRCRAFT",
+          "value": 81
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ROTARY_WING_AIRCRAFT",
+          "value": 82
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UAS_FIXED_WING",
+          "value": 83
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UAS_MULTIROTOR",
+          "value": 84
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_LOITERING_MUNITION",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_MISSILE",
+          "value": 86
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_PROJECTILE",
+          "value": 87
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_VESSEL_UNKNOWN",
+          "value": 120
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_WARSHIP",
+          "value": 121
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_PATROL_BOAT",
+          "value": 122
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_LANDING_CRAFT",
+          "value": 123
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_LOGISTICS_VESSEL",
+          "value": 124
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_CIVILIAN_VESSEL",
+          "value": 125
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UNMANNED_SURFACE_VESSEL",
+          "value": 126
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_SUBSURFACE_UNKNOWN",
+          "value": 160
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_SUBMARINE",
+          "value": 161
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_UNMANNED_UNDERWATER_VEHICLE",
+          "value": 162
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_MINE",
+          "value": 163
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ROAD",
+          "value": 190
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_BRIDGE",
+          "value": 191
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_RAIL",
+          "value": 192
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_RUNWAY",
+          "value": 193
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_BUILDING",
+          "value": 194
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_DEPOT",
+          "value": 195
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_POWER_INFRASTRUCTURE",
+          "value": 196
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_COMMUNICATIONS_INFRASTRUCTURE",
+          "value": 197
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_EMITTER_UNKNOWN",
+          "value": 220
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_RADAR_EMITTER",
+          "value": 221
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_JAMMER",
+          "value": 222
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_COMMUNICATIONS_NODE",
+          "value": 223
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_NETWORK_NODE",
+          "value": 224
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_SPACE_OBJECT_UNKNOWN",
+          "value": 240
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_SATELLITE",
+          "value": 241
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_ORBITAL_DEBRIS",
+          "value": 242
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_SPACE_LAUNCH_OBJECT",
+          "value": 243
+        },
+        {
+          "name": "MAVLINK_M_TARGET_CLASS_OTHER",
+          "value": 254
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_CLASS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_GROUND",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_AIR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_MARITIME_SURFACE",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_SUBSURFACE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_SPACE",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_CYBER",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_ELECTROMAGNETIC",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_TARGET_DOMAIN_INFRASTRUCTURE",
+          "value": 8
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_DOMAIN"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_ENT_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_ENT_TANK_LIGHT",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_ENT_TANK_MEDIUM",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_ENT_TANK_HEAVY",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_ENT_ARMORED_FIGHTING_VEHICLE",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_ENT_APC",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_ENT_HOWITZER",
+          "value": 6
+        },
+        {
+          "name": "MAVLINK_M_ENT_MRL",
+          "value": 7
+        },
+        {
+          "name": "MAVLINK_M_ENT_MORTAR",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_ENT_ADA_GUN",
+          "value": 9
+        },
+        {
+          "name": "MAVLINK_M_ENT_ADA_MISSILE",
+          "value": 10
+        },
+        {
+          "name": "MAVLINK_M_ENT_ANTITANK",
+          "value": 11
+        },
+        {
+          "name": "MAVLINK_M_ENT_SSM_LAUNCHER",
+          "value": 12
+        },
+        {
+          "name": "MAVLINK_M_ENT_RADAR",
+          "value": 13
+        },
+        {
+          "name": "MAVLINK_M_ENT_C2_NODE",
+          "value": 14
+        },
+        {
+          "name": "MAVLINK_M_ENT_ENGINEER_VEHICLE",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_ENT_POL",
+          "value": 16
+        },
+        {
+          "name": "MAVLINK_M_ENT_AMMO",
+          "value": 17
+        },
+        {
+          "name": "MAVLINK_M_ENT_BRIDGE",
+          "value": 18
+        },
+        {
+          "name": "MAVLINK_M_ENT_ROUTE",
+          "value": 19
+        },
+        {
+          "name": "MAVLINK_M_ENT_INFANTRY",
+          "value": 20
+        },
+        {
+          "name": "MAVLINK_M_ENT_FIELD_ARTILLERY",
+          "value": 21
+        },
+        {
+          "name": "MAVLINK_M_ENT_EW_MI",
+          "value": 22
+        },
+        {
+          "name": "MAVLINK_M_ENT_LAND_MINE_IED",
+          "value": 23
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_ENTITY_2525D"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_AUTHORIZATION_REQUIRED",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_GNSS_DEGRADED",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_LINK_DEGRADED",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_LOW_CONFIDENCE",
+          "value": 8
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_LOW_IMAGE_QUALITY",
+          "value": 16
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_MOVING",
+          "value": 32
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_STALE",
+          "value": 64
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_INTEGRITY_PRESENT",
+          "value": 128
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_MANUAL_DESIGNATION",
+          "value": 256
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FLAG_AUTONOMOUS_DETECTION",
+          "value": 512
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_FLAGS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_FORCE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FORCE_NEUTRAL",
+          "value": 10
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FORCE_FRIENDLY",
+          "value": 20
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FORCE_FOE",
+          "value": 30
+        },
+        {
+          "name": "MAVLINK_M_TARGET_FORCE_EXTRATERRESTRIAL",
+          "value": 250
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_FORCE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TGT_LOC_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TGT_LOC_GRID",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TGT_LOC_POLAR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TGT_LOC_SHIFT_KNOWN_POINT",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_TGT_LOC_LASER_GRID",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_TGT_LOC_LASER_POLAR",
+          "value": 5
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_LOCATION_METHOD"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_PACKAGE_TRANSPORT_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TARGET_PACKAGE_TRANSPORT_HTTP",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TARGET_PACKAGE_TRANSPORT_HTTPS",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_PACKAGE_TRANSPORT"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_EO",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_IR",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_ACOUSTIC",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_RADAR",
+          "value": 4
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_RF",
+          "value": 5
+        },
+        {
+          "name": "MAVLINK_M_TARGET_SENSOR_TYPE_FUSED",
+          "value": 6
+        }
+      ],
+      "name": "MAVLINK_M_TARGET_SENSOR_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TASKING_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TASKING_ACK",
+          "value": 15
+        },
+        {
+          "name": "MAVLINK_M_TASKING_REJECTED",
+          "value": 51
+        },
+        {
+          "name": "MAVLINK_M_TASKING_COMPLETE",
+          "value": 60
+        },
+        {
+          "name": "MAVLINK_M_TASKING_ACTIVE",
+          "value": 85
+        },
+        {
+          "name": "MAVLINK_M_TASKING_INTERRUPTED",
+          "value": 90
+        }
+      ],
+      "name": "MAVLINK_M_TASKING_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TLE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TLE_CAT_I",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TLE_CAT_II",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TLE_CAT_III",
+          "value": 3
+        },
+        {
+          "name": "MAVLINK_M_TLE_CAT_IV",
+          "value": 4
+        }
+      ],
+      "name": "MAVLINK_M_TLE_CATEGORY"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TRACK_NUMBER_TYPE_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TRACK_NUMBER_TYPE_LINK16",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TRACK_NUMBER_TYPE_VMF_URN",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TRACK_NUMBER_TYPE_OTHER",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_TRACK_NUMBER_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TRACK_REL_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TRACK_REL_CHILD",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TRACK_REL_MERGED",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TRACK_REL_REID",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_TRACK_REL"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TRAJECTORY_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TRAJECTORY_LOW_ANGLE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TRAJECTORY_HIGH_ANGLE",
+          "value": 2
+        }
+      ],
+      "name": "MAVLINK_M_TRAJECTORY"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_TST_NONE",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_TST_NOMINATED",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_TST_PROSECUTING",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_TST_COMPLETE",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_TST_STATUS"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAVLINK_M_WARHEAD_MODE_UNSPECIFIED",
+          "value": 0
+        },
+        {
+          "name": "MAVLINK_M_WARHEAD_MODE_SURFACE",
+          "value": 1
+        },
+        {
+          "name": "MAVLINK_M_WARHEAD_MODE_PENETRATE",
+          "value": 2
+        },
+        {
+          "name": "MAVLINK_M_WARHEAD_MODE_AIRBURST",
+          "value": 3
+        }
+      ],
+      "name": "MAVLINK_M_WARHEAD_MODE"
+    },
+    {
+      "entries": [
+        {
+          "name": "MAV_CMD_MAVLINK_M_STORE_SAFE",
+          "value": 53090
+        },
+        {
+          "name": "MAV_CMD_MAVLINK_M_STORE_RUN_BIT",
+          "value": 53091
+        },
+        {
+          "name": "MAV_CMD_MAVLINK_M_STORE_REQUEST_STATUS",
+          "value": 53092
+        },
+        {
+          "name": "MAV_CMD_MAVLINK_M_STORE_SET_DECEL_THRESHOLD",
+          "value": 53093
+        }
+      ],
+      "name": "MAV_CMD"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_ACTIVATION_PATTERN_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_PATTERN_SINGLE",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_PATTERN_MULTIPLE",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+          "value": 85
+        }
+      ],
+      "name": "PAYLOAD_ACTIVATION_PATTERN"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_DISARMED",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_ARMING",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_ARMED",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_ACTIVATING",
+          "value": 85
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_ACTIVE",
+          "value": 90
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_INACTIVE",
+          "value": 102
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_DEACTIVATING",
+          "value": 105
+        },
+        {
+          "name": "PAYLOAD_ACTIVATION_STATE_COMPLETED",
+          "value": 150
+        }
+      ],
+      "name": "PAYLOAD_ACTIVATION_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_AVAILABILITY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_AVAILABILITY_NOT_PRESENT",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_AVAILABILITY_UNAVAILABLE",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_AVAILABILITY_AVAILABLE",
+          "value": 60
+        }
+      ],
+      "name": "PAYLOAD_AVAILABILITY"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_RESOURCE",
+          "value": 1
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_INHIBIT",
+          "value": 2
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT",
+          "value": 4
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_ARM",
+          "value": 8
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE",
+          "value": 16
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_RESET",
+          "value": 32
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST",
+          "value": 64
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_DISARM",
+          "value": 128
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE",
+          "value": 256
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING",
+          "value": 512
+        },
+        {
+          "name": "PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE",
+          "value": 1024
+        }
+      ],
+      "name": "PAYLOAD_CAPABILITY_FLAGS"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_CATALOGUE_STATE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_CATALOGUE_STATE_AVAILABLE",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_CATALOGUE_STATE_GENERATING",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_CATALOGUE_STATE_UNAVAILABLE",
+          "value": 60
+        }
+      ],
+      "name": "PAYLOAD_CATALOGUE_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_CATEGORY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_SENSOR",
+          "value": 1
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_EFFECTOR",
+          "value": 2
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_DELIVERY",
+          "value": 3
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_COMMUNICATION",
+          "value": 4
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_SAFETY_SYSTEM",
+          "value": 5
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_SUPPORT",
+          "value": 6
+        },
+        {
+          "name": "PAYLOAD_CATEGORY_OTHER",
+          "value": 255
+        }
+      ],
+      "name": "PAYLOAD_CATEGORY"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_REQUEST",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_FUNCTION",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT",
+          "value": 85
+        },
+        {
+          "name": "PAYLOAD_CHANGE_SOURCE_POLICY",
+          "value": 90
+        }
+      ],
+      "name": "PAYLOAD_CHANGE_SOURCE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_DATA_QUALITY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_DATA_QUALITY_NOT_APPLICABLE",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_DATA_QUALITY_UNUSABLE",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_DATA_QUALITY_DEGRADED",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_DATA_QUALITY_NOMINAL",
+          "value": 85
+        }
+      ],
+      "name": "PAYLOAD_DATA_QUALITY"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_VISIBLE_IMAGING",
+          "value": 100
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_INFRARED_IMAGING",
+          "value": 101
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_GIMBAL_POINTING",
+          "value": 102
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_TARGET_TRACKING",
+          "value": 103
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_GEOPOINTING",
+          "value": 104
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_LASER_POINTER",
+          "value": 200
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_LASER_RANGEFINDER",
+          "value": 201
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_LASER_DESIGNATOR",
+          "value": 202
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_RF_ELECTRONIC_SUPPORT",
+          "value": 300
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_ELECTRONIC_SAFE_AND_ARM",
+          "value": 400
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_RECOVERY_PARACHUTE",
+          "value": 401
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_CARGO_GRIPPER",
+          "value": 500
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_CARGO_WINCH",
+          "value": 501
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_CARGO_RELEASE",
+          "value": 502
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_CARGO_DISPENSING",
+          "value": 503
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_COMMUNICATIONS_RELAY",
+          "value": 600
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_COMMUNICATIONS_GATEWAY",
+          "value": 601
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_DATA_RECORDING",
+          "value": 700
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_DATA_PROCESSING",
+          "value": 701
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+          "value": 800
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_POWER_SUPPORT",
+          "value": 801
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_THERMAL_MANAGEMENT",
+          "value": 802
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_ENVIRONMENTAL_SUPPORT",
+          "value": 803
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED",
+          "value": 65534
+        },
+        {
+          "name": "PAYLOAD_FUNCTION_TYPE_RESERVED",
+          "value": 65535
+        }
+      ],
+      "name": "PAYLOAD_FUNCTION_TYPE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_HEALTH_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_HEALTH_NOMINAL",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_HEALTH_DEGRADED",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_HEALTH_FAULT",
+          "value": 60
+        }
+      ],
+      "name": "PAYLOAD_HEALTH"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_EVIDENCE",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR",
+          "value": 51
+        }
+      ],
+      "name": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK",
+          "value": 1
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_HEALTH",
+          "value": 2
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_RESOURCE",
+          "value": 3
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_ENVIRONMENT",
+          "value": 4
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_COMMUNICATION",
+          "value": 5
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_EXTERNAL_PERMISSION",
+          "value": 6
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_REASON_LOCKOUT",
+          "value": 7
+        }
+      ],
+      "name": "PAYLOAD_INHIBIT_REASON"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_INHIBIT_STATE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_STATE_CLEAR",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_STATE_ACTIVE",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_INHIBIT_STATE_FAULT",
+          "value": 60
+        }
+      ],
+      "name": "PAYLOAD_INHIBIT_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_MEASUREMENT_FLAGS_UNCERTAINTY",
+          "value": 1
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_FLAGS_MINIMUM",
+          "value": 2
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_FLAGS_MAXIMUM",
+          "value": 4
+        }
+      ],
+      "name": "PAYLOAD_MEASUREMENT_FLAGS"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_TEMPERATURE_C",
+          "value": 1
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_VOLTAGE_V",
+          "value": 2
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_DISTANCE_M",
+          "value": 3
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_PRESSURE_PA",
+          "value": 4
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_SPEED_M_S",
+          "value": 5
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_ACCELERATION_M_S2",
+          "value": 6
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_DURATION_S",
+          "value": 7
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_CURRENT_A",
+          "value": 8
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_POWER_W",
+          "value": 9
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_FREQUENCY_HZ",
+          "value": 10
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_DATA_RATE_BPS",
+          "value": 11
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_DURATION_REMAINING_S",
+          "value": 12
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_KIND_RESERVED",
+          "value": 65535
+        }
+      ],
+      "name": "PAYLOAD_MEASUREMENT_KIND"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_MEASUREMENT_VALIDITY_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_VALIDITY_VALID",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_VALIDITY_INVALID",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_VALIDITY_NOT_AVAILABLE",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_MEASUREMENT_VALIDITY_OUT_OF_RANGE",
+          "value": 85
+        }
+      ],
+      "name": "PAYLOAD_MEASUREMENT_VALIDITY"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_OPERATION_NONE",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_OPERATION_ARM",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_OPERATION_DISARM",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_OPERATION_ACTIVATE",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_OPERATION_DEACTIVATE",
+          "value": 85
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESET",
+          "value": 90
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RUN_SELF_TEST",
+          "value": 102
+        },
+        {
+          "name": "PAYLOAD_OPERATION_PROFILE",
+          "value": 105
+        }
+      ],
+      "name": "PAYLOAD_OPERATION"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_SUCCESS",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_UNSUPPORTED",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_INVALID_TARGET",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE",
+          "value": 85
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_EXPIRED",
+          "value": 90
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_INHIBITED",
+          "value": 102
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_UNAVAILABLE",
+          "value": 105
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_FAULT",
+          "value": 150
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_DENIED",
+          "value": 153
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_DUPLICATE",
+          "value": 165
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_FAILED",
+          "value": 170
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_CANCELLED",
+          "value": 195
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_INVALID_INPUT",
+          "value": 204
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_UNKNOWN_ACTION",
+          "value": 240
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_PROFILE_MISMATCH",
+          "value": 255
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_OUTPUT_TOO_LARGE",
+          "value": 771
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_CANCEL_REFUSED",
+          "value": 780
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_WRONG_STATE",
+          "value": 816
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_PREEMPTED",
+          "value": 831
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_NOT_IN_CONTROL",
+          "value": 854
+        },
+        {
+          "name": "PAYLOAD_OPERATION_RESULT_TEMPORARILY_REJECTED",
+          "value": 857
+        }
+      ],
+      "name": "PAYLOAD_OPERATION_RESULT"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_RECEIVED",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_ACCEPTED",
+          "value": 51
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_EXECUTING",
+          "value": 60
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_COMPLETED",
+          "value": 85
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_REJECTED",
+          "value": 90
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_FAILED",
+          "value": 102
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_CANCELLING",
+          "value": 105
+        },
+        {
+          "name": "PAYLOAD_OPERATION_STAGE_CANCELLED",
+          "value": 150
+        }
+      ],
+      "name": "PAYLOAD_OPERATION_STAGE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_RESOURCE_STATE_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_RESOURCE_STATE_AVAILABLE",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_RESOURCE_STATE_EXHAUSTED",
+          "value": 51
+        }
+      ],
+      "name": "PAYLOAD_RESOURCE_STATE"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_SELF_ACTIVATION_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_SELF_ACTIVATION_DISABLED",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_SELF_ACTIVATION_ENABLED",
+          "value": 51
+        }
+      ],
+      "name": "PAYLOAD_SELF_ACTIVATION"
+    },
+    {
+      "entries": [
+        {
+          "name": "PAYLOAD_TIME_BASIS_UNKNOWN",
+          "value": 0
+        },
+        {
+          "name": "PAYLOAD_TIME_BASIS_UNIX_UTC",
+          "value": 15
+        },
+        {
+          "name": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC",
+          "value": 51
+        }
+      ],
+      "name": "PAYLOAD_TIME_BASIS"
+    }
+  ],
+  "heartbeat_mavlink_version": 3,
+  "messages": [
+    {
+      "crc_extra": 50,
+      "flags": 0,
+      "id": 0,
+      "max_length": 9,
+      "min_length": 9,
+      "name": "HEARTBEAT",
+      "source": "minimal.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 124,
+      "flags": 0,
+      "id": 1,
+      "max_length": 43,
+      "min_length": 31,
+      "name": "SYS_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 137,
+      "flags": 0,
+      "id": 2,
+      "max_length": 12,
+      "min_length": 12,
+      "name": "SYSTEM_TIME",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 237,
+      "flags": 3,
+      "id": 4,
+      "max_length": 14,
+      "min_length": 14,
+      "name": "PING",
+      "source": "common.xml",
+      "target_component_offset": 13,
+      "target_system_offset": 12,
+      "upstream": true
+    },
+    {
+      "crc_extra": 217,
+      "flags": 1,
+      "id": 5,
+      "max_length": 28,
+      "min_length": 28,
+      "name": "CHANGE_OPERATOR_CONTROL",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 104,
+      "flags": 0,
+      "id": 6,
+      "max_length": 3,
+      "min_length": 3,
+      "name": "CHANGE_OPERATOR_CONTROL_ACK",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 119,
+      "flags": 0,
+      "id": 7,
+      "max_length": 32,
+      "min_length": 32,
+      "name": "AUTH_KEY",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 117,
+      "flags": 0,
+      "id": 8,
+      "max_length": 36,
+      "min_length": 36,
+      "name": "LINK_NODE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 89,
+      "flags": 1,
+      "id": 11,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "SET_MODE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 214,
+      "flags": 3,
+      "id": 20,
+      "max_length": 20,
+      "min_length": 20,
+      "name": "PARAM_REQUEST_READ",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 159,
+      "flags": 3,
+      "id": 21,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "PARAM_REQUEST_LIST",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 220,
+      "flags": 0,
+      "id": 22,
+      "max_length": 25,
+      "min_length": 25,
+      "name": "PARAM_VALUE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 168,
+      "flags": 3,
+      "id": 23,
+      "max_length": 23,
+      "min_length": 23,
+      "name": "PARAM_SET",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 24,
+      "flags": 0,
+      "id": 24,
+      "max_length": 52,
+      "min_length": 30,
+      "name": "GPS_RAW_INT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 23,
+      "flags": 0,
+      "id": 25,
+      "max_length": 101,
+      "min_length": 101,
+      "name": "GPS_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 170,
+      "flags": 0,
+      "id": 26,
+      "max_length": 24,
+      "min_length": 22,
+      "name": "SCALED_IMU",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 144,
+      "flags": 0,
+      "id": 27,
+      "max_length": 29,
+      "min_length": 26,
+      "name": "RAW_IMU",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 67,
+      "flags": 0,
+      "id": 28,
+      "max_length": 16,
+      "min_length": 16,
+      "name": "RAW_PRESSURE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 115,
+      "flags": 0,
+      "id": 29,
+      "max_length": 16,
+      "min_length": 14,
+      "name": "SCALED_PRESSURE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 39,
+      "flags": 0,
+      "id": 30,
+      "max_length": 28,
+      "min_length": 28,
+      "name": "ATTITUDE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 246,
+      "flags": 0,
+      "id": 31,
+      "max_length": 48,
+      "min_length": 32,
+      "name": "ATTITUDE_QUATERNION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 185,
+      "flags": 0,
+      "id": 32,
+      "max_length": 28,
+      "min_length": 28,
+      "name": "LOCAL_POSITION_NED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 104,
+      "flags": 0,
+      "id": 33,
+      "max_length": 28,
+      "min_length": 28,
+      "name": "GLOBAL_POSITION_INT",
+      "source": "standard.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 237,
+      "flags": 0,
+      "id": 34,
+      "max_length": 22,
+      "min_length": 22,
+      "name": "RC_CHANNELS_SCALED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 244,
+      "flags": 0,
+      "id": 35,
+      "max_length": 22,
+      "min_length": 22,
+      "name": "RC_CHANNELS_RAW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 222,
+      "flags": 0,
+      "id": 36,
+      "max_length": 37,
+      "min_length": 21,
+      "name": "SERVO_OUTPUT_RAW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 212,
+      "flags": 3,
+      "id": 37,
+      "max_length": 7,
+      "min_length": 6,
+      "name": "MISSION_REQUEST_PARTIAL_LIST",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 9,
+      "flags": 3,
+      "id": 38,
+      "max_length": 7,
+      "min_length": 6,
+      "name": "MISSION_WRITE_PARTIAL_LIST",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 254,
+      "flags": 3,
+      "id": 39,
+      "max_length": 38,
+      "min_length": 37,
+      "name": "MISSION_ITEM",
+      "source": "common.xml",
+      "target_component_offset": 33,
+      "target_system_offset": 32,
+      "upstream": true
+    },
+    {
+      "crc_extra": 230,
+      "flags": 3,
+      "id": 40,
+      "max_length": 5,
+      "min_length": 4,
+      "name": "MISSION_REQUEST",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 28,
+      "flags": 3,
+      "id": 41,
+      "max_length": 4,
+      "min_length": 4,
+      "name": "MISSION_SET_CURRENT",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 28,
+      "flags": 0,
+      "id": 42,
+      "max_length": 18,
+      "min_length": 2,
+      "name": "MISSION_CURRENT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 132,
+      "flags": 3,
+      "id": 43,
+      "max_length": 3,
+      "min_length": 2,
+      "name": "MISSION_REQUEST_LIST",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 221,
+      "flags": 3,
+      "id": 44,
+      "max_length": 9,
+      "min_length": 4,
+      "name": "MISSION_COUNT",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 232,
+      "flags": 3,
+      "id": 45,
+      "max_length": 3,
+      "min_length": 2,
+      "name": "MISSION_CLEAR_ALL",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 11,
+      "flags": 0,
+      "id": 46,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "MISSION_ITEM_REACHED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 153,
+      "flags": 3,
+      "id": 47,
+      "max_length": 8,
+      "min_length": 3,
+      "name": "MISSION_ACK",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 41,
+      "flags": 1,
+      "id": 48,
+      "max_length": 21,
+      "min_length": 13,
+      "name": "SET_GPS_GLOBAL_ORIGIN",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 12,
+      "upstream": true
+    },
+    {
+      "crc_extra": 39,
+      "flags": 0,
+      "id": 49,
+      "max_length": 20,
+      "min_length": 12,
+      "name": "GPS_GLOBAL_ORIGIN",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 78,
+      "flags": 3,
+      "id": 50,
+      "max_length": 37,
+      "min_length": 37,
+      "name": "PARAM_MAP_RC",
+      "source": "common.xml",
+      "target_component_offset": 19,
+      "target_system_offset": 18,
+      "upstream": true
+    },
+    {
+      "crc_extra": 196,
+      "flags": 3,
+      "id": 51,
+      "max_length": 5,
+      "min_length": 4,
+      "name": "MISSION_REQUEST_INT",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 15,
+      "flags": 3,
+      "id": 54,
+      "max_length": 27,
+      "min_length": 27,
+      "name": "SAFETY_SET_ALLOWED_AREA",
+      "source": "common.xml",
+      "target_component_offset": 25,
+      "target_system_offset": 24,
+      "upstream": true
+    },
+    {
+      "crc_extra": 3,
+      "flags": 0,
+      "id": 55,
+      "max_length": 25,
+      "min_length": 25,
+      "name": "SAFETY_ALLOWED_AREA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 167,
+      "flags": 0,
+      "id": 61,
+      "max_length": 72,
+      "min_length": 72,
+      "name": "ATTITUDE_QUATERNION_COV",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 183,
+      "flags": 0,
+      "id": 62,
+      "max_length": 26,
+      "min_length": 26,
+      "name": "NAV_CONTROLLER_OUTPUT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 119,
+      "flags": 0,
+      "id": 63,
+      "max_length": 181,
+      "min_length": 181,
+      "name": "GLOBAL_POSITION_INT_COV",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 191,
+      "flags": 0,
+      "id": 64,
+      "max_length": 225,
+      "min_length": 225,
+      "name": "LOCAL_POSITION_NED_COV",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 118,
+      "flags": 0,
+      "id": 65,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "RC_CHANNELS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 148,
+      "flags": 3,
+      "id": 66,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "REQUEST_DATA_STREAM",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 21,
+      "flags": 0,
+      "id": 67,
+      "max_length": 4,
+      "min_length": 4,
+      "name": "DATA_STREAM",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 243,
+      "flags": 1,
+      "id": 69,
+      "max_length": 30,
+      "min_length": 11,
+      "name": "MANUAL_CONTROL",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 10,
+      "upstream": true
+    },
+    {
+      "crc_extra": 124,
+      "flags": 3,
+      "id": 70,
+      "max_length": 38,
+      "min_length": 18,
+      "name": "RC_CHANNELS_OVERRIDE",
+      "source": "common.xml",
+      "target_component_offset": 17,
+      "target_system_offset": 16,
+      "upstream": true
+    },
+    {
+      "crc_extra": 38,
+      "flags": 3,
+      "id": 73,
+      "max_length": 38,
+      "min_length": 37,
+      "name": "MISSION_ITEM_INT",
+      "source": "common.xml",
+      "target_component_offset": 33,
+      "target_system_offset": 32,
+      "upstream": true
+    },
+    {
+      "crc_extra": 20,
+      "flags": 0,
+      "id": 74,
+      "max_length": 20,
+      "min_length": 20,
+      "name": "VFR_HUD",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 158,
+      "flags": 3,
+      "id": 75,
+      "max_length": 35,
+      "min_length": 35,
+      "name": "COMMAND_INT",
+      "source": "common.xml",
+      "target_component_offset": 31,
+      "target_system_offset": 30,
+      "upstream": true
+    },
+    {
+      "crc_extra": 152,
+      "flags": 3,
+      "id": 76,
+      "max_length": 33,
+      "min_length": 33,
+      "name": "COMMAND_LONG",
+      "source": "common.xml",
+      "target_component_offset": 31,
+      "target_system_offset": 30,
+      "upstream": true
+    },
+    {
+      "crc_extra": 143,
+      "flags": 3,
+      "id": 77,
+      "max_length": 10,
+      "min_length": 3,
+      "name": "COMMAND_ACK",
+      "source": "common.xml",
+      "target_component_offset": 9,
+      "target_system_offset": 8,
+      "upstream": true
+    },
+    {
+      "crc_extra": 14,
+      "flags": 3,
+      "id": 80,
+      "max_length": 4,
+      "min_length": 4,
+      "name": "COMMAND_CANCEL",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 106,
+      "flags": 0,
+      "id": 81,
+      "max_length": 22,
+      "min_length": 22,
+      "name": "MANUAL_SETPOINT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 49,
+      "flags": 3,
+      "id": 82,
+      "max_length": 51,
+      "min_length": 39,
+      "name": "SET_ATTITUDE_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 37,
+      "target_system_offset": 36,
+      "upstream": true
+    },
+    {
+      "crc_extra": 22,
+      "flags": 0,
+      "id": 83,
+      "max_length": 37,
+      "min_length": 37,
+      "name": "ATTITUDE_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 143,
+      "flags": 3,
+      "id": 84,
+      "max_length": 53,
+      "min_length": 53,
+      "name": "SET_POSITION_TARGET_LOCAL_NED",
+      "source": "common.xml",
+      "target_component_offset": 51,
+      "target_system_offset": 50,
+      "upstream": true
+    },
+    {
+      "crc_extra": 140,
+      "flags": 0,
+      "id": 85,
+      "max_length": 51,
+      "min_length": 51,
+      "name": "POSITION_TARGET_LOCAL_NED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 5,
+      "flags": 3,
+      "id": 86,
+      "max_length": 53,
+      "min_length": 53,
+      "name": "SET_POSITION_TARGET_GLOBAL_INT",
+      "source": "common.xml",
+      "target_component_offset": 51,
+      "target_system_offset": 50,
+      "upstream": true
+    },
+    {
+      "crc_extra": 150,
+      "flags": 0,
+      "id": 87,
+      "max_length": 51,
+      "min_length": 51,
+      "name": "POSITION_TARGET_GLOBAL_INT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 231,
+      "flags": 0,
+      "id": 89,
+      "max_length": 28,
+      "min_length": 28,
+      "name": "LOCAL_POSITION_NED_SYSTEM_GLOBAL_OFFSET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 183,
+      "flags": 0,
+      "id": 90,
+      "max_length": 56,
+      "min_length": 56,
+      "name": "HIL_STATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 63,
+      "flags": 0,
+      "id": 91,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "HIL_CONTROLS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 54,
+      "flags": 0,
+      "id": 92,
+      "max_length": 33,
+      "min_length": 33,
+      "name": "HIL_RC_INPUTS_RAW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 47,
+      "flags": 0,
+      "id": 93,
+      "max_length": 81,
+      "min_length": 81,
+      "name": "HIL_ACTUATOR_CONTROLS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 175,
+      "flags": 0,
+      "id": 100,
+      "max_length": 34,
+      "min_length": 26,
+      "name": "OPTICAL_FLOW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 102,
+      "flags": 0,
+      "id": 101,
+      "max_length": 117,
+      "min_length": 32,
+      "name": "GLOBAL_VISION_POSITION_ESTIMATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 158,
+      "flags": 0,
+      "id": 102,
+      "max_length": 117,
+      "min_length": 32,
+      "name": "VISION_POSITION_ESTIMATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 208,
+      "flags": 0,
+      "id": 103,
+      "max_length": 57,
+      "min_length": 20,
+      "name": "VISION_SPEED_ESTIMATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 56,
+      "flags": 0,
+      "id": 104,
+      "max_length": 116,
+      "min_length": 32,
+      "name": "VICON_POSITION_ESTIMATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 93,
+      "flags": 0,
+      "id": 105,
+      "max_length": 63,
+      "min_length": 62,
+      "name": "HIGHRES_IMU",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 138,
+      "flags": 0,
+      "id": 106,
+      "max_length": 44,
+      "min_length": 44,
+      "name": "OPTICAL_FLOW_RAD",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 108,
+      "flags": 0,
+      "id": 107,
+      "max_length": 65,
+      "min_length": 64,
+      "name": "HIL_SENSOR",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 32,
+      "flags": 0,
+      "id": 108,
+      "max_length": 92,
+      "min_length": 84,
+      "name": "SIM_STATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 185,
+      "flags": 0,
+      "id": 109,
+      "max_length": 9,
+      "min_length": 9,
+      "name": "RADIO_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 84,
+      "flags": 3,
+      "id": 110,
+      "max_length": 254,
+      "min_length": 254,
+      "name": "FILE_TRANSFER_PROTOCOL",
+      "source": "common.xml",
+      "target_component_offset": 2,
+      "target_system_offset": 1,
+      "upstream": true
+    },
+    {
+      "crc_extra": 34,
+      "flags": 3,
+      "id": 111,
+      "max_length": 18,
+      "min_length": 16,
+      "name": "TIMESYNC",
+      "source": "common.xml",
+      "target_component_offset": 17,
+      "target_system_offset": 16,
+      "upstream": true
+    },
+    {
+      "crc_extra": 174,
+      "flags": 0,
+      "id": 112,
+      "max_length": 12,
+      "min_length": 12,
+      "name": "CAMERA_TRIGGER",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 124,
+      "flags": 0,
+      "id": 113,
+      "max_length": 39,
+      "min_length": 36,
+      "name": "HIL_GPS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 237,
+      "flags": 0,
+      "id": 114,
+      "max_length": 44,
+      "min_length": 44,
+      "name": "HIL_OPTICAL_FLOW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 4,
+      "flags": 0,
+      "id": 115,
+      "max_length": 64,
+      "min_length": 64,
+      "name": "HIL_STATE_QUATERNION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 76,
+      "flags": 0,
+      "id": 116,
+      "max_length": 24,
+      "min_length": 22,
+      "name": "SCALED_IMU2",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 128,
+      "flags": 3,
+      "id": 117,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "LOG_REQUEST_LIST",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 56,
+      "flags": 0,
+      "id": 118,
+      "max_length": 14,
+      "min_length": 14,
+      "name": "LOG_ENTRY",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 116,
+      "flags": 3,
+      "id": 119,
+      "max_length": 12,
+      "min_length": 12,
+      "name": "LOG_REQUEST_DATA",
+      "source": "common.xml",
+      "target_component_offset": 11,
+      "target_system_offset": 10,
+      "upstream": true
+    },
+    {
+      "crc_extra": 134,
+      "flags": 0,
+      "id": 120,
+      "max_length": 97,
+      "min_length": 97,
+      "name": "LOG_DATA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 237,
+      "flags": 3,
+      "id": 121,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "LOG_ERASE",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 203,
+      "flags": 3,
+      "id": 122,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "LOG_REQUEST_END",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 250,
+      "flags": 3,
+      "id": 123,
+      "max_length": 113,
+      "min_length": 113,
+      "name": "GPS_INJECT_DATA",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 87,
+      "flags": 0,
+      "id": 124,
+      "max_length": 57,
+      "min_length": 35,
+      "name": "GPS2_RAW",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 203,
+      "flags": 0,
+      "id": 125,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "POWER_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 220,
+      "flags": 3,
+      "id": 126,
+      "max_length": 81,
+      "min_length": 79,
+      "name": "SERIAL_CONTROL",
+      "source": "common.xml",
+      "target_component_offset": 80,
+      "target_system_offset": 79,
+      "upstream": true
+    },
+    {
+      "crc_extra": 25,
+      "flags": 0,
+      "id": 127,
+      "max_length": 35,
+      "min_length": 35,
+      "name": "GPS_RTK",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 226,
+      "flags": 0,
+      "id": 128,
+      "max_length": 35,
+      "min_length": 35,
+      "name": "GPS2_RTK",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 46,
+      "flags": 0,
+      "id": 129,
+      "max_length": 24,
+      "min_length": 22,
+      "name": "SCALED_IMU3",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 29,
+      "flags": 0,
+      "id": 130,
+      "max_length": 13,
+      "min_length": 13,
+      "name": "DATA_TRANSMISSION_HANDSHAKE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 223,
+      "flags": 0,
+      "id": 131,
+      "max_length": 255,
+      "min_length": 255,
+      "name": "ENCAPSULATED_DATA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 85,
+      "flags": 0,
+      "id": 132,
+      "max_length": 39,
+      "min_length": 14,
+      "name": "DISTANCE_SENSOR",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 6,
+      "flags": 0,
+      "id": 133,
+      "max_length": 18,
+      "min_length": 18,
+      "name": "TERRAIN_REQUEST",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 229,
+      "flags": 0,
+      "id": 134,
+      "max_length": 43,
+      "min_length": 43,
+      "name": "TERRAIN_DATA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 203,
+      "flags": 0,
+      "id": 135,
+      "max_length": 8,
+      "min_length": 8,
+      "name": "TERRAIN_CHECK",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 1,
+      "flags": 0,
+      "id": 136,
+      "max_length": 22,
+      "min_length": 22,
+      "name": "TERRAIN_REPORT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 195,
+      "flags": 0,
+      "id": 137,
+      "max_length": 16,
+      "min_length": 14,
+      "name": "SCALED_PRESSURE2",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 109,
+      "flags": 0,
+      "id": 138,
+      "max_length": 120,
+      "min_length": 36,
+      "name": "ATT_POS_MOCAP",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 168,
+      "flags": 3,
+      "id": 139,
+      "max_length": 43,
+      "min_length": 43,
+      "name": "SET_ACTUATOR_CONTROL_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 42,
+      "target_system_offset": 41,
+      "upstream": true
+    },
+    {
+      "crc_extra": 181,
+      "flags": 0,
+      "id": 140,
+      "max_length": 41,
+      "min_length": 41,
+      "name": "ACTUATOR_CONTROL_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 47,
+      "flags": 0,
+      "id": 141,
+      "max_length": 32,
+      "min_length": 32,
+      "name": "ALTITUDE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 72,
+      "flags": 0,
+      "id": 142,
+      "max_length": 243,
+      "min_length": 243,
+      "name": "RESOURCE_REQUEST",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 131,
+      "flags": 0,
+      "id": 143,
+      "max_length": 16,
+      "min_length": 14,
+      "name": "SCALED_PRESSURE3",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 127,
+      "flags": 0,
+      "id": 144,
+      "max_length": 93,
+      "min_length": 93,
+      "name": "FOLLOW_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 103,
+      "flags": 0,
+      "id": 146,
+      "max_length": 100,
+      "min_length": 100,
+      "name": "CONTROL_SYSTEM_STATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 154,
+      "flags": 0,
+      "id": 147,
+      "max_length": 54,
+      "min_length": 36,
+      "name": "BATTERY_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 178,
+      "flags": 0,
+      "id": 148,
+      "max_length": 78,
+      "min_length": 60,
+      "name": "AUTOPILOT_VERSION",
+      "source": "standard.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 200,
+      "flags": 0,
+      "id": 149,
+      "max_length": 60,
+      "min_length": 30,
+      "name": "LANDING_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 189,
+      "flags": 0,
+      "id": 162,
+      "max_length": 9,
+      "min_length": 8,
+      "name": "FENCE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 36,
+      "flags": 0,
+      "id": 192,
+      "max_length": 54,
+      "min_length": 44,
+      "name": "MAG_CAL_REPORT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 208,
+      "flags": 0,
+      "id": 225,
+      "max_length": 73,
+      "min_length": 65,
+      "name": "EFI_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 163,
+      "flags": 0,
+      "id": 230,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "ESTIMATOR_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 105,
+      "flags": 0,
+      "id": 231,
+      "max_length": 40,
+      "min_length": 40,
+      "name": "WIND_COV",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 151,
+      "flags": 0,
+      "id": 232,
+      "max_length": 65,
+      "min_length": 63,
+      "name": "GPS_INPUT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 35,
+      "flags": 0,
+      "id": 233,
+      "max_length": 182,
+      "min_length": 182,
+      "name": "GPS_RTCM_DATA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 150,
+      "flags": 0,
+      "id": 234,
+      "max_length": 40,
+      "min_length": 40,
+      "name": "HIGH_LATENCY",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 179,
+      "flags": 0,
+      "id": 235,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "HIGH_LATENCY2",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 90,
+      "flags": 0,
+      "id": 241,
+      "max_length": 32,
+      "min_length": 32,
+      "name": "VIBRATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 104,
+      "flags": 0,
+      "id": 242,
+      "max_length": 60,
+      "min_length": 52,
+      "name": "HOME_POSITION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 85,
+      "flags": 1,
+      "id": 243,
+      "max_length": 61,
+      "min_length": 53,
+      "name": "SET_HOME_POSITION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 52,
+      "upstream": true
+    },
+    {
+      "crc_extra": 95,
+      "flags": 0,
+      "id": 244,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "MESSAGE_INTERVAL",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 130,
+      "flags": 0,
+      "id": 245,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "EXTENDED_SYS_STATE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 184,
+      "flags": 0,
+      "id": 246,
+      "max_length": 38,
+      "min_length": 38,
+      "name": "ADSB_VEHICLE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 81,
+      "flags": 0,
+      "id": 247,
+      "max_length": 19,
+      "min_length": 19,
+      "name": "COLLISION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 8,
+      "flags": 3,
+      "id": 248,
+      "max_length": 254,
+      "min_length": 254,
+      "name": "V2_EXTENSION",
+      "source": "common.xml",
+      "target_component_offset": 4,
+      "target_system_offset": 3,
+      "upstream": true
+    },
+    {
+      "crc_extra": 204,
+      "flags": 0,
+      "id": 249,
+      "max_length": 36,
+      "min_length": 36,
+      "name": "MEMORY_VECT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 49,
+      "flags": 0,
+      "id": 250,
+      "max_length": 30,
+      "min_length": 30,
+      "name": "DEBUG_VECT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 170,
+      "flags": 0,
+      "id": 251,
+      "max_length": 18,
+      "min_length": 18,
+      "name": "NAMED_VALUE_FLOAT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 44,
+      "flags": 0,
+      "id": 252,
+      "max_length": 18,
+      "min_length": 18,
+      "name": "NAMED_VALUE_INT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 83,
+      "flags": 0,
+      "id": 253,
+      "max_length": 54,
+      "min_length": 51,
+      "name": "STATUSTEXT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 46,
+      "flags": 0,
+      "id": 254,
+      "max_length": 9,
+      "min_length": 9,
+      "name": "DEBUG",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 71,
+      "flags": 3,
+      "id": 256,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "SETUP_SIGNING",
+      "source": "common.xml",
+      "target_component_offset": 9,
+      "target_system_offset": 8,
+      "upstream": true
+    },
+    {
+      "crc_extra": 131,
+      "flags": 0,
+      "id": 257,
+      "max_length": 9,
+      "min_length": 9,
+      "name": "BUTTON_CHANGE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 187,
+      "flags": 3,
+      "id": 258,
+      "max_length": 232,
+      "min_length": 32,
+      "name": "PLAY_TUNE",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 92,
+      "flags": 0,
+      "id": 259,
+      "max_length": 237,
+      "min_length": 235,
+      "name": "CAMERA_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 146,
+      "flags": 0,
+      "id": 260,
+      "max_length": 14,
+      "min_length": 5,
+      "name": "CAMERA_SETTINGS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 179,
+      "flags": 0,
+      "id": 261,
+      "max_length": 61,
+      "min_length": 27,
+      "name": "STORAGE_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 12,
+      "flags": 0,
+      "id": 262,
+      "max_length": 23,
+      "min_length": 18,
+      "name": "CAMERA_CAPTURE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 133,
+      "flags": 0,
+      "id": 263,
+      "max_length": 255,
+      "min_length": 255,
+      "name": "CAMERA_IMAGE_CAPTURED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 49,
+      "flags": 0,
+      "id": 264,
+      "max_length": 32,
+      "min_length": 28,
+      "name": "FLIGHT_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 26,
+      "flags": 0,
+      "id": 265,
+      "max_length": 20,
+      "min_length": 16,
+      "name": "MOUNT_ORIENTATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 193,
+      "flags": 3,
+      "id": 266,
+      "max_length": 255,
+      "min_length": 255,
+      "name": "LOGGING_DATA",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 35,
+      "flags": 3,
+      "id": 267,
+      "max_length": 255,
+      "min_length": 255,
+      "name": "LOGGING_DATA_ACKED",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 14,
+      "flags": 3,
+      "id": 268,
+      "max_length": 4,
+      "min_length": 4,
+      "name": "LOGGING_ACK",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 109,
+      "flags": 0,
+      "id": 269,
+      "max_length": 215,
+      "min_length": 213,
+      "name": "VIDEO_STREAM_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 59,
+      "flags": 0,
+      "id": 270,
+      "max_length": 20,
+      "min_length": 19,
+      "name": "VIDEO_STREAM_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 22,
+      "flags": 0,
+      "id": 271,
+      "max_length": 53,
+      "min_length": 52,
+      "name": "CAMERA_FOV_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 126,
+      "flags": 0,
+      "id": 275,
+      "max_length": 32,
+      "min_length": 31,
+      "name": "CAMERA_TRACKING_IMAGE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 18,
+      "flags": 0,
+      "id": 276,
+      "max_length": 50,
+      "min_length": 49,
+      "name": "CAMERA_TRACKING_GEO_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 62,
+      "flags": 0,
+      "id": 277,
+      "max_length": 30,
+      "min_length": 30,
+      "name": "CAMERA_THERMAL_RANGE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 70,
+      "flags": 0,
+      "id": 280,
+      "max_length": 33,
+      "min_length": 33,
+      "name": "GIMBAL_MANAGER_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 48,
+      "flags": 0,
+      "id": 281,
+      "max_length": 13,
+      "min_length": 13,
+      "name": "GIMBAL_MANAGER_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 123,
+      "flags": 3,
+      "id": 282,
+      "max_length": 35,
+      "min_length": 35,
+      "name": "GIMBAL_MANAGER_SET_ATTITUDE",
+      "source": "common.xml",
+      "target_component_offset": 33,
+      "target_system_offset": 32,
+      "upstream": true
+    },
+    {
+      "crc_extra": 74,
+      "flags": 0,
+      "id": 283,
+      "max_length": 149,
+      "min_length": 144,
+      "name": "GIMBAL_DEVICE_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 99,
+      "flags": 3,
+      "id": 284,
+      "max_length": 32,
+      "min_length": 32,
+      "name": "GIMBAL_DEVICE_SET_ATTITUDE",
+      "source": "common.xml",
+      "target_component_offset": 31,
+      "target_system_offset": 30,
+      "upstream": true
+    },
+    {
+      "crc_extra": 137,
+      "flags": 3,
+      "id": 285,
+      "max_length": 49,
+      "min_length": 40,
+      "name": "GIMBAL_DEVICE_ATTITUDE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 39,
+      "target_system_offset": 38,
+      "upstream": true
+    },
+    {
+      "crc_extra": 210,
+      "flags": 3,
+      "id": 286,
+      "max_length": 57,
+      "min_length": 53,
+      "name": "AUTOPILOT_STATE_FOR_GIMBAL_DEVICE",
+      "source": "common.xml",
+      "target_component_offset": 51,
+      "target_system_offset": 50,
+      "upstream": true
+    },
+    {
+      "crc_extra": 1,
+      "flags": 3,
+      "id": 287,
+      "max_length": 23,
+      "min_length": 23,
+      "name": "GIMBAL_MANAGER_SET_PITCHYAW",
+      "source": "common.xml",
+      "target_component_offset": 21,
+      "target_system_offset": 20,
+      "upstream": true
+    },
+    {
+      "crc_extra": 20,
+      "flags": 3,
+      "id": 288,
+      "max_length": 23,
+      "min_length": 23,
+      "name": "GIMBAL_MANAGER_SET_MANUAL_CONTROL",
+      "source": "common.xml",
+      "target_component_offset": 21,
+      "target_system_offset": 20,
+      "upstream": true
+    },
+    {
+      "crc_extra": 251,
+      "flags": 0,
+      "id": 290,
+      "max_length": 46,
+      "min_length": 46,
+      "name": "ESC_INFO",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 10,
+      "flags": 0,
+      "id": 291,
+      "max_length": 57,
+      "min_length": 57,
+      "name": "ESC_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 234,
+      "flags": 0,
+      "id": 295,
+      "max_length": 12,
+      "min_length": 12,
+      "name": "AIRSPEED",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 158,
+      "flags": 3,
+      "id": 296,
+      "max_length": 41,
+      "min_length": 41,
+      "name": "GLOBAL_POSITION_SENSOR",
+      "source": "common.xml",
+      "target_component_offset": 37,
+      "target_system_offset": 36,
+      "upstream": true
+    },
+    {
+      "crc_extra": 19,
+      "flags": 0,
+      "id": 299,
+      "max_length": 98,
+      "min_length": 96,
+      "name": "WIFI_CONFIG_AP",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 217,
+      "flags": 0,
+      "id": 300,
+      "max_length": 22,
+      "min_length": 22,
+      "name": "PROTOCOL_VERSION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 243,
+      "flags": 0,
+      "id": 301,
+      "max_length": 58,
+      "min_length": 58,
+      "name": "AIS_VESSEL",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 28,
+      "flags": 0,
+      "id": 310,
+      "max_length": 17,
+      "min_length": 17,
+      "name": "UAVCAN_NODE_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 95,
+      "flags": 0,
+      "id": 311,
+      "max_length": 116,
+      "min_length": 116,
+      "name": "UAVCAN_NODE_INFO",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 243,
+      "flags": 3,
+      "id": 320,
+      "max_length": 20,
+      "min_length": 20,
+      "name": "PARAM_EXT_REQUEST_READ",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 88,
+      "flags": 3,
+      "id": 321,
+      "max_length": 2,
+      "min_length": 2,
+      "name": "PARAM_EXT_REQUEST_LIST",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 243,
+      "flags": 0,
+      "id": 322,
+      "max_length": 149,
+      "min_length": 149,
+      "name": "PARAM_EXT_VALUE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 78,
+      "flags": 3,
+      "id": 323,
+      "max_length": 147,
+      "min_length": 147,
+      "name": "PARAM_EXT_SET",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 132,
+      "flags": 0,
+      "id": 324,
+      "max_length": 146,
+      "min_length": 146,
+      "name": "PARAM_EXT_ACK",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 23,
+      "flags": 0,
+      "id": 330,
+      "max_length": 167,
+      "min_length": 158,
+      "name": "OBSTACLE_DISTANCE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 91,
+      "flags": 0,
+      "id": 331,
+      "max_length": 233,
+      "min_length": 230,
+      "name": "ODOMETRY",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 236,
+      "flags": 0,
+      "id": 332,
+      "max_length": 239,
+      "min_length": 239,
+      "name": "TRAJECTORY_REPRESENTATION_WAYPOINTS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 231,
+      "flags": 0,
+      "id": 333,
+      "max_length": 109,
+      "min_length": 109,
+      "name": "TRAJECTORY_REPRESENTATION_BEZIER",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 72,
+      "flags": 0,
+      "id": 334,
+      "max_length": 53,
+      "min_length": 10,
+      "name": "CELLULAR_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 225,
+      "flags": 0,
+      "id": 335,
+      "max_length": 24,
+      "min_length": 24,
+      "name": "ISBD_LINK_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 245,
+      "flags": 0,
+      "id": 336,
+      "max_length": 84,
+      "min_length": 84,
+      "name": "CELLULAR_CONFIG",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 199,
+      "flags": 0,
+      "id": 339,
+      "max_length": 5,
+      "min_length": 5,
+      "name": "RAW_RPM",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 99,
+      "flags": 0,
+      "id": 340,
+      "max_length": 70,
+      "min_length": 70,
+      "name": "UTM_GLOBAL_POSITION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 209,
+      "flags": 3,
+      "id": 345,
+      "max_length": 21,
+      "min_length": 21,
+      "name": "PARAM_ERROR",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 232,
+      "flags": 0,
+      "id": 350,
+      "max_length": 252,
+      "min_length": 20,
+      "name": "DEBUG_FLOAT_ARRAY",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 11,
+      "flags": 0,
+      "id": 360,
+      "max_length": 25,
+      "min_length": 25,
+      "name": "ORBIT_EXECUTION_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 93,
+      "flags": 0,
+      "id": 361,
+      "max_length": 33,
+      "min_length": 33,
+      "name": "FIGURE_EIGHT_EXECUTION_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 75,
+      "flags": 0,
+      "id": 370,
+      "max_length": 109,
+      "min_length": 87,
+      "name": "SMART_BATTERY_INFO",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 10,
+      "flags": 0,
+      "id": 371,
+      "max_length": 26,
+      "min_length": 26,
+      "name": "FUEL_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 26,
+      "flags": 0,
+      "id": 372,
+      "max_length": 140,
+      "min_length": 140,
+      "name": "BATTERY_INFO",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 117,
+      "flags": 0,
+      "id": 373,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "GENERATOR_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 251,
+      "flags": 0,
+      "id": 375,
+      "max_length": 140,
+      "min_length": 140,
+      "name": "ACTUATOR_OUTPUT_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 199,
+      "flags": 0,
+      "id": 376,
+      "max_length": 8,
+      "min_length": 8,
+      "name": "RELAY_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 232,
+      "flags": 0,
+      "id": 380,
+      "max_length": 20,
+      "min_length": 20,
+      "name": "TIME_ESTIMATE_TO_TARGET",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 147,
+      "flags": 3,
+      "id": 385,
+      "max_length": 133,
+      "min_length": 133,
+      "name": "TUNNEL",
+      "source": "common.xml",
+      "target_component_offset": 3,
+      "target_system_offset": 2,
+      "upstream": true
+    },
+    {
+      "crc_extra": 132,
+      "flags": 3,
+      "id": 386,
+      "max_length": 16,
+      "min_length": 16,
+      "name": "CAN_FRAME",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 4,
+      "flags": 3,
+      "id": 387,
+      "max_length": 72,
+      "min_length": 72,
+      "name": "CANFD_FRAME",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 8,
+      "flags": 3,
+      "id": 388,
+      "max_length": 37,
+      "min_length": 37,
+      "name": "CAN_FILTER_MODIFY",
+      "source": "common.xml",
+      "target_component_offset": 33,
+      "target_system_offset": 32,
+      "upstream": true
+    },
+    {
+      "crc_extra": 156,
+      "flags": 0,
+      "id": 390,
+      "max_length": 240,
+      "min_length": 238,
+      "name": "ONBOARD_COMPUTER_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 0,
+      "flags": 0,
+      "id": 395,
+      "max_length": 212,
+      "min_length": 212,
+      "name": "COMPONENT_INFORMATION",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 50,
+      "flags": 0,
+      "id": 396,
+      "max_length": 160,
+      "min_length": 160,
+      "name": "COMPONENT_INFORMATION_BASIC",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 182,
+      "flags": 0,
+      "id": 397,
+      "max_length": 108,
+      "min_length": 108,
+      "name": "COMPONENT_METADATA",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 110,
+      "flags": 3,
+      "id": 400,
+      "max_length": 254,
+      "min_length": 254,
+      "name": "PLAY_TUNE_V2",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 183,
+      "flags": 3,
+      "id": 401,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "SUPPORTED_TUNES",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 160,
+      "flags": 0,
+      "id": 410,
+      "max_length": 53,
+      "min_length": 53,
+      "name": "EVENT",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 106,
+      "flags": 0,
+      "id": 411,
+      "max_length": 3,
+      "min_length": 3,
+      "name": "CURRENT_EVENT_SEQUENCE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 33,
+      "flags": 3,
+      "id": 412,
+      "max_length": 6,
+      "min_length": 6,
+      "name": "REQUEST_EVENT",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 77,
+      "flags": 3,
+      "id": 413,
+      "max_length": 7,
+      "min_length": 7,
+      "name": "RESPONSE_EVENT_ERROR",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 20,
+      "flags": 3,
+      "id": 420,
+      "max_length": 73,
+      "min_length": 9,
+      "name": "RADIO_RC_CHANNELS",
+      "source": "common.xml",
+      "target_component_offset": 7,
+      "target_system_offset": 6,
+      "upstream": true
+    },
+    {
+      "crc_extra": 134,
+      "flags": 0,
+      "id": 435,
+      "max_length": 47,
+      "min_length": 46,
+      "name": "AVAILABLE_MODES",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 193,
+      "flags": 0,
+      "id": 436,
+      "max_length": 9,
+      "min_length": 9,
+      "name": "CURRENT_MODE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 30,
+      "flags": 0,
+      "id": 437,
+      "max_length": 1,
+      "min_length": 1,
+      "name": "AVAILABLE_MODES_MONITOR",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 66,
+      "flags": 0,
+      "id": 440,
+      "max_length": 35,
+      "min_length": 35,
+      "name": "ILLUMINATOR_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 113,
+      "flags": 0,
+      "id": 9000,
+      "max_length": 137,
+      "min_length": 137,
+      "name": "WHEEL_DISTANCE",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 117,
+      "flags": 0,
+      "id": 9005,
+      "max_length": 34,
+      "min_length": 34,
+      "name": "WINCH_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 114,
+      "flags": 3,
+      "id": 12900,
+      "max_length": 44,
+      "min_length": 44,
+      "name": "OPEN_DRONE_ID_BASIC_ID",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 254,
+      "flags": 3,
+      "id": 12901,
+      "max_length": 59,
+      "min_length": 59,
+      "name": "OPEN_DRONE_ID_LOCATION",
+      "source": "common.xml",
+      "target_component_offset": 31,
+      "target_system_offset": 30,
+      "upstream": true
+    },
+    {
+      "crc_extra": 140,
+      "flags": 3,
+      "id": 12902,
+      "max_length": 53,
+      "min_length": 53,
+      "name": "OPEN_DRONE_ID_AUTHENTICATION",
+      "source": "common.xml",
+      "target_component_offset": 5,
+      "target_system_offset": 4,
+      "upstream": true
+    },
+    {
+      "crc_extra": 249,
+      "flags": 3,
+      "id": 12903,
+      "max_length": 46,
+      "min_length": 46,
+      "name": "OPEN_DRONE_ID_SELF_ID",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 77,
+      "flags": 3,
+      "id": 12904,
+      "max_length": 54,
+      "min_length": 54,
+      "name": "OPEN_DRONE_ID_SYSTEM",
+      "source": "common.xml",
+      "target_component_offset": 29,
+      "target_system_offset": 28,
+      "upstream": true
+    },
+    {
+      "crc_extra": 49,
+      "flags": 3,
+      "id": 12905,
+      "max_length": 43,
+      "min_length": 43,
+      "name": "OPEN_DRONE_ID_OPERATOR_ID",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 94,
+      "flags": 3,
+      "id": 12915,
+      "max_length": 249,
+      "min_length": 249,
+      "name": "OPEN_DRONE_ID_MESSAGE_PACK",
+      "source": "common.xml",
+      "target_component_offset": 1,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 139,
+      "flags": 0,
+      "id": 12918,
+      "max_length": 51,
+      "min_length": 51,
+      "name": "OPEN_DRONE_ID_ARM_STATUS",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 7,
+      "flags": 3,
+      "id": 12919,
+      "max_length": 18,
+      "min_length": 18,
+      "name": "OPEN_DRONE_ID_SYSTEM_UPDATE",
+      "source": "common.xml",
+      "target_component_offset": 17,
+      "target_system_offset": 16,
+      "upstream": true
+    },
+    {
+      "crc_extra": 20,
+      "flags": 0,
+      "id": 12920,
+      "max_length": 5,
+      "min_length": 5,
+      "name": "HYGROMETER_SENSOR",
+      "source": "common.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": true
+    },
+    {
+      "crc_extra": 21,
+      "flags": 0,
+      "id": 53000,
+      "max_length": 141,
+      "min_length": 141,
+      "name": "TRACK_IDENTITY",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 11,
+      "flags": 0,
+      "id": 53001,
+      "max_length": 68,
+      "min_length": 68,
+      "name": "TARGET_CUE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 176,
+      "flags": 3,
+      "id": 53002,
+      "max_length": 209,
+      "min_length": 209,
+      "name": "TARGET_HANDOVER",
+      "source": "military.xml",
+      "target_component_offset": 81,
+      "target_system_offset": 80,
+      "upstream": false
+    },
+    {
+      "crc_extra": 126,
+      "flags": 0,
+      "id": 53003,
+      "max_length": 110,
+      "min_length": 110,
+      "name": "PARTICIPANT_POSITION",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 167,
+      "flags": 3,
+      "id": 53004,
+      "max_length": 77,
+      "min_length": 77,
+      "name": "MAVLINK_M_ACK",
+      "source": "military.xml",
+      "target_component_offset": 25,
+      "target_system_offset": 24,
+      "upstream": false
+    },
+    {
+      "crc_extra": 71,
+      "flags": 0,
+      "id": 53010,
+      "max_length": 245,
+      "min_length": 245,
+      "name": "TARGET",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 77,
+      "flags": 0,
+      "id": 53011,
+      "max_length": 94,
+      "min_length": 94,
+      "name": "TARGET_SET_COORD",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 60,
+      "flags": 0,
+      "id": 53012,
+      "max_length": 126,
+      "min_length": 126,
+      "name": "TARGET_BOX_COORD",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 14,
+      "flags": 0,
+      "id": 53013,
+      "max_length": 126,
+      "min_length": 126,
+      "name": "TARGET_AUTHORIZATION",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 124,
+      "flags": 3,
+      "id": 53020,
+      "max_length": 64,
+      "min_length": 64,
+      "name": "FIRES",
+      "source": "military.xml",
+      "target_component_offset": 41,
+      "target_system_offset": 40,
+      "upstream": false
+    },
+    {
+      "crc_extra": 133,
+      "flags": 3,
+      "id": 53021,
+      "max_length": 51,
+      "min_length": 51,
+      "name": "SPLASH_CORRECTION",
+      "source": "military.xml",
+      "target_component_offset": 27,
+      "target_system_offset": 26,
+      "upstream": false
+    },
+    {
+      "crc_extra": 167,
+      "flags": 0,
+      "id": 53022,
+      "max_length": 141,
+      "min_length": 141,
+      "name": "BATTLE_DAMAGE_ASSESSMENT",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 57,
+      "flags": 3,
+      "id": 53023,
+      "max_length": 46,
+      "min_length": 46,
+      "name": "ENGAGEMENT_DIRECTIVE",
+      "source": "military.xml",
+      "target_component_offset": 27,
+      "target_system_offset": 26,
+      "upstream": false
+    },
+    {
+      "crc_extra": 74,
+      "flags": 3,
+      "id": 53024,
+      "max_length": 52,
+      "min_length": 52,
+      "name": "CALL_FOR_FIRE",
+      "source": "military.xml",
+      "target_component_offset": 25,
+      "target_system_offset": 24,
+      "upstream": false
+    },
+    {
+      "crc_extra": 81,
+      "flags": 0,
+      "id": 53030,
+      "max_length": 59,
+      "min_length": 59,
+      "name": "ESAD_STATE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 3,
+      "flags": 3,
+      "id": 53031,
+      "max_length": 33,
+      "min_length": 33,
+      "name": "ESAD_ARMING",
+      "source": "military.xml",
+      "target_component_offset": 13,
+      "target_system_offset": 12,
+      "upstream": false
+    },
+    {
+      "crc_extra": 163,
+      "flags": 3,
+      "id": 53032,
+      "max_length": 17,
+      "min_length": 17,
+      "name": "ESAD_CONFIG",
+      "source": "military.xml",
+      "target_component_offset": 13,
+      "target_system_offset": 12,
+      "upstream": false
+    },
+    {
+      "crc_extra": 75,
+      "flags": 0,
+      "id": 53033,
+      "max_length": 18,
+      "min_length": 18,
+      "name": "STORE_STATUS",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 19,
+      "flags": 0,
+      "id": 53034,
+      "max_length": 24,
+      "min_length": 24,
+      "name": "STORE_SENSOR_STATUS",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 156,
+      "flags": 0,
+      "id": 53035,
+      "max_length": 75,
+      "min_length": 75,
+      "name": "STORE_MUNITION",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 163,
+      "flags": 3,
+      "id": 53036,
+      "max_length": 40,
+      "min_length": 40,
+      "name": "LOITER_MUNITION_CONTROL",
+      "source": "military.xml",
+      "target_component_offset": 17,
+      "target_system_offset": 16,
+      "upstream": false
+    },
+    {
+      "crc_extra": 107,
+      "flags": 0,
+      "id": 53040,
+      "max_length": 97,
+      "min_length": 97,
+      "name": "RWS_POSE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 175,
+      "flags": 0,
+      "id": 53041,
+      "max_length": 60,
+      "min_length": 60,
+      "name": "RWS_STATE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 79,
+      "flags": 3,
+      "id": 53050,
+      "max_length": 42,
+      "min_length": 42,
+      "name": "SENSOR_TASKING",
+      "source": "military.xml",
+      "target_component_offset": 23,
+      "target_system_offset": 22,
+      "upstream": false
+    },
+    {
+      "crc_extra": 151,
+      "flags": 3,
+      "id": 53060,
+      "max_length": 72,
+      "min_length": 72,
+      "name": "CAS_9LINE",
+      "source": "military.xml",
+      "target_component_offset": 51,
+      "target_system_offset": 50,
+      "upstream": false
+    },
+    {
+      "crc_extra": 105,
+      "flags": 3,
+      "id": 53061,
+      "max_length": 16,
+      "min_length": 16,
+      "name": "TERMINAL_CONTROL",
+      "source": "military.xml",
+      "target_component_offset": 11,
+      "target_system_offset": 10,
+      "upstream": false
+    },
+    {
+      "crc_extra": 255,
+      "flags": 0,
+      "id": 53100,
+      "max_length": 103,
+      "min_length": 103,
+      "name": "PAYLOAD_INFO",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 149,
+      "flags": 0,
+      "id": 53101,
+      "max_length": 43,
+      "min_length": 43,
+      "name": "PAYLOAD_STATE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 226,
+      "flags": 0,
+      "id": 53102,
+      "max_length": 50,
+      "min_length": 50,
+      "name": "PAYLOAD_RESOURCE",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 79,
+      "flags": 0,
+      "id": 53103,
+      "max_length": 43,
+      "min_length": 43,
+      "name": "PAYLOAD_INHIBIT",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 223,
+      "flags": 0,
+      "id": 53104,
+      "max_length": 61,
+      "min_length": 61,
+      "name": "PAYLOAD_MEASUREMENT",
+      "source": "military.xml",
+      "target_component_offset": 0,
+      "target_system_offset": 0,
+      "upstream": false
+    },
+    {
+      "crc_extra": 115,
+      "flags": 3,
+      "id": 53105,
+      "max_length": 115,
+      "min_length": 115,
+      "name": "PAYLOAD_OPERATION_REQUEST",
+      "source": "military.xml",
+      "target_component_offset": 46,
+      "target_system_offset": 45,
+      "upstream": false
+    },
+    {
+      "crc_extra": 74,
+      "flags": 3,
+      "id": 53106,
+      "max_length": 136,
+      "min_length": 135,
+      "name": "PAYLOAD_OPERATION_STATUS",
+      "source": "military.xml",
+      "target_component_offset": 66,
+      "target_system_offset": 65,
+      "upstream": false
+    },
+    {
+      "crc_extra": 152,
+      "flags": 3,
+      "id": 53107,
+      "max_length": 80,
+      "min_length": 78,
+      "name": "PAYLOAD_CATALOGUE_STATUS",
+      "source": "military.xml",
+      "target_component_offset": 79,
+      "target_system_offset": 78,
+      "upstream": false
+    },
+    {
+      "crc_extra": 220,
+      "flags": 3,
+      "id": 53108,
+      "max_length": 29,
+      "min_length": 29,
+      "name": "PAYLOAD_OPERATION_CANCEL",
+      "source": "military.xml",
+      "target_component_offset": 25,
+      "target_system_offset": 24,
+      "upstream": false
+    }
+  ],
+  "schema": 1,
+  "version": "0.0.0"
+}

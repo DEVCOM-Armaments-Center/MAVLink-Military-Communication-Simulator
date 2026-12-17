@@ -1,0 +1,2917 @@
+{
+  "archives": {
+    "mavlink-m-0.0.0-c.tar.gz": {
+      "files": [
+        {
+          "covered": false,
+          "path": "LICENSE",
+          "sha256": "efaffd74f322ebbe8e18eb735a418d49011fa0e54902f87a927a04bef4c27150",
+          "size": 1079
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/BSD-3-Clause.txt",
+          "sha256": "5a93d5831e1297ab10fe643e1a631e83be392896da14ee2951285a79012df69d",
+          "size": 1460
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/LicenseRef-MAVLink-generated-code.txt",
+          "sha256": "0ed6e7ee283fb0e357fe3ac6d848a9dd205b519217eb8edc1b53d614020c1a3d",
+          "size": 1491
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/MIT.txt",
+          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+          "size": 1078
+        },
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "NOTICE",
+          "sha256": "512b101ea8951570109bb3949d653b997c06062cd98d63cdc8de85d0fd11a9cc",
+          "size": 1280
+        },
+        {
+          "covered": false,
+          "path": "REUSE.toml",
+          "sha256": "7fd746baaac85b2b2b092470c412c395b0a464347568d0e994459e49bb2d51a2",
+          "size": 1208
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "checksum.h",
+          "sha256": "8d6cac8dee37e6d619f5aee9fdbbe83b837b8e05a645c5d44b0578ba45a09924",
+          "size": 2291
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/common.h",
+          "sha256": "99f4361f1bedc4953af689353f2580f220b19ae5d9c13cc7840eda1b814b0df9",
+          "size": 185658
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink.h",
+          "sha256": "65b108ed1f9681e4c0b7aa4a31895793e577709a03a5e514dfa665a369bb52d2",
+          "size": 596
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_actuator_control_target.h",
+          "sha256": "dfc05154085ca970c0b1d796e77572864dab590b1bfb5f0bdcd57139e1ecf75e",
+          "size": 18320
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_actuator_output_status.h",
+          "sha256": "286b4f5cef9121a0a3837620152d5451fae781fc415ba0456bccf6facf041697",
+          "size": 14716
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_adsb_vehicle.h",
+          "sha256": "1a674566ded7a18149ae1cbd0961baeab69dd448295ef1b14975da1517ebebc3",
+          "size": 27528
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_airspeed.h",
+          "sha256": "adb90369fdffb5c2af4afb204923a1515a3fac1b7a265f10550f3aec596c940a",
+          "size": 14437
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_ais_vessel.h",
+          "sha256": "370cc1121a79479c10b2e1ff9907f389c77a43441812b38ad3608a693b5dca46",
+          "size": 36013
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_altitude.h",
+          "sha256": "90a09abc319cca3d24d8060212e6774d32e50c188097b7b3457e6fdb60b5076e",
+          "size": 27526
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_att_pos_mocap.h",
+          "sha256": "393636ca96c6102317b89a23b6d1aa412f6948b4496e1027a049746d90b45d99",
+          "size": 19014
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_attitude.h",
+          "sha256": "42e7e4d47edd28e644b02d8a80fc005de43a2b1f9e91d856888b0a3a356ccd6c",
+          "size": 17045
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_attitude_quaternion.h",
+          "sha256": "548dcd1845d6f628a18e1b33e6606c0d65e0ba4a6c901d4ccd0c5fd39eae2ff4",
+          "size": 25380
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_attitude_quaternion_cov.h",
+          "sha256": "425257d6dae27af2da13e4c66be7d2c5b62382f5419634f9f58e4316a4188734",
+          "size": 21476
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_attitude_target.h",
+          "sha256": "fa7b19bad8ee44aa2030462435a535ff09df2d0f60ca6546e5fa0273f1e0303b",
+          "size": 20138
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_auth_key.h",
+          "sha256": "5d55f1342460305a8a50e2f67b1c667aa2c9aef09ad2b3d645dc6d7b3979b8fe",
+          "size": 9641
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_autopilot_state_for_gimbal_device.h",
+          "sha256": "a772b91d4b4860a93dedd92d52df570f08f905ca1b6a5072cf95e51abce9fa46",
+          "size": 37153
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_available_modes.h",
+          "sha256": "cb504fe85e6155fb606ce54db1432531fca874feba3446081ac21880ab6d5467",
+          "size": 22237
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_available_modes_monitor.h",
+          "sha256": "6ef5c7beb713aaacbda02ebc4573e3e87fa30b7d03ffacc177f490c83fef3970",
+          "size": 12127
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_battery_info.h",
+          "sha256": "7cee983f4dca2a3d20216fe4dfa478c7f05c9ba0642dacf55c11069a6ea2a3e4",
+          "size": 48080
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_battery_status.h",
+          "sha256": "6dd4ea2987f0ba84f32cd6c7753f1a611ed4ebd6a7d25dc36b5cfc069a0f1078",
+          "size": 39245
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_button_change.h",
+          "sha256": "189389b9e56b6f5c65f44de4210ef2a13006114cb9a88af61e587b008e93b2a0",
+          "size": 13365
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_capture_status.h",
+          "sha256": "c5a53053c0d801335cd8b4f5d71f14db53d84eef7a4f4193a2b94682ad6e4d90",
+          "size": 25698
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_fov_status.h",
+          "sha256": "287df24fa3aa4fe20e413ffe81fd818a4d04c25fc855ecc38e43e49a34ebb70d",
+          "size": 28221
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_image_captured.h",
+          "sha256": "213a39db6fa477e7ecdb86a18a78a4486dbec15767a644d771cd083c1ec3a8cd",
+          "size": 28743
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_information.h",
+          "sha256": "2c6bf5b0f7246c72280f1e81c7d97ca5be4d6c0095eb40e06837a866107c47b8",
+          "size": 40226
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_settings.h",
+          "sha256": "2e164835e4ae8ca4ffe38f08f56a1d963f5d5fa444e40537acb3a8179e3ac8cc",
+          "size": 17700
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_thermal_range.h",
+          "sha256": "481936500b36794d3b5ae97c78aba8eb0cbd66b1fcd9dc86d865088785d579df",
+          "size": 24920
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_tracking_geo_status.h",
+          "sha256": "72ef72853fe1e24909ced791ef4dd762da022cf721cd5165768136ad570f7e34",
+          "size": 31423
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_tracking_image_status.h",
+          "sha256": "7e22f7a5bfcc7523f2c9a95049533de61579dfff7d9ec0e0cdaba29d3d3f5f9f",
+          "size": 32407
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_camera_trigger.h",
+          "sha256": "a419bb6969c38f814ee3d930a0adda7c80d6184c8e281f65a2da43abec26110e",
+          "size": 12613
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_can_filter_modify.h",
+          "sha256": "114410b0c1dd2eee453a71037b6a5fef880c92fa85b371b60eea4814b06d9a8f",
+          "size": 18645
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_can_frame.h",
+          "sha256": "ddf5f2a4106cf3efe225fecb73f4b29ae2185bb50c8aacec64f6b8d7f1dc3c5e",
+          "size": 16344
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_canfd_frame.h",
+          "sha256": "2f30cabc36903f3f1134e84aa655e08cb37bd3e7e22855a8d44f5def803ea2b6",
+          "size": 16685
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_cellular_config.h",
+          "sha256": "13ac1063257ca8bda9c389d3b3a927d7438079f3a11432fde09d760a54a5a973",
+          "size": 24367
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_cellular_status.h",
+          "sha256": "45f4231201f097b95539797a264734b09595537ccecffb65c1ebc8d36a0f317b",
+          "size": 38126
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_change_operator_control.h",
+          "sha256": "c7244bfb469460ba25d5ce8053538ca1ed9ea305c16856f88bd85e67841a346a",
+          "size": 19295
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_change_operator_control_ack.h",
+          "sha256": "1debf06145b8094ebcbe2c094642739f6832fdada1befae6526198945273921e",
+          "size": 15781
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_collision.h",
+          "sha256": "e1141889087d18203cd868b1dabfe58186c0d6ea908c97640c529491a61af0b0",
+          "size": 19509
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_command_ack.h",
+          "sha256": "bf1997e2a224e450e05bc39bb37f9c6d4c3ec48ba7b0b9e74a49dbf33bd69252",
+          "size": 21123
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_command_cancel.h",
+          "sha256": "06e15c2c73626efd213f34f93af5a4ee943634188e42662b86ae57952264cafa",
+          "size": 14539
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_command_int.h",
+          "sha256": "41107673f237416c8cb1018f8b93e35e8aab4f4d448154b5d89f804b4ff97097",
+          "size": 26358
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_command_long.h",
+          "sha256": "af927d7242ca5eddde47dcb1d8e1c040caf2a303e0635f939b09a11de981305b",
+          "size": 25083
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_component_information.h",
+          "sha256": "e908ad4f86612ffd5307148842e5167a45aaf0ff53209ebd7215061cd3b8ca62",
+          "size": 24486
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_component_information_basic.h",
+          "sha256": "3f17b4aa4ca0df549afd68801617a611c3652240e6099b776f8f31931988df15",
+          "size": 29578
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_component_metadata.h",
+          "sha256": "f58fd0fda7ad0ca527b36597bf5d64998d720e3dffe335093d5e5a6b620a6c09",
+          "size": 15934
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_control_system_state.h",
+          "sha256": "14a259766b739fdc1f4954c60866f4b262eb8c5d38f6762df3d8f13cd0bdfb8e",
+          "size": 34730
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_current_event_sequence.h",
+          "sha256": "233be842c93e993a90ffef15e34263a95e0e892971a38afbebfebb8c67853f52",
+          "size": 12475
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_current_mode.h",
+          "sha256": "f21a6ddf43f5390cfc6efd65cbc06d36d428bc4b5817e348d7801531b9bef8d5",
+          "size": 15702
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_data_stream.h",
+          "sha256": "0dc3b7b9230c11d8302ecdf89d00c2bdd27daa57cb57e193375e778b479e1583",
+          "size": 12863
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_data_transmission_handshake.h",
+          "sha256": "8dd2e4d37046bfab7d63bd035b1565c1c25efb16c16669e93f5f712c1a0883e4",
+          "size": 21186
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_debug.h",
+          "sha256": "2582d32249de4095d5c6544cce949bd133ef5eb7c681f99f41a574f60c0c7eea",
+          "size": 11619
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_debug_float_array.h",
+          "sha256": "ff509be027bbdcd3b7d666fc880c3bda72d1ccdf70669282452259dfde6e2bfc",
+          "size": 16361
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_debug_vect.h",
+          "sha256": "27a5116222974f5d20909d4306e598a21b4f4b1294e9562525c45b288d671490",
+          "size": 14802
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_distance_sensor.h",
+          "sha256": "6cbe5c21cf5ce93d86947769e0e0dd24fa4469f4593572ccc22c719b2762e276",
+          "size": 32874
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_efi_status.h",
+          "sha256": "e77e5e8f10eb925914e9979470ad2eac8468beb2389b46ca475fa867b9a17807",
+          "size": 38662
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_encapsulated_data.h",
+          "sha256": "4edd965e0a5b315550d3b12e7ce92313257139ab6209d064b8b27de2604a346f",
+          "size": 12330
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_esc_info.h",
+          "sha256": "3ac65a3f866b72b6f3db2a0a1b0c7dcfaf7c70b838fc8e4c41160efba8ed1c96",
+          "size": 24277
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_esc_status.h",
+          "sha256": "308743c0f337ff43824bb96125d6b4b2d36599f585d81b54641c07536918caf5",
+          "size": 17573
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_estimator_status.h",
+          "sha256": "7dd16f10d2f0608094664637901c2b071e2b83155b7a9a03598887c652226de0",
+          "size": 25908
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_event.h",
+          "sha256": "0e9b9405e0bd7da44f6dfead813e288dcb45ccbbae6cc8aa4b13a78e073380dc",
+          "size": 19560
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_extended_sys_state.h",
+          "sha256": "735d833744251e4ba4047b7e0310f352c393728f057a9dde5e3bc63f474fb07f",
+          "size": 13219
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_fence_status.h",
+          "sha256": "7f5e1620b163b95c2deaf4dd75a643e7f5c110ca7c6f94065a8f695aa13507a8",
+          "size": 16570
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_figure_eight_execution_status.h",
+          "sha256": "179365953d8f3c0643ff1ef203553a295f07e14829a34c7094205cb1cf44bbc9",
+          "size": 25338
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_file_transfer_protocol.h",
+          "sha256": "58a865c020dbf26420343cdf153f58987ec623a4afa40178b4c654074c44eaf5",
+          "size": 18563
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_flight_information.h",
+          "sha256": "fe533ebdc8c844838d83e9e4dce76fcd3a8528eb434b7eb180cc1eed65e6579d",
+          "size": 18911
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_follow_target.h",
+          "sha256": "7032cf02e810a6d6174f81514bccc71315f539ffd8c570bb72c3b44c77d13af5",
+          "size": 26887
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_fuel_status.h",
+          "sha256": "b0bde591dc10dc2d9cf90bc3890d4028524e010823f9dc78489062b129d7f4aa",
+          "size": 22689
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_generator_status.h",
+          "sha256": "b8fc47d5bdb73b5b412de7bac392cdc2c073ab0888cf0b955cfbb92c5c28e5cb",
+          "size": 31530
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_device_attitude_status.h",
+          "sha256": "20500a031f5ca51866872484900857a6ad814c7d7d00aac5999d12e8d012a957",
+          "size": 36426
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_device_information.h",
+          "sha256": "57c7fb254e101477b6f3fb267b41b4dc3d9583a72aaac261d6b906069869b587",
+          "size": 43938
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_device_set_attitude.h",
+          "sha256": "870fbf3d8bb5723b85232d69375b1cc2be76bd36da47dba9512b798de3fd9651",
+          "size": 25108
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_manager_information.h",
+          "sha256": "ab0f563ccd177d2ee0b7a3448a9d2844db8968b4ff0d722179808df12da63098",
+          "size": 26187
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_manager_set_attitude.h",
+          "sha256": "d9eba5da49581f3850a070a665fab7b141d8082e7013d5cecf14c134f5327553",
+          "size": 27156
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_manager_set_manual_control.h",
+          "sha256": "f1f140118416a9b2b94334b4365e5ef64302ea88925a0a2145bb4157a8a5d4bd",
+          "size": 26489
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_manager_set_pitchyaw.h",
+          "sha256": "c1abf27780283d25d62a6199fd4cab3c187844e1a135cca4c72a87603aba3135",
+          "size": 25185
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gimbal_manager_status.h",
+          "sha256": "4268499a40e4449d1a3da10879651f095941553869b9638ea99b17baf894160c",
+          "size": 23911
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_global_position_int_cov.h",
+          "sha256": "ebd67dcc5f860988c9902b58ae902b0bbff4474befca3964c265b68f1c9b7929",
+          "size": 26333
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_global_position_sensor.h",
+          "sha256": "6255fd4900c124d2a159d6434ae5d4c4e44fe48c73eb7badd8027a756aed5718",
+          "size": 32109
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_global_vision_position_estimate.h",
+          "sha256": "c86e5b706da29db80ebc10f677631c457ab7996e96b6676b767c7ea7f1338c27",
+          "size": 26207
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps2_raw.h",
+          "sha256": "1f18e13874c363ed2a717ad7505f94ab4a9f04c392189009f414f637f7197673",
+          "size": 34241
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps2_rtk.h",
+          "sha256": "47d7e56a382f555ef634b256e0d778151f434d0ed0696cb94d9ae7e5b75c2007",
+          "size": 28177
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_global_origin.h",
+          "sha256": "24b615de5c90e5915f9b3a110bc3c954f05d8aaf92454c2dcf6bb52de5d816cc",
+          "size": 15902
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_inject_data.h",
+          "sha256": "6b061e5b7df6ee862067be0803f4ab649e0e05aedf54120fbbb3d9a1505097d4",
+          "size": 15559
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_input.h",
+          "sha256": "ead3c3cd9b7664f1b5e601d82386bd9cffc1f8fba9c16d6604e0dcc756c0f756",
+          "size": 35459
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_raw_int.h",
+          "sha256": "ece9e5a9a4e44d31d1e6b675120c75a57f2b1ca44555b2ed245ab102af3232de",
+          "size": 33311
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_rtcm_data.h",
+          "sha256": "fa4dd18e319eecefe4ee5a57de2d75ffdf18fafb1bf1d55382a06ddf56c3570c",
+          "size": 16907
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_rtk.h",
+          "sha256": "0fb52686bb918c2ec165185b5ef347aef9b25f4d8b0b57cead19681004667232",
+          "size": 27939
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_gps_status.h",
+          "sha256": "13863c1fb266d0435297d48fd76123a12e602b5726771d197772f0bf7aabb779",
+          "size": 20669
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_high_latency.h",
+          "sha256": "fae28309ed4dddadaa164644b33698ee52351fc3c9752ee7abd8d0ada275bd86",
+          "size": 43007
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_high_latency2.h",
+          "sha256": "f04f763841cf2feb024b8e26c92bfd3a27df9b3270d1b7be2c957d69f017b5e2",
+          "size": 46949
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_highres_imu.h",
+          "sha256": "cdc669ed5efd619d2ac184ce472ee309200ad3fb7fdb2810369e3e0fb759d031",
+          "size": 30249
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_actuator_controls.h",
+          "sha256": "95aaa8ffe89d2ba9ae3c0de597342f48cbfa5dfe31debb7292fb274d42b40243",
+          "size": 16794
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_controls.h",
+          "sha256": "6670decbd0d48fc9066e7945e65176502d47b2c009b7ececab24afe5ff668c70",
+          "size": 23352
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_gps.h",
+          "sha256": "e1a5a00fb3179ec9ed4632cc3a38bb0b183ad219749b66c51c9a67f51fc0fd14",
+          "size": 30064
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_optical_flow.h",
+          "sha256": "b0cf0561b4b2dc5161fb1acb855f6c1254f76df2164c01940c6a2af42fef34e3",
+          "size": 31973
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_rc_inputs_raw.h",
+          "sha256": "9686d9728a30fa1f1975e91685fba92bab9c6f2c09e5c48142468e4dfe72e210",
+          "size": 30351
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_sensor.h",
+          "sha256": "68907bc1df8d38c3ecc34059ceb779ff451fe542b5fcb9b6862b07765dd265ff",
+          "size": 30039
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_state.h",
+          "sha256": "64ff90b400156fffc777bf8a0e4c16a5dca77d23e4aab9fdedfed681535d9c6c",
+          "size": 27802
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hil_state_quaternion.h",
+          "sha256": "d4a4eccbb751224c8c30253bb93aa055542d92f098352e55d0df65f7bf81f46e",
+          "size": 33026
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_home_position.h",
+          "sha256": "bda9d3487e0e770ac815f6c5f443fe68415e20670fd306946c651fb8dd0538bb",
+          "size": 32428
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_hygrometer_sensor.h",
+          "sha256": "dba0fc1f7f0c848b9f57424b03f6864b58c72e637896eb66301f3505a444324d",
+          "size": 13148
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_illuminator_status.h",
+          "sha256": "2f618679e805d5bbe522625d882014f03e58b28f7ff30a55bcba2b8b664faf10",
+          "size": 26063
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_isbd_link_status.h",
+          "sha256": "950772d8132bedc7889e01095aecaf27818cff8cc29c8c7244ec8473e791f026",
+          "size": 25608
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_landing_target.h",
+          "sha256": "994af53cb2b97d80039eee4ec721c2c700203ef9548760e94fea7aed22436311",
+          "size": 30394
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_link_node_status.h",
+          "sha256": "8143753b6f24fe576060af6c4c91bf09131d826f05ae4da3d302e7f1081d4f52",
+          "size": 26477
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_local_position_ned.h",
+          "sha256": "560bfb3b3792c7200708a8ec6ae0820694e0c2ca9cb558b1e3d05b7396321a16",
+          "size": 17229
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_local_position_ned_cov.h",
+          "sha256": "8f1ddb4465a5d3022efd5f14e25520d521d44be7c18ab0f494eaa02d5c8f45e3",
+          "size": 27418
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_local_position_ned_system_global_offset.h",
+          "sha256": "faf0352d664a6e99aaebe3bfb1cde2a92f7e5b22b4308e4c9024929dd5e2f037",
+          "size": 21093
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_data.h",
+          "sha256": "f34bf12d23d5a1a46985a454fe6f72e3b7d7fa068bdd669f782dfd91ec4ca166",
+          "size": 13180
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_entry.h",
+          "sha256": "5ca8a194a06e8c4fc0713f9187b359059c6de73364b4216d4fb0c0f27b26ce47",
+          "size": 14857
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_erase.h",
+          "sha256": "a011fbfd7e762b100358d0c83aab59347ad0f73e9e31bc7179c0b32022e729f8",
+          "size": 11985
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_request_data.h",
+          "sha256": "74fa6b1fedde9fcf97ca9c9e6b1f1c238ff695766c2543028648cb85bdff42fe",
+          "size": 16405
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_request_end.h",
+          "sha256": "a938dc1c584fa782c55fd621b19a903967ddbb65d81240885fee385f3afad21b",
+          "size": 12729
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_log_request_list.h",
+          "sha256": "24abb6925c65dfd8bc23dfec7e47f7d81b12069af68bab4d759c615c98826791",
+          "size": 15427
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_logging_ack.h",
+          "sha256": "5a38c94b293a14eeb837ad62228a075786e1767bf602f0735b1c75a406e40de9",
+          "size": 13893
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_logging_data.h",
+          "sha256": "a9fcfaddc70371f525908f2997352bec5b3850f45f3284e53d9b25b9c98c01de",
+          "size": 18992
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_logging_data_acked.h",
+          "sha256": "e7cf42ca3b1d5b5037a30fcb9d51c614410f32f743973f468a1bd013cded4db3",
+          "size": 19980
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mag_cal_report.h",
+          "sha256": "24f348ccd8d05d7b3ead50416bf7dc471cd05908b82c6d4de5d6bcc054475773",
+          "size": 33924
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_manual_control.h",
+          "sha256": "fa7605084bb3613d82a73e409ff96c44bcd3521d511dbc77772776748635ba97",
+          "size": 43884
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_manual_setpoint.h",
+          "sha256": "d2e351322cedcaa98ccb169f9db20d3bcce51813dd1bdaaf1c45b896f3c2c0bb",
+          "size": 18975
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_memory_vect.h",
+          "sha256": "6e89df13f5a6346dcc31f16b806c031682be7021c00a8b1c0a2e08f41471a320",
+          "size": 14788
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_message_interval.h",
+          "sha256": "1a4a66f44502a40e55f306b3e2d587e80e3e53abb893efde40be7f9f781336c1",
+          "size": 13291
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_ack.h",
+          "sha256": "affa6c70a24f2ad375a05079b3a4d71f02a1caa9d8c54ee4167c6f7be6e6a5d6",
+          "size": 19831
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_clear_all.h",
+          "sha256": "d808024a4e61cb833b6904f95e87dde5ade05ff4703c1fc394ca013ec5f75438",
+          "size": 14403
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_count.h",
+          "sha256": "af48014347c12ee61e90a68e11eb3293a3d01bb9c33e583b1d00f4cf608963f1",
+          "size": 20040
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_current.h",
+          "sha256": "b95c4d6f60cbe1a97a66a3f0f5d54880af94311a15717a800497bcef1ab91cd0",
+          "size": 24879
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_item.h",
+          "sha256": "83544ceed3df909502fa289ab1b9cd0890b09f43d3530ad018f5916a73572ee4",
+          "size": 29100
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_item_int.h",
+          "sha256": "02eeb14ce8f76ab10e961bfedff87fda92d9c9fc22d8e8e4e2c77b8068520255",
+          "size": 31332
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_item_reached.h",
+          "sha256": "0f460669a7909f267f0c0b22ede52e3fa543ff8ef451368a0d52b8f0fbc99c42",
+          "size": 10787
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_request.h",
+          "sha256": "2c33564932ac2b401df04a921653eba84a141b1067fa75395b6ab10ef15584d5",
+          "size": 15198
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_request_int.h",
+          "sha256": "dea35c70e302467ab0f7542e1a91f1e3e1e52723e8dbd9a7738ed2aff0595267",
+          "size": 15774
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_request_list.h",
+          "sha256": "cc625f4fc6183579fa558a30fd4a5002fa0456ad48dede98b8c5641803c64b8e",
+          "size": 14805
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_request_partial_list.h",
+          "sha256": "2ff7f608f88ef3a19394a9eec219579d828c3d3fcb5232b5b4aa9bbde3ebf9d9",
+          "size": 19195
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_set_current.h",
+          "sha256": "61e1a1191f4e9ea1801fc7c7bc874fe8ab9aebad4c1b7d042512275b78799dfc",
+          "size": 14321
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mission_write_partial_list.h",
+          "sha256": "c088c0de3f399c457975c55f45e6dbbd32aca4c73af2473525b2406b7c77b16a",
+          "size": 19129
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_mount_orientation.h",
+          "sha256": "c34437eba6f1e6acb9aa5b58ed7c222f65ebc4df8e1c6a48534678e5b896faed",
+          "size": 16869
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_named_value_float.h",
+          "sha256": "8f6db61e5b379a50a485530e7a5888e8914e0197fb9f7072a68e5168279f3748",
+          "size": 13658
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_named_value_int.h",
+          "sha256": "154d071fabcfe873d645847383616e6c8437c52d9121ce3070964f3e3733b35a",
+          "size": 13412
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_nav_controller_output.h",
+          "sha256": "72a4ca2423563419377c6d12d96c797ef7ad0fd22f8b890c3141aa82daf65af5",
+          "size": 21683
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_obstacle_distance.h",
+          "sha256": "3e6758a177344ec66701757c8fd9e0910953361ef92e9b35a57c4535b5d4fbe6",
+          "size": 29841
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_odometry.h",
+          "sha256": "383f311920a8bebd60a3d7bfe5d9df9c1fa9e43baa8c2ba6eea9fe95a71e827c",
+          "size": 38286
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_onboard_computer_status.h",
+          "sha256": "937e12dd9bf57838b7d4e27db22994222711e9774fd1f510fae27880241783c9",
+          "size": 58561
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_arm_status.h",
+          "sha256": "404cb92b07960694ded37129e0f366eea2118139529e11d85334cac701f0fdde",
+          "size": 13632
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_authentication.h",
+          "sha256": "c5fdfe05013ed85b0cdcd45221296755c0a10427a20533a926a55f2e10f2ef74",
+          "size": 31155
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_basic_id.h",
+          "sha256": "9e799c09017d49ea587dc2a3b60d596edb2e694e4e6936e02ce3beac65b49e8a",
+          "size": 21731
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_location.h",
+          "sha256": "3f594ccb9dd082f80f46a1711484d69db0ed51e017618a1f485bd150e07c697c",
+          "size": 48555
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_message_pack.h",
+          "sha256": "055d1ca234b67f65979f0528e2b43588c0b3379fd606bc27489dfff9d03e1a00",
+          "size": 23716
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_operator_id.h",
+          "sha256": "13efaeb114326b8854b6d3201f1677a47106a91e6f5587ca38fd425dafe9f294",
+          "size": 21018
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_self_id.h",
+          "sha256": "757161e363e902828bf879856dfd29591f37b89140b42738ccdbc1492d2bd923",
+          "size": 20396
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_system.h",
+          "sha256": "ee6fe3e36e70be8afdabc4ef21af57e780d3f43a299dc80eac51ad60edb90f46",
+          "size": 39109
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_open_drone_id_system_update.h",
+          "sha256": "d9eb01464dd415469941f8a2bd563fdc85120761b13ea7c781c4ca5e385335ee",
+          "size": 22464
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_optical_flow.h",
+          "sha256": "7ce20b193c5fa951e5625890a6a22705dc7f9c02a3916ab3651a039459913c01",
+          "size": 24549
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_optical_flow_rad.h",
+          "sha256": "a4f91b915f9f36c4532569c439e8f52ca3b741d6ab24d1cf691ffa14c0a718d4",
+          "size": 31841
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_orbit_execution_status.h",
+          "sha256": "927a18daba4e7fca40706bd108d880b5e2cc8426c76c1aa7c9d87b750a3f44c8",
+          "size": 20639
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_error.h",
+          "sha256": "fd250bf1def09a77cbbdf92623bacb9219eda53e1328225d55cfbb4f7a412aea",
+          "size": 18444
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_ext_ack.h",
+          "sha256": "a593753c81d100e27179db31d994fb414782c8075179e56c9d451aa0374ab754",
+          "size": 17207
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_ext_request_list.h",
+          "sha256": "e3a014c744b4efa5e7d657beeece632a1433d220f92ba9d3ec577bfa8e4c858f",
+          "size": 13595
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_ext_request_read.h",
+          "sha256": "cb87200d06caa0acdef5e9444d8b07aef6dc1ad23eaef691eae5928798f20f79",
+          "size": 18721
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_ext_set.h",
+          "sha256": "60ecefbf23f9fe1c0cae5b408c7dcbb0f3c69b089e3a56c677f03a1be787cd6a",
+          "size": 18992
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_ext_value.h",
+          "sha256": "ea3bb10fdfae6fec2d9a8f0e32e35f33b3c1aa132c7ee11339db4fb475521258",
+          "size": 18644
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_map_rc.h",
+          "sha256": "b1028092d9750a5a146107b10165e317f976432016b8814347f9f5d9743e7e0b",
+          "size": 27242
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_request_list.h",
+          "sha256": "7473b71f0f88933221d54944516a3d1f6c313047aa389870354bbad859c2d621",
+          "size": 13096
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_request_read.h",
+          "sha256": "a4b5a10316b6a1dce04f7d6fa0b7049cb8d6fef25ac8944e5c44eaa6e2d114a1",
+          "size": 18172
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_set.h",
+          "sha256": "3300c8f7887d3f2323110d5539cbb160dc524d4b6bf1171c91a2141b9afbddce",
+          "size": 17720
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_param_value.h",
+          "sha256": "e3255cea7e65bf54b88dcb7f4efb03ef4d450c9fb68ee49d603114874069ff53",
+          "size": 17456
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_ping.h",
+          "sha256": "1c7e6a92e6388aed276fe2c6a6a95c766eca8099d940709052fa2517c22cc3e8",
+          "size": 16106
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_play_tune.h",
+          "sha256": "52bbfe9236caaef5789331c150cf14b191f6b338ef9ace5123e2ea74e2035057",
+          "size": 14959
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_play_tune_v2.h",
+          "sha256": "210c931163bbfdd9d636fcc22cb3dfea0fd6febd2c575c861ecebdee60c72dc9",
+          "size": 15100
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_position_target_global_int.h",
+          "sha256": "0b352fbb7e8f656832e744e4d0fae73671d4cb3ccd4d96f97fc618c7f24f407d",
+          "size": 33598
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_position_target_local_ned.h",
+          "sha256": "439f9cbb5b627a2a3c2122d4d3f62029ba53eb8691afe61db107a9f42a22ec0b",
+          "size": 30854
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_power_status.h",
+          "sha256": "c2dc7e39759b20d524f237a8c0650cbe5304c7dd70f711da5ae3a4fa7abec233",
+          "size": 12447
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_protocol_version.h",
+          "sha256": "52e05725071805d02e422678fe09de7027b0c762bf087c90a7bce3d4346be2c7",
+          "size": 18959
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_radio_rc_channels.h",
+          "sha256": "465b8d246b5dc454c8e9c7b422c98d1a070ee5f0570b9c2129d393ef44e31e21",
+          "size": 22110
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_radio_status.h",
+          "sha256": "2c239ffd586cf322f2bcda2b1e0787b6b25c48a68a78315f1282d1d6fd678f6e",
+          "size": 20726
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_raw_imu.h",
+          "sha256": "6912f04b9c09b32e3c2c920eb0ab197e094c09360300fdef183f28d4a676c41e",
+          "size": 24089
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_raw_pressure.h",
+          "sha256": "60acb1f95558f3af9a5e48f6e2357c546a9e66e91fa8a1d29ad44640fd28c658",
+          "size": 17067
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_raw_rpm.h",
+          "sha256": "b4057a7740a47340f2179b3c3c6a1aa2e68a6968dd8217eecee06b5b1b85e59c",
+          "size": 10739
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_rc_channels.h",
+          "sha256": "1a2e6a8d940e62a671ff5275d9eb71991de964a56772ef5623f73d173fd0b169",
+          "size": 38892
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_rc_channels_override.h",
+          "sha256": "9b1eb344aeaf7a4933705612fda8f4fae5fbace43164f2ac7c517404c8699bbe",
+          "size": 52887
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_rc_channels_raw.h",
+          "sha256": "96b000de69e84e0cbb6d583b3e29601b3255c1a9d1a67ec10501c1c58a4349da",
+          "size": 25190
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_rc_channels_scaled.h",
+          "sha256": "731c1151b3164b83e41d201c40b2b72bc24957f1f26817f6be7bfb0851bbb673",
+          "size": 26750
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_relay_status.h",
+          "sha256": "0dbe6e2bf001f180f29987acd55616cdd0ec21fcfc67a25fa22dca6001754ae7",
+          "size": 13936
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_request_data_stream.h",
+          "sha256": "efc97e32a9f9e65e29c88c7caf2c516cd519b3ac8644f333b73200af74c97ad7",
+          "size": 18500
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_request_event.h",
+          "sha256": "88e453fd2a2af10764b726d1b90437ae4bba76f4d48f1aa57521f08e0e7d84f1",
+          "size": 15780
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_resource_request.h",
+          "sha256": "468bbded703d9a818c8e6337f90dfd90070cda231adcaafbf05f54150e2f0c59",
+          "size": 18966
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_response_event_error.h",
+          "sha256": "a75fbc8a0f05ae663dc3c028c97b68b3b98b9dc388099a1ca4bb990d69073a0b",
+          "size": 18333
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_safety_allowed_area.h",
+          "sha256": "9020bb3635e4602cb28015dd68a5233f19cd0eaf183b7303822508dec86ab9f9",
+          "size": 18450
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_safety_set_allowed_area.h",
+          "sha256": "2918f32385e947a536e8d602e9db40a79ce7664fe67b136cb4f5ca59079fb631",
+          "size": 22894
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_imu.h",
+          "sha256": "8b4caaf60050e5238f0245d0421f3a4fd091b9cbf4031f9f2f41643f21c13c31",
+          "size": 22478
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_imu2.h",
+          "sha256": "afb00f35ad5fda9f63e07bc022f89341a64ca37956ebed36a6e512a956aab04c",
+          "size": 22697
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_imu3.h",
+          "sha256": "662f11917730ec7b3b6591ead219a043044929f250c81495c891653fd1d5d4fe",
+          "size": 22697
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_pressure.h",
+          "sha256": "6900f3d2481a4da8bb7d9953306d638ec292a9512c33aa6d985a9ecbb6a2f2d6",
+          "size": 17290
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_pressure2.h",
+          "sha256": "db82d52ccecb2c4ebdddd5c601dd5cbb987e9ebdee92888f1f1f49eb0449fada",
+          "size": 17439
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_scaled_pressure3.h",
+          "sha256": "7abe605346f827997a8a099e2cdbb231795b5bc904907c0cab69b440af4b550b",
+          "size": 17439
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_serial_control.h",
+          "sha256": "22d513a3695c0cc72808f269758e5a0465cb1f0dbc279fbd9dab5f5f421af642",
+          "size": 20677
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_servo_output_raw.h",
+          "sha256": "e9a8366e3caa02debee479266aa6f90dcad0d09ba4e7ee625e4aa22514bb02b7",
+          "size": 36600
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_actuator_control_target.h",
+          "sha256": "3d8703d5a47b4f9369266111451d770e2a6fdd891bc1fabe1f640a5256f58d57",
+          "size": 22678
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_attitude_target.h",
+          "sha256": "e9e78acbd45a9028f212efec2aa340140570517d3817f528d8926e01236c93f5",
+          "size": 26860
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_gps_global_origin.h",
+          "sha256": "32ac0e595329d507381b1dcfe742c5115052475368c3775d615daea65422ef22",
+          "size": 18567
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_home_position.h",
+          "sha256": "0267c4120de63c0fdb50b46cc23662d06aeab2a04ff6afc5c44ae1edfd78e2ba",
+          "size": 34340
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_mode.h",
+          "sha256": "949d4e558032dfbac3bb202f2d0789d30f4e7bebd4891c5e05ba7d0a327e4ed9",
+          "size": 13412
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_position_target_global_int.h",
+          "sha256": "285b43e5f20b566bb10f0078308f8529a948fce74dfabcd0675bcaaddc37dc18",
+          "size": 38400
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_set_position_target_local_ned.h",
+          "sha256": "ff88eeffd305f6326bc17377b6c79be75847834b05918713d820363e56ac4857",
+          "size": 35684
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_setup_signing.h",
+          "sha256": "792121bb6bf4d1158d8040be421631ca05f50ee658a69cde9719a39623869620",
+          "size": 15931
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_sim_state.h",
+          "sha256": "be287c3e0b3f2902af40343e62402ce69fdda78219df92960181bd5c5c935dd9",
+          "size": 38970
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_smart_battery_info.h",
+          "sha256": "3b5862c2d731121592007a682936da2314e5858c871ea174db004d31711242bf",
+          "size": 43784
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_statustext.h",
+          "sha256": "1767e8b56034980015d9f065953d0babba188902112862bec5325f61839006e6",
+          "size": 16265
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_storage_information.h",
+          "sha256": "612a149ad4ef6980bf2c1663a8448d531b419d3edb6396eb8ad9d6010ec5078e",
+          "size": 32362
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_supported_tunes.h",
+          "sha256": "1c097ee2f29d724697570b9a2f43c9b59066aa3c3b44fea72db270149902d90e",
+          "size": 14065
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_sys_status.h",
+          "sha256": "2732cd8213f00db944072fcc8080d9200083eacc2ecc7fd0828fb11cae64e267",
+          "size": 45088
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_system_time.h",
+          "sha256": "71af34dbb99b91197b65145032bfd71dd91405d7adaa5f7fd0dab48c4d1fd005",
+          "size": 11837
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_terrain_check.h",
+          "sha256": "5950b63c82e08833242913dea9a38f01aebd6eae52929fc9c43e82b234051c2a",
+          "size": 11085
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_terrain_data.h",
+          "sha256": "5037f063114f78c4d20ad2c1d406655c4c46be0ce74585137e6c48acf9da0f2d",
+          "size": 15507
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_terrain_report.h",
+          "sha256": "51828b3a65af1069770bf4579d6337199889d7f33c9f8f21b9d67fff41c9fb1f",
+          "size": 18845
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_terrain_request.h",
+          "sha256": "f4413213b92c853ec0a15ccd44491415217de301ac3cc01f0be7a74d9933b3f2",
+          "size": 14595
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_time_estimate_to_target.h",
+          "sha256": "32aed5dd7f51edb3da53465015755d6b5423316d99ba90b1f898914e921c5fb9",
+          "size": 21661
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_timesync.h",
+          "sha256": "9dd38ff56d9d920cca3f7d56b8be05b0997d94ff616d460ab5bcb7b574830dc2",
+          "size": 16069
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_trajectory_representation_bezier.h",
+          "sha256": "f55d8912dad1b7cfb061e5934647beb7e35f69a1cfb5835a20d476c00dbc1e17",
+          "size": 25294
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_trajectory_representation_waypoints.h",
+          "sha256": "66be0b55764c63d88729883affca1859e1fc0c9951f14f4805c158a8ec87d96a",
+          "size": 39510
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_tunnel.h",
+          "sha256": "df1e0650f9cac9537ae4fb933728175cfe7026f9153809a65b190d11a12f3fd3",
+          "size": 19979
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_uavcan_node_info.h",
+          "sha256": "99baf59e5863f3554029de6188752b97a59aa0fa1e76b1965766771cebb438ff",
+          "size": 25352
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_uavcan_node_status.h",
+          "sha256": "f3ea3bd5d49faee243c995ddb1e99312c512e1f73ee4dc13e77cfe1fa178da9a",
+          "size": 19452
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_utm_global_position.h",
+          "sha256": "389413c7eef4c70fbdc865a106562ac23430f239dbf6b842937f89b3cd4c2b54",
+          "size": 35028
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_v2_extension.h",
+          "sha256": "ae864ed25495314844bb8336711b67f3f0404555f6d7e116f23f8b43b31b8dfc",
+          "size": 23859
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_vfr_hud.h",
+          "sha256": "b64f1a887f3bb7fff5b1d5f2bb1f1c5c973e2d552bd88c7c24e11ea76ca9ee7b",
+          "size": 16943
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_vibration.h",
+          "sha256": "b173c34c09d7dc4199aadeb75185af3b3aa57270b153e76ae43d0c8b99b7e054",
+          "size": 19196
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_vicon_position_estimate.h",
+          "sha256": "951b240cdfd734800750f8b4bf09b5604161641abe0658446335fbed6276e5cd",
+          "size": 21537
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_video_stream_information.h",
+          "sha256": "f94816818b4c6419a00d26a895580a0a72fcb15ccf4043496249781787c4f4b3",
+          "size": 31906
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_video_stream_status.h",
+          "sha256": "3922c87743ccd9428a66e89fa79cd95e8cd8f7e3e13945ac771d8ab6e21fc566",
+          "size": 23216
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_vision_position_estimate.h",
+          "sha256": "389150be6994411f2bade409c189956433a61ea878b3d4e47db3dda9ef3f2f6d",
+          "size": 24714
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_vision_speed_estimate.h",
+          "sha256": "48f8cb8df77ff20f46db6f7334862f169ad78ae02c06316ff6a522d47e8a3378",
+          "size": 20141
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_wheel_distance.h",
+          "sha256": "b2284d85b1b2cceb64d04221a8bd34a56dde2b8aca846c54351a65f107fe9184",
+          "size": 14927
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_wifi_config_ap.h",
+          "sha256": "0c3dbde07f1c6aa77e59b36ac9e24eb2b3ac3ad34338830a518ea9a9fc326a0d",
+          "size": 15552
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_winch_status.h",
+          "sha256": "4450b35ad641bbb55d752e6a2a86094c7f3b04e46012a5adc35d857c06683a90",
+          "size": 20625
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/mavlink_msg_wind_cov.h",
+          "sha256": "a6b23d3cb02a54cface625035da9366046e4c03c9b2cd371f56dfcba0719a5d3",
+          "size": 22768
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/testsuite.h",
+          "sha256": "4a4422e7b98aa12ebe6935958fdd4f8904daec5a775a682c244cdcc4f3c61a09",
+          "size": 860395
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "common/version.h",
+          "sha256": "4da9390dad231bb5d0dbb6e69b598f88ac4e6762eb4e9f3ffe9c168c9e51f2ba",
+          "size": 329
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "mavlink_conversions.h",
+          "sha256": "374fcaae7eba6314bef2ab97a2394707f92925f4c899172ed3f9ad65c8d44765",
+          "size": 6571
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "mavlink_get_info.h",
+          "sha256": "d64af08c57384019a6b1bad3940928717a60f18a13f627dc849d638b40ec08ee",
+          "size": 2199
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "mavlink_helpers.h",
+          "sha256": "1218b3b8802d61fb9144937bb6e818850d854300881c94825b627cd3eedce565",
+          "size": 41948
+        },
+        {
+          "copyright": [
+            "Copyright (c) 1995 - 2001 Kungliga Tekniska H\u00f6gskolan (Royal Institute of Technology, Stockholm, Sweden)",
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "BSD-3-Clause AND LicenseRef-MAVLink-generated-code",
+          "path": "mavlink_sha256.h",
+          "sha256": "2f9e6610227896776a4414127c22cf4f3a579e51055c95b6dea65afa32ad8340",
+          "size": 8107
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "mavlink_types.h",
+          "sha256": "4ed80d00c174ea2b91e9169b1557d6c600fa28a93294a62cea0313f857b423a9",
+          "size": 13580
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/common.xml",
+          "sha256": "44a89c43069cc70d1f4cd6956835b1f3f6d4e42a6c8ba4d01c43a8ae7c35e6a6",
+          "size": 694864
+        },
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/military.xml",
+          "sha256": "6cf09010e605bece5a926fa98562cfd2b0b46f905476fb303b614422fa7d45d9",
+          "size": 370668
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/minimal.xml",
+          "sha256": "d4c7c7346432814348bb858cbab8cee7a17b23e37937c1574e2018148cbfb785",
+          "size": 48495
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/standard.xml",
+          "sha256": "64af1ee5538344782abf8b35cf199a6cd48aa06eeb6bd41c7ae31f740a06a7f3",
+          "size": 10443
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink.h",
+          "sha256": "c938b7c374db2d5ee3468606412d105f49174990668196df21511a7825885d3b",
+          "size": 600
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_battle_damage_assessment.h",
+          "sha256": "a3c68f1c8deb085a0ff554dc41ed652ee334419ae85fce0d4c466f21a35a8eb7",
+          "size": 50191
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_call_for_fire.h",
+          "sha256": "8c9ed65f68893028f1553f22c4a8f6e43b9f3afdf9f5a120fe9ca7c795b87295",
+          "size": 49944
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_cas_9line.h",
+          "sha256": "a6bfac9ee9dbf3a920378c7f4f6722b92378591dc8de53fec2a0170ca3a67237",
+          "size": 43781
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_engagement_directive.h",
+          "sha256": "7a188c44df634cefaee31841ec74ff967b22851f68405496967f77151efd741f",
+          "size": 38223
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_esad_arming.h",
+          "sha256": "49d5f12fe4bbc1dbacb90753bdc53c70b68218fffe16730accf81b40d82499d7",
+          "size": 26690
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_esad_config.h",
+          "sha256": "2369526146fa823738f48eb2328ffa1dd6edc0d57b49b5cd7b777663438cb1b4",
+          "size": 22514
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_esad_state.h",
+          "sha256": "64c09dcd33a9bad145f07c1fb8a6795071415801f9f5290e36e3d0756f8917bf",
+          "size": 50079
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_fires.h",
+          "sha256": "d338b00d1e20b01a60ab07989fe40a6de5e48760bbce3b969d2caf81c47ed282",
+          "size": 39011
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_loiter_munition_control.h",
+          "sha256": "9055e99aff30348f344c718f8ea00d8a8605683feb8c91620c17d3d974d94769",
+          "size": 39184
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_mavlink_m_ack.h",
+          "sha256": "02d818c018993f62d80e4fa785d2b5d3f8a092e3145679f26b9e4b384aee67a9",
+          "size": 25417
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_participant_position.h",
+          "sha256": "59b06ab845cb47d6040509d57cf519e284ba4c73156344bc72150c31cebefe84",
+          "size": 31370
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_catalogue_status.h",
+          "sha256": "2427afb4d3d4322ac2e389f8cb5044de2f3c9d9dd4022f8090514c42a1239ae2",
+          "size": 71154
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_info.h",
+          "sha256": "b21e52f8a396a25a9dc84294a034c740895f49d92afc3fff796d7d0defc91da9",
+          "size": 66495
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_inhibit.h",
+          "sha256": "69ac842541965ac685147d45b91dc4e4d92707df516e87ae7bdddd5c584869a8",
+          "size": 52084
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_measurement.h",
+          "sha256": "f84f69b882e0b4604cfb2f5503b96e74b89a2974c0b91b3999e64121ce3d6da8",
+          "size": 64686
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_operation_cancel.h",
+          "sha256": "5b2bc28d910bc15da52a611df53825811d693d81cb90d0ac510cf72cfa37e643",
+          "size": 37459
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_operation_request.h",
+          "sha256": "10f8a742f4d1a49c0ac2ae74bc7ba09c926a01ea7ccdf04dcbf664f87f0be358",
+          "size": 71496
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_operation_status.h",
+          "sha256": "f8a593c08e816e37e7702a307f1ee87dc5d3dc854dcdc9c34c9c722abf046278",
+          "size": 89312
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_resource.h",
+          "sha256": "8ec24e19ff81294ebaf3c4fb315b7b7cdf6dd715ebd0ac67edb006c6563bdfd7",
+          "size": 50117
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_payload_state.h",
+          "sha256": "2008ea52426320cf0ca7d2ee00d641a8ba6ac501ae30824d706160cd2256586c",
+          "size": 56704
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_rws_pose.h",
+          "sha256": "614bafe82d408b2e77ff90197e11fe1dac073977e4e44eb2a679cd6fc9922485",
+          "size": 38204
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_rws_state.h",
+          "sha256": "2b7e782f39374f8062dc218097698f19b109cd0c59d8a414c30929fd2a639f34",
+          "size": 15064
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_sensor_tasking.h",
+          "sha256": "e4d484124337bd8f044fb5678814182af6739d28818c3929f8294568f2d30d59",
+          "size": 31474
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_splash_correction.h",
+          "sha256": "40770feca1dfb928c6e9157aa543877a8509c580e2a7104e94700a2e83fbd9c2",
+          "size": 39807
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_store_munition.h",
+          "sha256": "a9a36977af3e7ad2dae178780799387de08c652a7f4828c6be807e88c562d3d2",
+          "size": 38168
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_store_sensor_status.h",
+          "sha256": "173618be12ae2d4e3924d7997a718319d3cc03a555ef51efc92efb9d4733c71f",
+          "size": 22107
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_store_status.h",
+          "sha256": "54d49cbad0d15c65f6ad714dec0a9090fb98e5b99e294dfff8327b31602e60cb",
+          "size": 21776
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target.h",
+          "sha256": "e2108cb2811ca396d38d5c7ae13302f26ba09280f76fbaa39e6d09de9864ca66",
+          "size": 67171
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target_authorization.h",
+          "sha256": "2f4f2a3a33a4e365879c9c84ef5c9d7a787ecb6c9b7822034494de437242ca82",
+          "size": 35562
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target_box_coord.h",
+          "sha256": "4366c89c77b8947161d36b528dacb167a26dcf39a23d34ed7a51a7579277446c",
+          "size": 22705
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target_cue.h",
+          "sha256": "4b01c16756c939eccb3bb092d5f63a94cbb4ea25cec8821c0ed89167efb004bd",
+          "size": 31313
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target_handover.h",
+          "sha256": "c1d48691c6641eec2f2680f14c2bb1236d487e30d4ed5b90841aafdf169d804b",
+          "size": 51955
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_target_set_coord.h",
+          "sha256": "99bf3d4201c6f1e7027b82ddc1d591651df87a1f4ea4ebf3102bb0d5eba07646",
+          "size": 22844
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_terminal_control.h",
+          "sha256": "5e8c8ffc30555e11e321cf16e06010bec1c9e04b1b54e2caa22f9595f48cc1bb",
+          "size": 27269
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/mavlink_msg_track_identity.h",
+          "sha256": "127839e8fd69ef09faa6890129c54d691c4b5aa68f59577776696b29d01dbafb",
+          "size": 49645
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/military.h",
+          "sha256": "5125ad92d38549bd4e812defb70dedb34beeacbecce96c35b2f84f0f03ab7850",
+          "size": 264963
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/testsuite.h",
+          "sha256": "e647d85ef1e06c428713e1157506914b6688d041521c591cb5661b1540f73c38",
+          "size": 167325
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military/version.h",
+          "sha256": "3ecf16c797bb69665c4d9fa99507a7dd329ca70414cd4014dd576ba822556edd",
+          "size": 331
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "minimal/mavlink.h",
+          "sha256": "612e6dddbaeae30b905d0c04cf47135f8a1e0a433ba9e88530b4ff11d2ef644a",
+          "size": 597
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "minimal/mavlink_msg_heartbeat.h",
+          "sha256": "da07ddf1f5cc9b414a48d34749f57cd4f57e31180405743394c6e677c1f1a367",
+          "size": 18157
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "minimal/minimal.h",
+          "sha256": "2112aa9981f9ab00ea477924c0ba5b1fbfa71541e927d2552ef4d9e8a4949afe",
+          "size": 32387
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "minimal/testsuite.h",
+          "sha256": "455babf4986ca37290bed9d3619479a0ba50a9a88b93aba12a8cf51b764b46b5",
+          "size": 3849
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "minimal/version.h",
+          "sha256": "3694f7d17a8c3a1431c162137c400f2fe4b33379f46485a2a7caa7069f7a574e",
+          "size": 328
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "protocol.h",
+          "sha256": "97c339428f02583b105caab5cd7f601d2a4844cd5cfa130dd9004b4b327c0679",
+          "size": 15846
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/mavlink.h",
+          "sha256": "8de6bd9c754e8332718bce1c43ef774508838f75fc096a820aa95292da6daba0",
+          "size": 600
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/mavlink_msg_autopilot_version.h",
+          "sha256": "2aa74f9d1577eff6327f0b632bf6ac2f8c7c0b29868a10cf3e3b4b633be87800",
+          "size": 36501
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/mavlink_msg_global_position_int.h",
+          "sha256": "fd9e04a5896d0db5cbe8d36cbc57c8243583dce5f679a63bb07bec1aed06dd0c",
+          "size": 22111
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/standard.h",
+          "sha256": "38f60af1c6a9063d67f730a15b92762e74128cc07e2cf5a291ae1741bc15f727",
+          "size": 6533
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/testsuite.h",
+          "sha256": "1e51fcd161714def4863a7f1994595f936ad62fcf415b016c050b6ecb2a46a5a",
+          "size": 9122
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "standard/version.h",
+          "sha256": "1ce231a740f23b9e047bee2bbea5ace3e62276a6bf5efba7d2438c5e5501bcdf",
+          "size": 330
+        }
+      ],
+      "tar_sha256": "4f56f891b390cadb8106be4194d57d8a6130be74f8299111199a4f3a0d0d37b0",
+      "top": "mavlink-m-0.0.0-c"
+    },
+    "mavlink-m-0.0.0-definitions.tar.gz": {
+      "files": [
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "IDMAPPING.md",
+          "sha256": "8d9fe7a598298d7d1668ed3e9617e5a77664e670f5dfdb380dca3adc9d88a657",
+          "size": 4142
+        },
+        {
+          "covered": false,
+          "path": "LICENSE",
+          "sha256": "efaffd74f322ebbe8e18eb735a418d49011fa0e54902f87a927a04bef4c27150",
+          "size": 1079
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/MIT.txt",
+          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+          "size": 1078
+        },
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "NOTICE",
+          "sha256": "2c2e6f4e9504ab0fe7c149429aa065705c7252c9f885cdb5655a69e5987ace60",
+          "size": 758
+        },
+        {
+          "covered": false,
+          "path": "REUSE.toml",
+          "sha256": "3b11350823b4675309c6341e3486c8895713ffa8ddcfb6f113dd4304efca98f1",
+          "size": 425
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/v1.0/common.xml",
+          "sha256": "44a89c43069cc70d1f4cd6956835b1f3f6d4e42a6c8ba4d01c43a8ae7c35e6a6",
+          "size": 694864
+        },
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/v1.0/military.xml",
+          "sha256": "6cf09010e605bece5a926fa98562cfd2b0b46f905476fb303b614422fa7d45d9",
+          "size": 370668
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/v1.0/minimal.xml",
+          "sha256": "d4c7c7346432814348bb858cbab8cee7a17b23e37937c1574e2018148cbfb785",
+          "size": 48495
+        },
+        {
+          "copyright": [
+            "NOASSERTION"
+          ],
+          "license": "MIT",
+          "path": "message_definitions/v1.0/standard.xml",
+          "sha256": "64af1ee5538344782abf8b35cf199a6cd48aa06eeb6bd41c7ae31f740a06a7f3",
+          "size": 10443
+        }
+      ],
+      "tar_sha256": "ce6b72987d2c3c407328a43d219786bffc703d97a24ebaf1649df02b11d5edc7",
+      "top": "mavlink-m-0.0.0-definitions"
+    },
+    "mavlink-m-0.0.0-python.tar.gz": {
+      "files": [
+        {
+          "covered": false,
+          "path": "LICENSE",
+          "sha256": "efaffd74f322ebbe8e18eb735a418d49011fa0e54902f87a927a04bef4c27150",
+          "size": 1079
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/LicenseRef-MAVLink-generated-code.txt",
+          "sha256": "0ed6e7ee283fb0e357fe3ac6d848a9dd205b519217eb8edc1b53d614020c1a3d",
+          "size": 1491
+        },
+        {
+          "covered": false,
+          "path": "LICENSES/MIT.txt",
+          "sha256": "b05785f9f18e6716bab63424b11454513b9943a222595b70411009202fc592b5",
+          "size": 1078
+        },
+        {
+          "copyright": [
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "MIT",
+          "path": "NOTICE",
+          "sha256": "48999e183786a2493be99ab002eee731e6efd59e13b256865f08718502ddaddd",
+          "size": 794
+        },
+        {
+          "covered": false,
+          "path": "REUSE.toml",
+          "sha256": "e6742720403ec4fdc308d2ab776a89117b33b71a702bbff97976e0dcb122f63f",
+          "size": 362
+        },
+        {
+          "copyright": [
+            "Copyright (C) the ArduPilot project",
+            "Copyright (c) 2026 Dronecode Project, Inc"
+          ],
+          "license": "LicenseRef-MAVLink-generated-code",
+          "path": "military.py",
+          "sha256": "8015110026ed81c2dbe0ee49a1a72d91edec96ac392bf62a0a7fd876c8f27c13",
+          "size": 2733534
+        }
+      ],
+      "tar_sha256": "e97277bfaa6c56918cafc0b03f4cb7ab1eec3b213ad3834ce3eb004fd54b1554",
+      "top": "mavlink-m-0.0.0-python"
+    }
+  },
+  "commands": [
+    "mavgen.py --lang=C --wire-protocol=2.0 --strict-units --output=<c> message_definitions/v1.0/military.xml",
+    "mavgen.py --lang=Python3 --wire-protocol=2.0 --strict-units --output=<py>/military.py message_definitions/v1.0/military.xml"
+  ],
+  "commit": "6375c3447c08ee41efc4803d4533af6d64478c8c",
+  "files": {
+    "mavlink-m-0.0.0-military.xml": "6cf09010e605bece5a926fa98562cfd2b0b46f905476fb303b614422fa7d45d9",
+    "mavlink-m-0.0.0-wire.json": "fc0a539dc22932a94c5601ad037158c9031a08f8420e1b1509ffb2afd35f3ca3"
+  },
+  "generator": {
+    "ahead_by": 17,
+    "behind_by": 0,
+    "commit": "19880422d451de4daba3fd96781076afb1cb889c",
+    "release_tag": "v2.4.50",
+    "reports_version": "2.4.50",
+    "repository": "ArduPilot/pymavlink"
+  },
+  "lxml": "6.1.3",
+  "pins": {
+    "mavlink": "87da370c02e40f6f9a2eacf1b162d7f07e640467",
+    "pymavlink": "19880422d451de4daba3fd96781076afb1cb889c"
+  },
+  "previous": null,
+  "schema": 1,
+  "source_date_epoch": 1793224521,
+  "tag": "v0.0.0",
+  "tree": "82342755ae713d9f3cc6e210e031653309424118",
+  "version": "0.0.0"
+}
