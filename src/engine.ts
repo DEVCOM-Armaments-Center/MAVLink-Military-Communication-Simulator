@@ -6,12 +6,15 @@ import { client } from './client.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
 import type { Rule } from './rules.ts';
+import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
 export interface Result {
   /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
   refusals: { text: string; rule: Rule }[];
-  /** What the configured payload must implement, each with its rule and cost. */
-  requirements: { text: string; rule: Rule }[];
+  /** What the configured payload must implement, each with its rule and cost. Empty when refused. */
+  requirements: Requirement[];
+  /** Each Payload Manager's tier, by its id. */
+  tiers: Record<string, Tier>;
   parties: { id: string; name: string; role: Party['role'] }[];
   log: LogEntry[];
   endMs: number;
@@ -63,6 +66,8 @@ export const landedStateAt = (project: Project, scenario: Scenario, nowMs: numbe
   (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
 export function run(project: Project, scenario: Scenario): Result {
+  const refused = refusals(project);
+  if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
   const parties: Party[] = [
     ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
@@ -114,7 +119,8 @@ export function run(project: Project, scenario: Scenario): Result {
   }
   return {
     refusals: [],
-    requirements: [],
+    requirements: requirements(project),
+    tiers: tiers(project),
     parties: parties.map(({ id, name, role }) => ({ id, name, role })),
     log: log.filter((e) => e.receivedMs <= scenario.untilMs).sort((a, b) => a.receivedMs - b.receivedMs),
     endMs: scenario.untilMs,
