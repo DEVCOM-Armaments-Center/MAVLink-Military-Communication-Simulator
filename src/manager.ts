@@ -5,7 +5,7 @@
 import { REPORT_UNCERTAINTY_USEC, utcUsec } from './clock.ts';
 import { type Fields, endpoint, enumValue, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
-import { type State, keptCurrent, traitsOf } from './lifecycle.ts';
+import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import { type Ending, type Op, functionOperations } from './operations.ts';
 import { processRequest } from './processing.ts';
@@ -13,6 +13,7 @@ import type { DeviceBehaviour, PayloadManagerDecl } from './project.ts';
 import { records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { type Rule, RULES } from './rules.ts';
+import { streams } from './streams.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
@@ -88,8 +89,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
       availability: s.availability, activation_state: s.state, health: s.health, data_quality: 'NOT_APPLICABLE',
       change_source: s.changeSource, change_requester_system_id: s.changeRequester.system, change_requester_component_id: s.changeRequester.component,
-      // shortcut: a self-activating function reports UNKNOWN; ticket 10 brings its self_activation.
-      self_activation: fn.traits.flags.has('SELF_ACTIVATING') ? 'UNKNOWN' : 'DISABLED',
+      self_activation: selfActivation(s.state, fn.traits),
     }, rule);
     const generation = ++fn.generation;
     io.after(RENEW_MS, () => {
@@ -123,7 +123,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       op.record.status = fields;
       if (!['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(e.stage)) op.record.finalMs ??= io.now;
     }
-    send(fields, op.source, e.rule ?? ruleFor(e, op));
+    send(fields, op.source, e.rule ?? ruleFor(e, op, fn?.traits));
   };
   /** A status goes to the packet source of the request it answers. */
   const send = (fields: Fields, to: Op['source'], rule: Rule) =>
@@ -187,7 +187,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       connect(fn, fn.ops.resting());
       fn.ops.fn.health = health;
     }
-    // shortcut: no stream rules to discard until ticket 07 brings MAV_CMD_SET_MESSAGE_INTERVAL.
+    queries.discard(); // a restart may discard rules; this one always does
     io.after(STARTUP_MS, () => {
       down = false;
       catalogueStatus(RULES.restart);
@@ -211,6 +211,30 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     }
     for (const fn of swapped) payloadInfo(fn, RULES.replaced);
   };
+
+  /** The COMMAND_LONG being answered. */
+  let asked: any;
+  // shortcut: one output path, the Connector; a Router (ticket 12) adds paths of its own.
+  const queries = streams({
+    now: () => io.now,
+    bitsPerSecond: () => io.bitsPerSecond,
+    functions: () => functions.map(({ p, f }) => ({ payloadId: p.payloadId, functionId: f.functionId })),
+    after: (ms, action) => io.after(ms, action),
+    ack: (result, rule) => {
+      const { srcSystem, srcComponent } = asked._header;
+      io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
+    },
+    report(message, target, rule, correlation) {
+      const fn = target && find(target.payloadId, target.functionId)!;
+      if (message === 'PAYLOAD_STATE') return reportState(fn!, rule);
+      if (message === 'PAYLOAD_INFO') return payloadInfo(fn!, rule);
+      const { srcSystem, srcComponent } = asked._header;
+      catalogueStatus(rule, correlation && {
+        ...correlation, requester_system_id: srcSystem, requester_component_id: srcComponent, target_system: srcSystem, target_component: srcComponent,
+      });
+    },
+    statustext: (text, rule) => io.send('STATUSTEXT', { severity: mavlink20.MAV_SEVERITY_NOTICE, text }, rule),
+  });
 
   return {
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
@@ -236,39 +260,23 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         for (const fn of functions) payloadInfo(fn, RULES.announce);
       });
     },
+    linkChanged: () => queries.capacityChanged(),
     receive(m) {
       if (down) return;
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
-      const { srcSystem, srcComponent } = m._header;
-      const ack = (result: number, rule: Rule) =>
-        io.send('COMMAND_ACK', { command: m.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
-      // shortcut: selectors are not yet checked for DENIED or FAILED; ticket 07 brings the full Command Results table.
-      const matches = functions.filter(({ p, f }) => (!m.param2 || m.param2 === p.payloadId) && (!m.param3 || m.param3 === f.functionId));
-      if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        catalogueStatus(RULES.catalogueStatus, {
-          request_id: m.param4, session_id: m.param5, requester_system_id: srcSystem, requester_component_id: srcComponent,
-          target_system: srcSystem, target_component: srcComponent,
-        });
-      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        for (const fn of matches) payloadInfo(fn, RULES.payloadInfo);
-      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE) {
-        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        for (const fn of matches) reportState(fn, RULES.stateQuery);
-      } else {
-        ack(mavlink20.MAV_RESULT_UNSUPPORTED, RULES.unsupported);
-      }
+      asked = m;
+      queries.command(m);
     },
   };
 }
 
 /** The rule behind a status that names none. */
-function ruleFor(e: Ending, op: Op): Rule {
+function ruleFor(e: Ending, op: Op, traits?: Traits): Rule {
   if (e.result === 'PREEMPTED') return RULES.preempted;
   if (e.result === 'WRONG_STATE') return RULES.lifecycle;
   if (e.stage === 'REJECTED') return RULES.processingOrder;
+  if (traits && protectiveOf(op.operation, traits)) return RULES.protective;
   return op.stop ? RULES.stop : RULES.operation;
 }
 

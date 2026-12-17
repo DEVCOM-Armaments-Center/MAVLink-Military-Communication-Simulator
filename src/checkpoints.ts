@@ -16,8 +16,11 @@ export function check(result: Result, checkpoints: Checkpoint[] = []): Checkpoin
     const at = result.log.findIndex((e, i) => {
       if (i < from) return false;
       if ('belief' in c) return matches(e.beliefs[c.belief.client], c.belief.expect);
-      const { name, from: sender, to, fields = {}, lost = false } = c.message;
-      return e.name === name && !!e.lost === lost && (!sender || e.from === sender) && (!to || e.to.includes(to)) && matches(e.fields, fields);
+      const { name, from: sender, to, fields = {}, count, withinMs = 0, lost = false } = c.message;
+      const like = (x: Result['log'][number]) => x.name === name && !!x.lost === lost && (!sender || x.from === sender) && (!to || x.to.includes(to)) && matches(x.fields, fields);
+      if (!like(e)) return false;
+      // A rate: exactly `count` such messages received in the `withinMs` from this one.
+      return count === undefined || result.log.filter((x) => x.receivedMs >= e.receivedMs && x.receivedMs < e.receivedMs + withinMs && like(x)).length === count;
     });
     // An absent message is met only once the run has ended without it; it moves nothing on.
     if ('message' in c && c.message.absent) {

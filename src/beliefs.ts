@@ -47,6 +47,7 @@ export function view(b: StateBelief, nowMs: number) {
   const r = b.latest;
   const shown = {
     activationState: r.activation_state, availability: r.availability, health: r.health,
+    selfActivation: r.self_activation,
     changeSource: r.change_source, changeRequester: r.change_requester_system_id ? `${r.change_requester_system_id}/${r.change_requester_component_id}` : 'none',
     freshness: freshness(r, nowMs),
   };

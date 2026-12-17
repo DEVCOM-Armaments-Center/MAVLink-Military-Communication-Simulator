@@ -1,0 +1,31 @@
+{
+  "name": "Function That Activates Without a Request",
+  "description": "In flight, a switch on the vehicle arms the parachute, so PAYLOAD_STATE reports self_activation ENABLED and the Client shows it as able to release on its own. The autopilot's crash detection then releases it: the reports give the vehicle's policy as their source, and no PAYLOAD_OPERATION_REQUEST or status appears anywhere in the run. A release spends the parachute, so the vehicle then flies without its protection. The specification's parachute also advertises INHIBIT and is armed through the parachute bound service; the simulator has neither, so this one advertises the generic ARM and is armed here by a Device event. The autopilot is not a simulated party: the landed state is a setting, and the release a Device event that names its cause.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#function-that-activates-without-a-request",
+  "example": "recovery-parachute",
+  "untilMs": 6000,
+  "landedStates": [
+    { "atMs": 0, "landedState": "MAV_LANDED_STATE_IN_AIR" }
+  ],
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 1,
+      "functionId": 1,
+      "events": [
+        { "atMs": 1000, "activationState": "PAYLOAD_ACTIVATION_STATE_ARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" },
+        { "atMs": 3000, "activationState": "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" },
+        { "atMs": 3400, "activationState": "PAYLOAD_ACTIVATION_STATE_COMPLETED", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" }
+      ]
+    }
+  ],
+  "checkpoints": [
+    { "label": "PAYLOAD_INFO declares a SINGLE function that is SELF_ACTIVATING and PROTECTIVE", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE", "capability_flags": "PAYLOAD_CAPABILITY_FLAGS_ARM | PAYLOAD_CAPABILITY_FLAGS_DISARM | PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING | PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE" } } },
+    { "label": "While DISARMED it cannot release on its own: self_activation is DISABLED", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "self_activation": "PAYLOAD_SELF_ACTIVATION_DISABLED" } } },
+    { "label": "PAYLOAD_STATE(ARMED, self_activation=ENABLED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "self_activation": "PAYLOAD_SELF_ACTIVATION_ENABLED" } } },
+    { "label": "Client shows the parachute as able to release without a request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "selfActivation": "ENABLED", "mayActivate": true, "attention": "none" } } } } } } },
+    { "label": "Crash detection releases it: PAYLOAD_STATE(ACTIVATING, change_source=POLICY), with no requester", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "change_source": "PAYLOAD_CHANGE_SOURCE_POLICY", "change_requester_system_id": 0, "change_requester_component_id": 0 } } },
+    { "label": "PAYLOAD_STATE(COMPLETED, change_source=POLICY): the release spent the parachute", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_COMPLETED", "change_source": "PAYLOAD_CHANGE_SOURCE_POLICY", "self_activation": "PAYLOAD_SELF_ACTIVATION_DISABLED" } } },
+    { "label": "Client believes it COMPLETED by POLICY, no longer able to release, and needing attention in flight", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "COMPLETED", "changeSource": "POLICY", "changeRequester": "none", "mayActivate": false, "attention": "COMPLETED while airborne" } } } } } } }
+  ]
+}

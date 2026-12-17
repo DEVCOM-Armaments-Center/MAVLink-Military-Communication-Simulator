@@ -7,12 +7,15 @@ import { client } from './client.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, ConnectorFault, Project, Scenario } from './project.ts';
 import { type Rule, RULES } from './rules.ts';
+import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
 export interface Result {
   /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
   refusals: { text: string; rule: Rule }[];
-  /** What the configured payload must implement, each with its rule and cost. */
-  requirements: { text: string; rule: Rule }[];
+  /** What the configured payload must implement, each with its rule and cost. Empty when refused. */
+  requirements: Requirement[];
+  /** Each Payload Manager's tier, by its id. */
+  tiers: Record<string, Tier>;
   parties: { id: string; name: string; role: Party['role'] | 'Device' }[];
   log: LogEntry[];
   endMs: number;
@@ -49,26 +52,45 @@ export interface Party {
   belief?(nowMs: number): unknown;
   /** Undergoes a restart or a payload hot-swap (Payload Managers only). */
   fault?(fault: ConnectorFault): void;
+  /** The Connector's link speed changed (`io.bitsPerSecond`). */
+  linkChanged?(io: Io): void;
 }
 
 export interface Io {
   now: number;
+  /** The Connector's current link speed. */
+  bitsPerSecond: number;
   send(name: string, fields: Fields, rule: Rule): void;
   after(ms: number, action: () => void): void;
   /** Logs a Device interface exchange between a Payload Manager and its Device; no frame crosses the Connector. */
   device(name: string, fields: Fields, rule: Rule, fromDevice?: boolean): void;
 }
 
-// shortcut: every frame takes a fixed 5 ms on the Connector; ticket 07 brings link speed.
-const FRAME_MS = 5;
+/** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
+export const DEFAULT_BPS = 57600;
+/** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
+export const BITS_PER_BYTE = 10;
+
+/**
+ * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
+ * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
+ */
+export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
+  (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
 export function run(project: Project, scenario: Scenario): Result {
+  const refused = refusals(project);
+  if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
-  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
+  const parties: Party[] = [
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+  ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
   let n = 0;
+  let bitsPerSecond = project.connector.bitsPerSecond ?? DEFAULT_BPS;
   const at = (t: number, action: () => void) => {
     queue.push({ t, n: n++, action });
     queue.sort((a, b) => a.t - b.t || a.n - b.n);
@@ -95,6 +117,9 @@ export function run(project: Project, scenario: Scenario): Result {
     get now() {
       return now;
     },
+    get bitsPerSecond() {
+      return bitsPerSecond;
+    },
     after: (ms, action) => at(now + ms, action),
     device(name, fields, rule, fromDevice = false) {
       const device = `${party.id}-device`;
@@ -113,7 +138,7 @@ export function run(project: Project, scenario: Scenario): Result {
       const copies = hit?.fault.fault === 'duplicate' ? 2 : 1;
       const lost = down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : undefined;
       for (let copy = 0; copy < copies; copy++) {
-        const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + FRAME_MS + (copy ? 0 : delay);
+        const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
         busyUntil.set(party.id, receivedMs);
         const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
         log.push(entry);
@@ -137,6 +162,12 @@ export function run(project: Project, scenario: Scenario): Result {
     const party = parties.find((p) => p.id === a.client);
     at(a.atMs, () => party?.act?.(a, io(party)));
   }
+  for (const l of scenario.linkSpeeds ?? []) {
+    at(l.atMs, () => {
+      bitsPerSecond = l.bitsPerSecond;
+      for (const p of parties) p.linkChanged?.(io(p));
+    });
+  }
   while (queue.length && queue[0].t <= scenario.untilMs) {
     const next = queue.shift()!;
     now = next.t;
@@ -144,7 +175,8 @@ export function run(project: Project, scenario: Scenario): Result {
   }
   return {
     refusals: [],
-    requirements: [],
+    requirements: requirements(project),
+    tiers: tiers(project),
     // One column per party: each Client, then each Payload Manager beside its Device.
     parties: [
       ...parties.filter((p) => p.role === 'Client').map(({ id, name, role }) => ({ id, name, role })),
