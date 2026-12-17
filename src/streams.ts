@@ -1,0 +1,195 @@
+// Queries and stream rules at the Payload Manager: MAV_CMD_REQUEST_MESSAGE and
+// MAV_CMD_SET_MESSAGE_INTERVAL with their COMMAND_ACK results, the output path's periodic
+// budget and reply window, and whole rules suspended when the link's capacity falls.
+// Renewals are not here: they come from the reserve (manager.ts), so no rule change stops them.
+// GP #querying-and-streaming-reports, #command-results.
+import { BITS_PER_BYTE } from './engine.ts';
+import { mavlink20 } from './mavlink.ts';
+import { type Rule, RULES } from './rules.ts';
+
+const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
+const BUDGET_READING =
+  'The simulator’s reading: the specification leaves the budget, reserve and reply window to each output path. ' +
+  'Here the periodic budget is half the Connector’s capacity (link speed at 10 bits a byte), the reserve the other half, ' +
+  'the reply window 2 s, the maximum inventory the declared functions, and frames are counted at their full length with no signature.';
+export const STREAM_RULES = {
+  ruleChanged: { text: 'A rule is identified by its message ID and complete selector tuple, belongs to the output path, and is replaced by a command for the same tuple; -1 removes only the identical rule, even when its target is gone.', href: `${GP}#command-results` },
+  scheduled: { text: 'A positive interval schedules every matching record; where rules overlap the shortest interval wins, with one schedule per record. Each scheduled report is a new observation.', href: `${GP}#querying-and-streaming-reports` },
+  overBudget: { text: 'A schedule whose worst-case load exceeds the budget, or a query whose replies would not fit in the spare budget within the reply window, is answered TEMPORARILY_REJECTED and changes nothing.', href: `${GP}#command-results`, reading: BUDGET_READING },
+  denied: { text: 'A selector or interval that is non-finite, fractional, reserved or out of range, or an unused parameter that is not zero, is answered DENIED.', href: `${GP}#command-results` },
+  failed: { text: 'A query, or a rate other than -1, that names a payload or function that does not exist is answered FAILED.', href: `${GP}#command-results` },
+  suspended: { text: 'When capacity falls the Payload Manager keeps its reserve and suspends whole rules, broader wildcards first and the most recently installed among equals, and resumes one only when its whole reservation fits, each with a STATUSTEXT.', href: `${GP}#querying-and-streaming-reports`, reading: BUDGET_READING },
+} satisfies Record<string, Rule>;
+
+const BUDGET_SHARE = 0.5;
+const REPLY_WINDOW_MS = 2000;
+const MAX_SELECTOR = 65534;
+const MAX_CORRELATION = 16777215;
+/** MAVLink 2 header and checksum; the simulator's links are unsigned. */
+const FRAME_OVERHEAD = 12;
+
+/** Reports a Runtime-only Payload Manager can query and stream, and what one record of each is. */
+export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_RESOURCE' | 'PAYLOAD_CATALOGUE_STATUS';
+const REPORTS: Report[] = ['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_RESOURCE', 'PAYLOAD_CATALOGUE_STATUS'];
+
+/** `resourceId`: set for a function that reports a resource; PAYLOAD_RESOURCE has one record for each. */
+export interface Target { payloadId: number; functionId: number; resourceId?: number }
+
+export interface StreamHost {
+  now(): number;
+  bitsPerSecond(): number;
+  /** The current functions. shortcut: also the maximum inventory, as a Runtime-only manager's inventory is fixed; ticket 08 brings changes. */
+  functions(): Target[];
+  ack(result: number, rule: Rule): void;
+  /** Sends one new report of a function, or of the manager when `target` is absent; `correlation` answers a catalogue-status query. */
+  report(message: Report, target: Target | undefined, rule: Rule, correlation?: { request_id: number; session_id: number }): void;
+  statustext(text: string, rule: Rule): void;
+  after(ms: number, action: () => void): void;
+}
+
+interface StreamRule {
+  message: Report;
+  /** payload_id and function_id, and for PAYLOAD_RESOURCE its record selector, resource_id. */
+  selectors: number[];
+  intervalMs: number;
+  installed: number;
+  suspended: boolean;
+}
+
+const maxFrameBytes = (message: string) => {
+  const format: string = mavlink20.map[mavlink20[`MAVLINK_MSG_ID_${message}`]].format;
+  const size: Record<string, number> = { B: 1, b: 1, c: 1, s: 1, H: 2, h: 2, I: 4, i: 4, f: 4, Q: 8, q: 8, d: 8 };
+  return FRAME_OVERHEAD + [...format.slice(1).matchAll(/(\d*)([a-zA-Z])/g)].reduce((n, [, count, c]) => n + (+count || 1) * size[c], 0);
+};
+
+export function streams(host: StreamHost) {
+  const rules: StreamRule[] = [];
+  let installs = 0;
+  /** When the one-shot replies already accepted have drained from the spare budget. */
+  let repliesUntil = 0;
+  const timers = new Map<string, { intervalMs: number; generation: number }>();
+  let generation = 0;
+
+  const budget = () => (host.bitsPerSecond() / BITS_PER_BYTE) * BUDGET_SHARE; // bytes/s
+  const matches = ([p, f, r]: number[], t: Target) => (!p || p === t.payloadId) && (!f || f === t.functionId) && (!r || r === t.resourceId);
+  /** The functions that have a record of a report: for PAYLOAD_RESOURCE, those with a resource. */
+  const inventory = (message: Report) => host.functions().filter((t) => message !== 'PAYLOAD_RESOURCE' || t.resourceId);
+  /** Each record a report covers, keyed, with the rules that match it. */
+  const records = (message: Report, active: StreamRule[]) =>
+    (message === 'PAYLOAD_CATALOGUE_STATUS' ? [undefined] : inventory(message)).map((t) => ({
+      key: `${message}:${t ? `${t.payloadId}/${t.functionId}` : 'manager'}`, target: t,
+      intervalMs: Math.min(...active.filter((r) => r.message === message && (!t || matches(r.selectors, t))).map((r) => r.intervalMs)),
+    }));
+  /** Worst-case load of a schedule in bytes/s: every record at its shortest matching interval. */
+  const load = (active: StreamRule[]) =>
+    REPORTS.reduce((sum, m) => sum + records(m, active).reduce((s, r) => s + (isFinite(r.intervalMs) ? maxFrameBytes(m) * 1000 / r.intervalMs : 0), 0), 0);
+  const active = () => rules.filter((r) => !r.suspended);
+  const same = (a: StreamRule, message: Report, s: number[]) => a.message === message && a.selectors.join() === s.join();
+  const describe = (r: StreamRule) => `${r.message.slice(8)} ${r.selectors.map((s) => s || '*').join('/')} ${r.intervalMs}ms`;
+
+  /** Starts, changes or stops each record's schedule to match the active rules. */
+  function reschedule() {
+    const wanted = new Map(REPORTS.flatMap((m) => records(m, active())).filter((r) => isFinite(r.intervalMs)).map((r) => [r.key, r]));
+    for (const key of timers.keys()) if (!wanted.has(key)) timers.delete(key);
+    for (const [key, r] of wanted) {
+      if (timers.get(key)?.intervalMs === r.intervalMs) continue;
+      const timer = { intervalMs: r.intervalMs, generation: ++generation };
+      timers.set(key, timer);
+      const message = key.split(':')[0] as Report;
+      const tick = () => {
+        if (timers.get(key) !== timer) return;
+        host.report(message, r.target, STREAM_RULES.scheduled);
+        host.after(timer.intervalMs, tick);
+      };
+      host.after(timer.intervalMs, tick);
+    }
+  }
+
+  /** Suspends whole rules until the schedule fits the budget, or else resumes those whose whole reservation fits. */
+  function rebalance() {
+    const breadth = (r: StreamRule) => r.selectors.filter((s) => !s).length;
+    if (load(active()) > budget()) {
+      while (load(active()) > budget()) {
+        const victim = active().sort((a, b) => breadth(b) - breadth(a) || b.installed - a.installed)[0];
+        victim.suspended = true;
+        // shortcut: one STATUSTEXT per rule, not rate-limited; a burst of suspensions would need a limit.
+        host.statustext(`${describe(victim)} suspended`, STREAM_RULES.suspended);
+      }
+    } else {
+      for (const r of rules.filter((r) => r.suspended).sort((a, b) => breadth(a) - breadth(b) || a.installed - b.installed)) {
+        if (load([...active(), r]) > budget()) continue;
+        r.suspended = false;
+        host.statustext(`${describe(r)} resumed`, STREAM_RULES.suspended);
+      }
+    }
+    reschedule();
+  }
+
+  return {
+    /** Answers one COMMAND_LONG addressed to this manager. */
+    command(m: any) {
+      const { DENIED, FAILED, ACCEPTED, UNSUPPORTED, TEMPORARILY_REJECTED } = {
+        DENIED: mavlink20.MAV_RESULT_DENIED, FAILED: mavlink20.MAV_RESULT_FAILED, ACCEPTED: mavlink20.MAV_RESULT_ACCEPTED,
+        UNSUPPORTED: mavlink20.MAV_RESULT_UNSUPPORTED, TEMPORARILY_REJECTED: mavlink20.MAV_RESULT_TEMPORARILY_REJECTED,
+      };
+      const query = m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE;
+      if (!query && m.command !== mavlink20.MAV_CMD_SET_MESSAGE_INTERVAL) return host.ack(UNSUPPORTED, RULES.unsupported);
+      const message = mavlink20.map[m.param1] && (new mavlink20.map[m.param1].type()._name as Report);
+      if (!REPORTS.includes(message)) {
+        // PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need a catalogue.
+        return Number.isInteger(m.param1) ? host.ack(UNSUPPORTED, RULES.unsupported) : host.ack(DENIED, STREAM_RULES.denied);
+      }
+      const whole = (v: number, max: number) => Number.isInteger(v) && v >= 0 && v <= max;
+      const nanAsZero = (v: number) => (Number.isNaN(v) ? 0 : v);
+      // Selectors and unused parameters by command (GP's selector table), NaN read as 0 where SET_MESSAGE_INTERVAL allows it.
+      const [s1, s2, s3, u1, u2] = query
+        ? [m.param2, m.param3, m.param4, m.param5, m.param6]
+        : [m.param3, m.param4, nanAsZero(m.param5), nanAsZero(m.param6), 0];
+      const catalogue = message === 'PAYLOAD_CATALOGUE_STATUS';
+      const valid = catalogue
+        ? s1 === 0 && s2 === 0 && (query ? whole(s3, MAX_CORRELATION) && s3 > 0 && whole(u1, MAX_CORRELATION) && u1 > 0 && u2 === 0 : s3 === 0 && u1 === 0)
+        // A nonzero function_id needs a nonzero payload_id (the XML); the results table names no row for it, so the simulator reads it as out of range.
+        // PAYLOAD_RESOURCE alone has a record selector, resource_id, which needs both of the others.
+        : whole(s1, MAX_SELECTOR) && whole(s2, MAX_SELECTOR) && !(s2 && !s1) && u1 === 0 && u2 === 0
+          && (message === 'PAYLOAD_RESOURCE' ? whole(s3, MAX_SELECTOR) && !(s3 && !s2) : s3 === 0);
+      const interval = m.param2;
+      if (!valid || m.param7 !== 0 || (!query && !(Number.isInteger(interval) && interval >= -1))) return host.ack(DENIED, STREAM_RULES.denied);
+
+      const selectors = message === 'PAYLOAD_RESOURCE' ? [s1, s2, s3] : [s1, s2];
+      const fns = host.functions();
+      const named = (!s1 || fns.some((t) => t.payloadId === s1)) && (!s2 || fns.some((t) => t.payloadId === s1 && t.functionId === s2))
+        && (!s3 || catalogue || fns.some((t) => t.payloadId === s1 && t.functionId === s2 && t.resourceId === s3));
+      if (!catalogue && !named && (query || interval !== -1)) return host.ack(FAILED, STREAM_RULES.failed);
+      if (query) {
+        if (catalogue) {
+          // A single frame of protocol traffic, carried by the reserve: never refused for budget.
+          host.ack(ACCEPTED, RULES.accepted);
+          return host.report(message, undefined, RULES.catalogueStatus, { request_id: s3, session_id: u1 });
+        }
+        const targets = inventory(message).filter((t) => matches(selectors, t));
+        const spare = budget() - load(active());
+        const finish = Math.max(host.now(), repliesUntil) + (targets.length * maxFrameBytes(message) * 1000) / spare;
+        if (targets.length && (spare <= 0 || finish > host.now() + REPLY_WINDOW_MS)) return host.ack(TEMPORARILY_REJECTED, STREAM_RULES.overBudget);
+        if (targets.length) repliesUntil = finish;
+        host.ack(ACCEPTED, RULES.accepted);
+        for (const t of targets) host.report(message, t, message === 'PAYLOAD_INFO' ? RULES.payloadInfo : message === 'PAYLOAD_RESOURCE' ? RULES.resourceQuery : RULES.stateQuery);
+        return;
+      }
+
+      const existing = rules.findIndex((r) => same(r, message, selectors));
+      if (interval > 0) {
+        const rule: StreamRule = { message, selectors, intervalMs: interval / 1000, installed: ++installs, suspended: false };
+        if (load([...active().filter((r) => !same(r, message, selectors)), rule]) > budget()) return host.ack(TEMPORARILY_REJECTED, STREAM_RULES.overBudget);
+        if (existing >= 0) rules.splice(existing, 1);
+        rules.push(rule);
+      } else if (existing >= 0) {
+        // -1 removes the identical rule; 0 restores the default, which for every rule here is no schedule (the simulator's reading).
+        rules.splice(existing, 1);
+      }
+      host.ack(ACCEPTED, STREAM_RULES.ruleChanged);
+      rebalance();
+    },
+    /** The link's capacity changed: suspend or resume rules. */
+    capacityChanged: rebalance,
+  };
+}

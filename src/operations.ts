@@ -5,7 +5,7 @@ import type { Fields } from './codec.ts';
 import { type Command, deviceFunction } from './device.ts';
 import {
   type Operation, type State, type Stop, type Traits,
-  canReportArmed, conflicts, initialState, outcome, precondition, resting, stopReached, transitional, undoes, undone,
+  canReportArmed, conflicts, initialState, outcome, precondition, protectionRemoved, protectiveOf, resting, stopReached, transitional, undoes, undone,
 } from './lifecycle.ts';
 import type { DeviceBehaviour, DeviceOutcome } from './project.ts';
 import type { RequestRecord } from './records.ts';
@@ -94,7 +94,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
         if (result === 'faults') fn.health = 'FAULT';
         const observed = unit === 'unknown' ? 'UNKNOWN' : unit === 'spent' ? outcome('ACTIVATE', traits, fn.state, spent()) : before.get(c)!;
         setState(observed, 'REQUEST', requesterOf(op));
-        if (outstanding.includes(op)) end(op, { stage: 'FAILED', result: failure(result, !!op.stop) });
+        if (outstanding.includes(op)) end(op, { stage: 'FAILED', result: failure(result, !!(op.stop ?? protectiveOf(op.operation, traits))) });
       }
       if (unit === 'spent' || unit === 'unknown') out.unitsChanged();
       settleStops();
@@ -121,11 +121,20 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     /** A Device event: the function changes by itself, by an outside input, or by policy. */
     event(state: State, source: string) {
       if (state === fn.state) return;
+      // COMPLETED says the last unit is spent, however the function got there.
+      if (state === 'COMPLETED' && units && !spent()) {
+        Object.assign(units, { remaining: 0, known: true });
+        out.unitsChanged();
+      }
       setState(state, source);
       const cause = { stage: 'CANCELLED', result: 'PREEMPTED', preempting: { system: 0, component: 0, source } };
       for (const o of [...outstanding]) {
         if (!outstanding.includes(o)) continue;
-        if (!o.stop) {
+        const removes = protectiveOf(o.operation, traits);
+        if (removes) {
+          // Completes as a stop does when the change leaves the function where it asks; otherwise the device answers it.
+          if (protectionRemoved(removes, state)) end(o, SUCCESS);
+        } else if (!o.stop) {
           device.withdraw(o);
           end(o, cause); // ended by a change it did not make
         } else if (!o.joined && undone(o.stop, state)) {
@@ -147,7 +156,9 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
       if (healed) fn.health = 'NOMINAL';
       out.unitsChanged();
       // A function at rest goes where its units leave it: COMPLETED without one, and out of COMPLETED once replenished.
-      const armed = fn.state === 'ARMED' || (reconciled && canReportArmed(traits));
+      // COMPLETED of a protective function that can report ARMED means it may still hold its arming.
+      const held = fn.state === 'COMPLETED' && traits.flags.has('PROTECTIVE');
+      const armed = canReportArmed(traits) && (fn.state === 'ARMED' || reconciled || held);
       const next = reconciled || ['ARMED', 'DISARMED', 'INACTIVE', 'COMPLETED'].includes(fn.state) ? resting(traits, armed, spent()) : fn.state;
       if (next !== fn.state) this.event(next, source);
       else if (healed) out.changed();
@@ -164,6 +175,14 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
   }
 
   function operate(op: Op) {
+    const removes = protectiveOf(op.operation, traits);
+    if (removes) {
+      if (protectionRemoved(removes, counted())) return out.status(op, { ...SUCCESS, rule: RULES.protective });
+      // Refused only when busy; availability and health never refuse it. shortcut: no constraints or inhibitions without a catalogue (ticket 15).
+      if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE', rule: RULES.protective });
+      accept(op);
+      return device.send(op.operation, op);
+    }
     const pre = precondition(op.operation, counted(), traits, outstanding.length > 0);
     if (pre === 'already') return out.status(op, { ...SUCCESS, rule: RULES.lifecycle }); // already in that state: nothing changes
     if (pre === 'wrong-state') return out.status(op, { stage: 'REJECTED', result: 'WRONG_STATE' });
@@ -171,7 +190,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' }); // busy
     // The resource policy: an activation needs a unit that is known to be there.
     if (op.operation === 'ACTIVATE' && units && !(units.known && units.remaining > 0)) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' });
-    // shortcut: no health or inhibition policy refuses an operation; tickets 10 and 15 bring them.
+    // shortcut: no health or inhibition policy refuses an operation; ticket 15 brings inhibitions.
     accept(op);
     device.send(op.operation, op);
   }
