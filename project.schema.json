@@ -16,7 +16,10 @@
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
-      "properties": { "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." } }
+      "properties": {
+        "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." },
+        "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" }
+      }
     },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } }
   },
@@ -24,6 +27,8 @@
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
     "systemId": { "type": "integer", "minimum": 1, "maximum": 255 },
     "componentId": { "type": "integer", "minimum": 1, "maximum": 255 },
+    "bitsPerSecond": { "type": "integer", "minimum": 300, "description": "Link speed, used for every transfer time at 10 bits a frame byte. 57600 when absent." },
+    "selector": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "0 selects every current entry; 65535 is reserved and refused." },
     "logicalId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "0 is the wildcard selector and 65535 is reserved." },
     "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
     "payloadManager": {
@@ -133,7 +138,7 @@
       "type": "object",
       "description": "What an operator does at a virtual time: request a generic operation, or resend an earlier request unchanged.",
       "required": ["atMs", "client"],
-      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["resend"] }],
+      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["command"] }],
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
@@ -141,7 +146,21 @@
         "operation": { "$ref": "#/$defs/genericOperation" },
         "payloadId": { "$ref": "#/$defs/logicalId" },
         "functionId": { "$ref": "#/$defs/logicalId" },
-        "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." }
+        "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
+        "command": {
+          "type": "object",
+          "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",
+          "required": ["name", "message"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "enum": ["MAV_CMD_REQUEST_MESSAGE", "MAV_CMD_SET_MESSAGE_INTERVAL"] },
+            "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "The report's message name, such as PAYLOAD_STATE." },
+            "intervalUs": { "type": "integer", "minimum": -1, "description": "MAV_CMD_SET_MESSAGE_INTERVAL only: a positive interval schedules, -1 removes the identical rule, 0 restores the default." },
+            "payloadId": { "$ref": "#/$defs/selector" },
+            "functionId": { "$ref": "#/$defs/selector" },
+            "recordId": { "$ref": "#/$defs/selector" }
+          }
+        }
       }
     },
     "scenario": {
@@ -154,6 +173,14 @@
         "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+        "linkSpeeds": {
+          "type": "array",
+          "description": "The Connector's link speed changes at virtual times.",
+          "items": {
+            "type": "object", "required": ["atMs", "bitsPerSecond"], "additionalProperties": false,
+            "properties": { "atMs": { "type": "integer", "minimum": 0 }, "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" } }
+          }
+        },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }
       }
     },
@@ -181,8 +208,11 @@
             "name": { "type": "string" },
             "from": { "$ref": "#/$defs/id" },
             "to": { "$ref": "#/$defs/id" },
-            "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." }
-          }
+            "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." },
+            "count": { "type": "integer", "minimum": 1, "description": "With withinMs: exactly this many matching messages are received in the withinMs from the first one." },
+            "withinMs": { "type": "integer", "minimum": 1 }
+          },
+          "dependentRequired": { "count": ["withinMs"], "withinMs": ["count"] }
         },
         "belief": {
           "type": "object",

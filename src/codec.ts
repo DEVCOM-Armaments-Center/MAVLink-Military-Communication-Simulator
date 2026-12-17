@@ -57,7 +57,7 @@ const ENUMS: Record<string, string> = {
   operation: 'PAYLOAD_OPERATION', stage: 'PAYLOAD_OPERATION_STAGE', 'PAYLOAD_OPERATION_STATUS.result': 'PAYLOAD_OPERATION_RESULT',
   availability: 'PAYLOAD_AVAILABILITY', activation_state: 'PAYLOAD_ACTIVATION_STATE', health: 'PAYLOAD_HEALTH',
   data_quality: 'PAYLOAD_DATA_QUALITY', change_source: 'PAYLOAD_CHANGE_SOURCE', preempting_change_source: 'PAYLOAD_CHANGE_SOURCE',
-  self_activation: 'PAYLOAD_SELF_ACTIVATION',
+  self_activation: 'PAYLOAD_SELF_ACTIVATION', severity: 'MAV_SEVERITY',
 };
 const enumOf = (message: string, field: string): string | undefined => ENUMS[`${message}.${field}`] ?? ENUMS[field];
 const BITMASKS: Record<string, string> = { base_mode: 'MAV_MODE_FLAG', capability_flags: 'PAYLOAD_CAPABILITY_FLAGS' };
@@ -112,7 +112,7 @@ export function display(m: any): Fields {
     else if (typeof v === 'bigint') out[f] = v.toString();
     else out[f] = v;
   }
-  if (m._name === 'COMMAND_LONG' && raw.command === mavlink20.MAV_CMD_REQUEST_MESSAGE) {
+  if (m._name === 'COMMAND_LONG' && [mavlink20.MAV_CMD_REQUEST_MESSAGE, mavlink20.MAV_CMD_SET_MESSAGE_INTERVAL].includes(raw.command)) {
     const id = raw.param1 as number;
     out.param1 = `${id} (${mavlink20.map[id] ? new mavlink20.map[id].type()._name : 'unknown message'})`;
   }
