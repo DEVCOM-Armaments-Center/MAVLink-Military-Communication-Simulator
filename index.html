@@ -38,6 +38,20 @@
       .requests { padding-left: 1.25rem; margin: 0; }
       .badge { display: inline-block; padding: 0 0.5rem; border: 1px solid #1d4ed8; border-radius: 4px; color: #1d4ed8; font-size: 14px; font-weight: 600; }
       #refusals li { color: #991b1b; }
+      .edit { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+      @media (max-width: 60rem) { .edit { grid-template-columns: 1fr; } }
+      fieldset { border: 1px solid #ccc; border-radius: 4px; margin: 0.5rem 0; padding: 0.25rem 0.75rem 0.5rem; }
+      legend { font-weight: 600; }
+      .field { margin: 0.25rem 0; }
+      .field input[type='text'], .field input[type='number'], .field textarea { font: inherit; padding: 0.125rem 0.25rem; }
+      .field input[type='number'] { width: 7rem; }
+      .hint { display: block; color: #555; font-size: 14px; }
+      .error { display: block; color: #991b1b; font-size: 14px; }
+      .error:empty { display: none; }
+      [aria-invalid='true'] { outline: 2px solid #b91c1c; }
+      .flags label, .map .entry > label { display: inline-block; margin-right: 1rem; }
+      .list > fieldset > legend + button { float: right; }
+      #io-status ul { color: #991b1b; }
     </style>
   </head>
   <body>
@@ -70,10 +84,28 @@
         <div id="detail">Loading the MAVLink library…</div>
       </section>
     </div>
-    <section aria-labelledby="requirements-heading">
-      <h2 id="requirements-heading">What the payload must implement</h2>
-      <div id="requirements"></div>
-    </section>
+    <div class="edit">
+      <section aria-labelledby="project-heading">
+        <h2 id="project-heading">Project</h2>
+        <p>Describe your Payload Managers, Payloads and Functions here; the simulator and the requirements update as you type. Your Project is kept in this browser.</p>
+        <div class="controls">
+          <button id="export" type="button">Export Project file</button>
+          <label>Import Project file <input id="import" type="file" accept=".json,application/json" /></label>
+          <button id="share" type="button">Copy share link</button>
+        </div>
+        <form id="open-url" class="controls">
+          <label>Open a Project file from a URL <input id="url" type="url" required placeholder="https://raw.githubusercontent.com/…/project.json" size="40" /></label>
+          <button type="submit">Open from URL</button>
+        </form>
+        <input id="share-link" readonly hidden aria-label="Share link" style="width: 100%" />
+        <div id="io-status" role="status"></div>
+        <div id="editor"></div>
+      </section>
+      <section aria-labelledby="requirements-heading">
+        <h2 id="requirements-heading">What the payload must implement</h2>
+        <div id="requirements"></div>
+      </section>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
