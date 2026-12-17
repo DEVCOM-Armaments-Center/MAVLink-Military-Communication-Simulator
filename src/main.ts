@@ -1,12 +1,17 @@
 import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json';
 import { check } from './checkpoints.ts';
-import { type LogEntry, type Result, run } from './engine.ts';
+import { type LogEntry, type Result, landedStateAt, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
-import type { Project, Scenario } from './project.ts';
+import type { ClientAction, Project, Scenario } from './project.ts';
+import { DEFAULT_BPS } from './engine.ts';
+import type { Rule } from './rules.ts';
+import { projectForm } from './editor.ts';
+import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
+import schema from '../project.schema.json';
 
 const $ = (id: string) => document.getElementById(id)!;
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]): HTMLElementTagNameMap[K] => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...children);
   return e;
@@ -34,9 +39,13 @@ const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
+const linkSelect = $('link') as HTMLSelectElement;
+const landedSelect = $('landed') as HTMLSelectElement;
+exampleSelect.append(el('option', { value: '', textContent: 'None: your own Project' }));
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
-let project: Project; // the Example, with the visitor's changes to its Clients
+let project: Project;
+let showErrors: ReturnType<typeof projectForm>['showErrors'];
 let scenario: Scenario;
 let result: Result;
 let checks: ReturnType<typeof check> = [];
@@ -44,45 +53,52 @@ let playhead = 0; // virtual ms
 let selected = -1;
 let playing = false;
 
-function load() {
-  const options = [...scenarios.filter((s) => s.example === exampleSelect.value), FREE_RUN];
-  scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
-  // Choosing a Scenario starts from the Example as shipped.
-  const choose = (s: Scenario) => {
-    project = structuredClone(examples.get(exampleSelect.value)!);
-    renderClients();
-    start(s);
-  };
-  scenarioSelect.onchange = () => choose(options[+scenarioSelect.value]);
-  choose(options[0]);
+const STORE = 'payload-connector-sim:project';
+
+/** Opens a Project in the editor and the simulator. */
+function open(p: Project) {
+  project = p;
+  editProject();
 }
 
-// shortcut: only Clients can be added and set here; ticket 05 brings the Project editor.
-function renderClients() {
-  /** The run is replayed with the changed Clients, from the playhead. */
-  const replay = () => start({ ...scenario, checkpoints: [] }, playhead); // the specification's checkpoints no longer describe this run
-  const rows = project.clients.map((c) => {
-    const none = 'none: frozen fields and generic stops only';
-    const support = el('select', { onchange: (e) => { c.dialectSupport = (e.target as HTMLSelectElement).value as 'full' | 'none'; replay(); } },
-      el('option', { value: 'full', textContent: 'full' }), el('option', { value: 'none', textContent: none, selected: c.dialectSupport === 'none' }));
-    const label = el('label', {}, `${c.name}, MAVLink identity ${c.systemId}/${c.componentId}. Dialect support `, support);
-    return el('li', {}, label);
-  });
-  const add = el('button', { type: 'button', textContent: 'Add a Client', onclick: () => {
-    const n = project.clients.length + 1;
-    // Each Client needs its own identity: the highest free system ID, as component 190.
-    const systemId = Array.from({ length: 255 }, (_, i) => 255 - i).find((id) => !project.clients.some((c) => c.systemId === id && c.componentId === 190));
-    if (!systemId) return;
-    project.clients.push({ id: `client-${n}`, name: `Client ${n}`, systemId, componentId: 190 });
-    renderClients();
-    replay();
-  } });
-  $('clients').replaceChildren(el('ul', {}, ...rows), add);
+/** Renders the form for the Project; adding or removing items renders it again. */
+function editProject() {
+  const f = projectForm(schema, project as any, (structural) => (structural ? editProject() : load()));
+  showErrors = f.showErrors;
+  $('editor').replaceChildren(f.form);
+  load();
+}
+
+/** After every change: keep the Project, check it, and replay it. */
+function load() {
+  localStorage.setItem(STORE, JSON.stringify(project));
+  const json = JSON.stringify(project);
+  const example = [...examples].find(([, p]) => JSON.stringify(p) === json)?.[0] ?? '';
+  exampleSelect.value = example;
+  const errors = schemaErrors(project);
+  const unplaced = showErrors(errors);
+  if (errors.length) {
+    setPlaying(false);
+    return $('requirements').replaceChildren(
+      el('p', { textContent: 'The Project is incomplete or does not match the Project schema; the form marks each problem.' }),
+      ...(unplaced.length ? [el('ul', { id: 'refusals' }, ...unplaced.map((e) => el('li', { textContent: `${e.path || 'Project'}: ${e.message}` })))] : []),
+    );
+  }
+  // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
+  const options = [...scenarios.filter((s) => s.example === example), FREE_RUN];
+  scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
+  scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
+  start(options[0]);
 }
 
 function start(s: Scenario, at = 0) {
   scenario = s;
-  result = run(project, scenario);
+  try {
+    result = run(project, scenario);
+  } catch (e) {
+    setPlaying(false);
+    return $('requirements').replaceChildren(el('p', { textContent: `The simulator failed on this Project: ${e}` }));
+  }
   checks = check(result, scenario.checkpoints);
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
@@ -91,22 +107,52 @@ function start(s: Scenario, at = 0) {
   playhead = at;
   selected = visible() - 1;
   setPlaying(false);
+  renderRequirements();
   render();
 }
 
-/** The visitor acts as a Client's operator: the run is replayed with that request added at the playhead. */
-function operate(client: string, payloadId: number, functionId: number, operation: string) {
+/** The refusals of an invalid Project, or what each Payload Manager must implement; factual costs only, no RAM estimates. */
+function renderRequirements() {
+  const rule = (r: Rule) => [' ', el('a', { href: r.href, textContent: 'Read the rule' }), ...(r.reading ? [' ', el('em', { textContent: '(simulator’s reading)', title: r.reading })] : [])];
+  if (result.refusals.length) {
+    return $('requirements').replaceChildren(
+      el('p', { textContent: 'This configuration is refused before simulation, because the specification forbids it:' }),
+      el('ul', { id: 'refusals' }, ...result.refusals.map((r) => el('li', {}, r.text, ...rule(r.rule)))),
+    );
+  }
+  $('requirements').replaceChildren(...Object.entries(result.tiers).map(([id, tier]) => {
+    const own = result.requirements.filter((r) => r.manager === id);
+    const groups = [...new Set(own.map((r) => r.group))];
+    return el('section', {},
+      el('h3', {}, result.parties.find((p) => p.id === id)?.name ?? id, ' ', el('span', { className: 'badge' }, tier)),
+      ...groups.flatMap((g) => [el('h4', { textContent: g }), el('ul', {}, ...own.filter((r) => r.group === g).map((r) => el('li', {}, r.text, ...rule(r.rule))))]),
+    );
+  }));
+}
+
+/** The visitor acts as a Client's operator, or changes the link speed or landed state: the run is replayed with that change at the playhead. */
+type Untimed<T> = T extends unknown ? Omit<T, 'atMs'> : never;
+function operate(action: Untimed<ClientAction> | { bitsPerSecond: number } | { landedState: string }) {
   const atMs = Math.round(playhead);
   const wasPlaying = playing;
   start({
     ...scenario,
     name: `${scenario.name.replace(/ \(your requests\)$/, '')} (your requests)`,
     untilMs: Math.max(scenario.untilMs, atMs + 15000),
-    actions: [...(scenario.actions ?? []), { atMs, client, operation, payloadId, functionId }],
+    ...('bitsPerSecond' in action
+      ? { linkSpeeds: [...(scenario.linkSpeeds ?? []), { atMs, bitsPerSecond: action.bitsPerSecond }] }
+      : 'landedState' in action
+      ? { landedStates: [...(scenario.landedStates ?? []), { atMs, landedState: action.landedState }] }
+      : { actions: [...(scenario.actions ?? []), { atMs, ...action } as ClientAction] }),
     checkpoints: [], // the specification's checkpoints no longer describe this run
   }, atMs);
   setPlaying(wasPlaying);
 }
+
+/** The link speed at the playhead. */
+const linkAt = (ms: number) =>
+  (scenario.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
+  ?? project.connector.bitsPerSecond ?? DEFAULT_BPS;
 
 const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
 
@@ -119,7 +165,7 @@ function step() {
 }
 
 function setPlaying(on: boolean) {
-  playing = on && playhead < result.endMs;
+  playing = on && !!result && playhead < result.endMs;
   $('play').textContent = playing ? 'Pause' : 'Play';
   if (!playing) return;
   let last = performance.now();
@@ -149,12 +195,15 @@ function summary(e: LogEntry): string {
     const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
   }
+  if (e.name === 'STATUSTEXT') return `STATUSTEXT(${f.text})`;
   if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
   return e.name;
 }
 
 function render() {
+  linkSelect.value = String(linkAt(playhead));
   $('time').textContent = `${(playhead / 1000).toFixed(3)} s of ${(result.endMs / 1000).toFixed(1)} s virtual time`;
+  landedSelect.value = landedStateAt(project, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const shown = result.log.slice(0, visible());
 
   // Sequence diagram: one column per party, one row per message.
@@ -224,6 +273,7 @@ const VERBS: Record<string, [string, string]> = {
   ACTIVATE: ['PAYLOAD_OPERATION_ACTIVATE', 'Activate'], DEACTIVATE: ['PAYLOAD_OPERATION_DEACTIVATE', 'Deactivate'],
   RESET: ['PAYLOAD_OPERATION_RESET', 'Reset'], SELF_TEST: ['PAYLOAD_OPERATION_RUN_SELF_TEST', 'Run self-test'],
 };
+const FLAGS_RULE = 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_CAPABILITY_FLAGS';
 function renderBeliefs(beliefs: Record<string, any>) {
   const sections = result.parties.filter((p) => p.role === 'Client').map((c) => {
     const managers = Object.entries(beliefs[c.id] ?? {}) as [string, ManagerBelief][];
@@ -237,14 +287,33 @@ function renderBeliefs(beliefs: Record<string, any>) {
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
         const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
         const [payloadId, functionId] = fk.split('/').map(Number);
+        // A disarm or deactivate of a protective function removes a protection: it is not a stop.
+        const removes = (op: string) => f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE') && /_(DISARM|DEACTIVATE)$/.test(op);
+        // Without a supported manifest a Client sends only stops, so never the disarm or deactivate of a protective function, and no query.
         const offered = limited && f.capabilityFlags.includes('PROTECTIVE') ? [] : f.capabilityFlags.split(' | ');
         const buttons = offered.map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
-          .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate(c.id, payloadId, functionId, op) }));
+          .map(([op, verb]) => el('button', { type: 'button', textContent: removes(op) ? `${verb} (removes a protection, not a stop)` : verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
+        const stream = (intervalUs?: number) => () => operate({ client: c.id, command: intervalUs === undefined
+          ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
+          : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
+        if (!limited) buttons.push(
+          el('button', { type: 'button', textContent: 'Query state', onclick: stream() }),
+          el('button', { type: 'button', textContent: 'Stream state every 1 s', onclick: stream(1000000) }),
+          el('button', { type: 'button', textContent: 'Stream state every 100 ms', onclick: stream(100000) }),
+          el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
+        );
+        // How a protective or self-activating function is shown, from its state and the vehicle's landed state.
+        const flagged = [
+          ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'attention' }, `Needs attention: ${s.attention}`)] : []),
+          ...(s.caution && s.caution !== 'none' ? [el('p', { className: 'caution' }, `Caution: ${s.caution}`)] : []),
+          ...(s.mayActivate ? [el('p', {}, 'Able to activate without a request')] : []),
+        ];
+        if (flagged.length) flagged.at(-1)!.append(' ', el('a', { href: FLAGS_RULE, textContent: 'Read the rule' }));
         body.push(el('div', { className: 'function' },
           el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
             ...(!s.availability ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
-          kept,
+          kept, ...flagged,
           el('div', { className: 'controls' }, ...buttons),
         ));
       }
@@ -261,14 +330,90 @@ function renderBeliefs(beliefs: Record<string, any>) {
   $('beliefs').replaceChildren(...sections);
 }
 
+const status = (text: string, errors: string[] = [], ...more: (string | Node)[]) =>
+  $('io-status').replaceChildren(text, ...more, ...(errors.length ? [el('ul', {}, ...errors.map((e) => el('li', { textContent: e })))] : []));
+
+/** Opens a Project file's text, or says why it cannot. */
+function openText(text: string, from: string, ...more: Node[]) {
+  const r = parseProject(text);
+  if ('errors' in r) return status(`${from} is not a Project this simulator can open:`, r.errors);
+  status(`Opened ${r.project.name} from ${from}. `, [], ...more);
+  open(r.project);
+}
+
+async function openUrl(url: string) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const link = `${location.href.split('#')[0]}#url=${encodeURIComponent(url)}`;
+    openText(await response.text(), url, el('a', { href: link, textContent: 'Link that opens this file' }));
+  } catch (e) {
+    status(`Could not fetch ${url}: ${e}. The server must allow cross-origin reads, as raw.githubusercontent.com does.`);
+  }
+}
+
+/** A link's Project first, then the one kept from the last visit, then the first Example. */
+async function openFirst() {
+  const linked = readFragment(location.hash);
+  history.replaceState(null, '', location.pathname + location.search); // a reload then restores the edited Project
+  if (linked && 'url' in linked) await openUrl(linked.url);
+  else if (linked && 'project' in linked) status(`Opened ${linked.project.name} from the link.`), open(linked.project);
+  else if (linked) status('The link’s Project could not be opened:', linked.errors);
+  if (project) return;
+  let kept;
+  try {
+    kept = JSON.parse(localStorage.getItem(STORE) ?? 'null');
+  } catch {} // a damaged store: start from the Example
+  open(kept && typeof kept === 'object' ? kept : structuredClone(examples.values().next().value!));
+}
+
+function wireFiles() {
+  $('export').onclick = () => {
+    const a = el('a', {
+      href: URL.createObjectURL(new Blob([exportProject(project)], { type: 'application/json' })),
+      download: `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'}.json`,
+    });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  ($('import') as HTMLInputElement).onchange = async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) openText(await file.text(), file.name);
+    (e.target as HTMLInputElement).value = '';
+  };
+  $('share').onclick = async () => {
+    const link = $('share-link') as HTMLInputElement;
+    link.value = location.href.split('#')[0] + shareFragment(project);
+    link.hidden = false;
+    link.select();
+    try {
+      await navigator.clipboard.writeText(link.value);
+      status('Share link copied. It holds the whole Project; anyone with it sees exactly this.');
+    } catch {
+      status('Copy the share link below. It holds the whole Project; anyone with it sees exactly this.');
+    }
+  };
+  ($('open-url') as HTMLFormElement).onsubmit = (e) => {
+    e.preventDefault();
+    openUrl(($('url') as HTMLInputElement).value);
+  };
+}
+
 try {
   await mavlinkReady();
-  exampleSelect.onchange = load;
+  exampleSelect.onchange = () => {
+    const chosen = examples.get(exampleSelect.value);
+    if (chosen && confirm(`Replace the Project in the editor with the ${chosen.name} Example? Export it first to keep it.`)) open(structuredClone(chosen));
+    else load(); // puts the selection back
+  };
+  linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
+  landedSelect.onchange = () => operate({ landedState: landedSelect.value });
+  wireFiles();
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
   scenarioSelect.title = 'Built-in Scenarios replay the specification’s sequences';
-  load();
+  await openFirst();
 } catch (e) {
   $('detail').textContent = `The simulator failed: ${e}`;
 }

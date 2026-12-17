@@ -5,13 +5,16 @@ import { type Fields, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
-import { type Rule, RULES } from './rules.ts';
+import type { Rule } from './rules.ts';
+import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
 export interface Result {
   /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
   refusals: { text: string; rule: Rule }[];
-  /** What the configured payload must implement, each with its rule and cost. */
-  requirements: { text: string; rule: Rule }[];
+  /** What the configured payload must implement, each with its rule and cost. Empty when refused. */
+  requirements: Requirement[];
+  /** Each Payload Manager's tier, by its id. */
+  tiers: Record<string, Tier>;
   parties: { id: string; name: string; role: Party['role'] }[];
   log: LogEntry[];
   endMs: number;
@@ -45,26 +48,43 @@ export interface Party {
   act?(action: ClientAction, io: Io): void;
   /** What it believes at virtual time `nowMs` (Clients only). */
   belief?(nowMs: number): unknown;
+  /** The Connector's link speed changed (`io.bitsPerSecond`). */
+  linkChanged?(io: Io): void;
 }
 
 export interface Io {
   now: number;
+  /** The Connector's current link speed. */
+  bitsPerSecond: number;
   send(name: string, fields: Fields, rule: Rule): void;
   after(ms: number, action: () => void): void;
 }
 
-// shortcut: every frame takes a fixed 5 ms on the Connector; ticket 07 brings link speed.
-const FRAME_MS = 5;
+/** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
+export const DEFAULT_BPS = 57600;
+/** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
+export const BITS_PER_BYTE = 10;
+
+/**
+ * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
+ * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
+ */
+export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
+  (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
 export function run(project: Project, scenario: Scenario): Result {
+  const refused = refusals(project);
+  if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
-  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
-  const refusals = duplicateClientIdentities(project);
-  if (refusals.length) return { refusals, requirements: [], parties: parties.map(({ id, name, role }) => ({ id, name, role })), log: [], endMs: scenario.untilMs };
+  const parties: Party[] = [
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+  ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
   let n = 0;
+  let bitsPerSecond = project.connector.bitsPerSecond ?? DEFAULT_BPS;
   const at = (t: number, action: () => void) => {
     queue.push({ t, n: n++, action });
     queue.sort((a, b) => a.t - b.t || a.n - b.n);
@@ -77,13 +97,16 @@ export function run(project: Project, scenario: Scenario): Result {
     get now() {
       return now;
     },
+    get bitsPerSecond() {
+      return bitsPerSecond;
+    },
     after: (ms, action) => at(now + ms, action),
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
       // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
       const addressed = (p: Party) => +(p.tx.srcSystem === fields.target_system && p.tx.srcComponent === fields.target_component);
       const receivers = parties.filter((p) => p !== party).sort((a, b) => addressed(b) - addressed(a));
-      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + FRAME_MS;
+      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond;
       busyUntil.set(party.id, receivedMs);
       const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
       log.push(entry);
@@ -101,6 +124,12 @@ export function run(project: Project, scenario: Scenario): Result {
     const party = parties.find((p) => p.id === a.client);
     at(a.atMs, () => party?.act?.(a, io(party)));
   }
+  for (const l of scenario.linkSpeeds ?? []) {
+    at(l.atMs, () => {
+      bitsPerSecond = l.bitsPerSecond;
+      for (const p of parties) p.linkChanged?.(io(p));
+    });
+  }
   while (queue.length && queue[0].t <= scenario.untilMs) {
     const next = queue.shift()!;
     now = next.t;
@@ -108,16 +137,10 @@ export function run(project: Project, scenario: Scenario): Result {
   }
   return {
     refusals: [],
-    requirements: [],
+    requirements: requirements(project),
+    tiers: tiers(project),
     parties: parties.map(({ id, name, role }) => ({ id, name, role })),
     log: log.filter((e) => e.receivedMs <= scenario.untilMs).sort((a, b) => a.receivedMs - b.receivedMs),
     endMs: scenario.untilMs,
   };
-}
-
-/** Clients that share a system and component ID: a Payload Manager and they themselves could not tell their requests apart. */
-function duplicateClientIdentities(project: Project): Result['refusals'] {
-  return project.clients.flatMap((c, i) => project.clients.slice(0, i)
-    .filter((earlier) => earlier.systemId === c.systemId && earlier.componentId === c.componentId)
-    .map((earlier) => ({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each Client its own system or component ID.`, rule: RULES.clientIdentity })));
 }

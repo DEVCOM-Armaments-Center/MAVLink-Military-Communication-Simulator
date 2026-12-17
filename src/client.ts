@@ -6,8 +6,9 @@ import { type Fields, display, endpoint, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type Operation, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
-import type { ClientAction, ClientDecl } from './project.ts';
+import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
+import { shownWith } from './protective.ts';
 import { RULES } from './rules.ts';
 
 export interface ManagerBelief {
@@ -52,7 +53,8 @@ const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
-export function client(decl: ClientDecl): Party {
+/** `landedState` gives the vehicle's MAV_LANDED_STATE entry name at a virtual time, or undefined while none is reported. */
+export function client(decl: ClientDecl, landedState: (nowMs: number) => string | undefined = () => undefined): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
@@ -72,17 +74,41 @@ export function client(decl: ClientDecl): Party {
     }, RULES.discover);
   };
 
+  /** Managers whose COMPONENT_METADATA request is still unanswered. */
+  const awaitingMetadata = new Set<string>();
+  /** request_ids of the operator's own catalogue-status queries, which do not restart discovery. */
+  const operatorQueries = new Set<number>();
+  /** The operator's query or stream command, to the first manager discovered. */
+  const command = (io: Io, c: ReportCommand) => {
+    const key = Object.keys(belief)[0];
+    if (!key) return;
+    // Without a supported manifest it could interpret no answer, so it sends no query (RULES.stopOnly's reading).
+    if (belief[key].manifest !== 'supported') return void (belief[key].withheld ??= []).push(`${c.name} for ${c.message}`);
+    const [system, component] = key.split('/').map(Number);
+    const id = mavlink20[`MAVLINK_MSG_ID_${c.message}`];
+    const selectors = [c.payloadId ?? 0, c.functionId ?? 0, c.recordId ?? 0];
+    // A catalogue-status query carries the Client's request and session instead of selectors.
+    const params = c.name === 'MAV_CMD_SET_MESSAGE_INTERVAL' ? [c.intervalUs ?? 0, ...selectors]
+      : c.message === 'PAYLOAD_CATALOGUE_STATUS' ? [0, 0, operatorQueries.add(++requestId) && requestId, SESSION] : selectors;
+    io.send('COMMAND_LONG', {
+      target_system: system, target_component: component, command: mavlink20[c.name], param1: id,
+      ...Object.fromEntries(params.map((v, i) => [`param${i + 2}`, v])),
+    }, RULES.operatorCommand);
+  };
+
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
         const state = view(states[`${key}/${fk}`] ?? {}, nowMs);
-        return [fk, { ...f, state: b.manifest === 'supported' ? state : frozen(state) }];
+        if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
+        return [fk, { ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) } }];
       })),
     }])),
     start() {},
     act(action: ClientAction, io) {
+      if ('command' in action) return command(io, action.command);
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
@@ -119,18 +145,20 @@ export function client(decl: ClientDecl): Party {
       const known = belief[key];
       if (m._name === 'HEARTBEAT' && !known) {
         belief[key] = { manifest: 'unknown', functions: {}, requests: {} };
+        awaitingMetadata.add(key);
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
       }
       if (!known) return;
       const f = display(m);
-      if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.result === mavlink20.MAV_RESULT_UNSUPPORTED) {
+      if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
+        // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one; only UNSUPPORTED is simulated (ticket 14 brings catalogues).
         // No general metadata: catalogue support is unknown, but the status still names the release.
         request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
       } else if (m._name === 'PAYLOAD_CATALOGUE_STATUS' && (forMe(m) || m.target_system === 0)) {
         known.manifest = supported.includes(f.definition_manifest_sha256 as string) ? 'supported' : 'unsupported';
         if (known.manifest === 'supported') known.catalogue = f.catalogue_state as string;
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
-          && m.session_id === SESSION && m.request_id === requestId;
+          && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId);
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
       } else if (known.manifest !== 'supported' && m._name === 'PAYLOAD_INFO') {
         // Read for its frozen fields only: identity, labels, and the stop flags.
