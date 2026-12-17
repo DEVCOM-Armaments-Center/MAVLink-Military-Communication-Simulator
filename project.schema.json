@@ -82,7 +82,11 @@
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
-        "componentId": { "$ref": "#/$defs/componentId" }
+        "componentId": { "$ref": "#/$defs/componentId" },
+        "dialectSupport": {
+          "enum": ["full", "none"],
+          "description": "full (the default): the Client supports the Payload Manager's definition manifest. none: it supports no manifest digest the Payload Manager reports, so it interprets no payload values and sends no payload requests. With its own definitions it still reads the fields that never change between releases (a function's identity, labels and stop flags, and its activation state with the fields that make it current), and may send a generic DISARM or DEACTIVATE of a function without PROTECTIVE."
+        }
       }
     },
     "genericOperation": {

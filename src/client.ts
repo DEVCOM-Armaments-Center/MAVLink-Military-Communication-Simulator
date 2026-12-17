@@ -4,7 +4,7 @@ import { type Report, type StateBelief, observe, view } from './beliefs.ts';
 import { utcUsec } from './clock.ts';
 import { type Fields, display, endpoint, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
-import { traitsOf } from './lifecycle.ts';
+import { type Operation, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
@@ -17,19 +17,34 @@ export interface ManagerBelief {
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
   requests: Record<string, { operation: string; function: string; stage: string; result: string; preempting?: string }>;
+  /** The operator's actions the Client did not send, because without a supported manifest it may send only a generic stop. */
+  withheld?: string[];
 }
 export interface FunctionBelief {
   instanceEpoch: string;
-  descriptorRevision: number;
+  // Without a supported manifest, descriptorRevision, type, category and activationPattern are not read and are
+  // absent, and capabilityFlags holds only the frozen flags.
+  descriptorRevision?: number;
   payloadLabel: string;
   functionLabel: string;
-  type: string;
-  category: string;
-  activationPattern: string;
+  type?: string;
+  category?: string;
+  activationPattern?: string;
   capabilityFlags: string;
   /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
-  state?: ReturnType<typeof view>;
+  state?: ReturnType<typeof view | typeof frozen>;
 }
+
+// What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
+// these never change between releases (PM #versions).
+const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
+/** The part of a PAYLOAD_STATE view that comes from the frozen fields: activation_state and what makes it current. */
+function frozen(v: ReturnType<typeof view>) {
+  if (!('activationState' in v)) return v;
+  const { activationState, freshness } = v;
+  return { activationState, freshness, ...('keptInView' in v && { keptInView: v.keptInView }) };
+}
+const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern ?? 'UNKNOWN');
 
 /** How long a request stays valid, from its stamp. */
 const VALID_FOR_MS = 5000;
@@ -45,8 +60,11 @@ export function client(decl: ClientDecl): Party {
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
   const sent = new Map<number, { to: string; fields: Fields }>();
+  /** The definition manifest digests in this Client's release configuration. */
+  const supported = decl.dialectSupport === 'none' ? [] : [MANIFEST_SHA256];
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
+    if (!supported.length) return; // it could interpret no answer, so it only listens to the announcements (RULES.stopOnly's reading)
     const [param2 = 0, param3 = 0, param4 = 0, param5 = 0] = params;
     io.send('COMMAND_LONG', {
       target_system: to.srcSystem, target_component: to.srcComponent, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
@@ -58,7 +76,10 @@ export function client(decl: ClientDecl): Party {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
-      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, { ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs) }])),
+      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
+        const state = view(states[`${key}/${fk}`] ?? {}, nowMs);
+        return [fk, { ...f, state: b.manifest === 'supported' ? state : frozen(state) }];
+      })),
     }])),
     start() {},
     act(action: ClientAction, io) {
@@ -72,6 +93,12 @@ export function client(decl: ClientDecl): Party {
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
       const f = b.functions[fk];
+      const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
+      // Without a supported manifest: only a generic stop that the PAYLOAD_INFO of a function without PROTECTIVE advertises.
+      if (b.manifest !== 'supported' && !(f && stopOf(operation, traits(f)) && traits(f).flags.has(operation))) {
+        (b.withheld ??= []).push(`${operation} of function ${fk}`);
+        return;
+      }
       const [system, component] = key.split('/').map(Number);
       const fields: Fields = {
         request_time_usec: utcUsec(io.now), time_basis: 'UNIX_UTC', valid_for_msec: VALID_FOR_MS,
@@ -84,7 +111,7 @@ export function client(decl: ClientDecl): Party {
       };
       sent.set(requestId, { to: key, fields });
       b.requests[requestId] = { operation: fields.operation as string, function: fk, stage: 'SENT', result: 'UNKNOWN' };
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, RULES.request);
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
     },
     receive(m, io) {
       const from = m._header;
@@ -100,16 +127,22 @@ export function client(decl: ClientDecl): Party {
         // No general metadata: catalogue support is unknown, but the status still names the release.
         request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
       } else if (m._name === 'PAYLOAD_CATALOGUE_STATUS' && (forMe(m) || m.target_system === 0)) {
-        known.manifest = f.definition_manifest_sha256 === MANIFEST_SHA256 ? 'supported' : 'unsupported';
-        known.catalogue = f.catalogue_state as string;
+        known.manifest = supported.includes(f.definition_manifest_sha256 as string) ? 'supported' : 'unsupported';
+        if (known.manifest === 'supported') known.catalogue = f.catalogue_state as string;
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
           && m.session_id === SESSION && m.request_id === requestId;
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
-      } else if (known.manifest !== 'supported') {
-        // Without a supported manifest digest the payload reports cannot be interpreted.
+      } else if (known.manifest !== 'supported' && m._name === 'PAYLOAD_INFO') {
+        // Read for its frozen fields only: identity, labels, and the stop flags.
+        known.functions[`${m.payload_id}/${m.function_id}`] = {
+          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
+          capabilityFlags: (f.capability_flags as string).split(' | ').filter((flag) => FROZEN_FLAGS.includes(flag)).join(' | ') || '0',
+        };
+      } else if (known.manifest !== 'supported' && m._name !== 'PAYLOAD_STATE' && m._name !== 'PAYLOAD_OPERATION_STATUS') {
+        // Without a supported manifest digest no other payload message is interpreted.
       } else if (m._name === 'PAYLOAD_INFO') {
         const fk = `${m.payload_id}/${m.function_id}`;
-        const isNew = !known.functions[fk];
+        const isNew = known.functions[fk]?.descriptorRevision === undefined; // not yet read in full
         known.functions[fk] = {
           instanceEpoch: f.instance_epoch as string, descriptorRevision: m.descriptor_revision,
           payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
@@ -121,8 +154,7 @@ export function client(decl: ClientDecl): Party {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];
         if (!fn) return; // shortcut: a report for a function not yet described is dropped; ticket 08 brings epoch adoption
-        const flags = fn.capabilityFlags === '0' ? [] : fn.capabilityFlags.split(' | ');
-        observe((states[`${key}/${fk}`] ??= {}), named(m) as Report, traitsOf(flags, fn.activationPattern));
+        observe((states[`${key}/${fk}`] ??= {}), named(m) as Report, traits(fn));
       } else if (m._name === 'PAYLOAD_OPERATION_STATUS') {
         const s = named(m);
         const mine = sent.get(m.request_id);
@@ -133,7 +165,7 @@ export function client(decl: ClientDecl): Party {
         const r = known.requests[m.request_id];
         if (FINAL.includes(r.stage)) return;
         Object.assign(r, { stage: s.stage, result: s.result });
-        if (s.result === 'PREEMPTED') {
+        if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
         }
       }

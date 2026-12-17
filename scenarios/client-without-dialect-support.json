@@ -1,0 +1,23 @@
+{
+  "name": "A Client Without Dialect Support",
+  "description": "UASTool on ATAK does not support the Payload Manager's definition manifest. It sends no payload queries and listens to the announcements, reading only the fields that never change between releases: the function's identity, labels and stop flags, and its activation state with the fields that make it current. Its operator cannot switch the light on, but can stop it with a generic DEACTIVATE once the ground station has switched it on.",
+  "example": "flashlight-no-dialect-support",
+  "untilMs": 5000,
+  "actions": [
+    { "atMs": 1000, "client": "atak", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 3000, "client": "atak", "operation": "PAYLOAD_OPERATION_DEACTIVATE", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The Payload Manager announces the light's PAYLOAD_INFO to every Client", "message": { "name": "PAYLOAD_INFO", "from": "manager", "to": "atak", "fields": { "payload_id": 1, "function_id": 1 } } },
+    { "label": "UASTool does not support the manifest: it reads the light's label and, of its flags, only that it advertises DEACTIVATE", "belief": { "client": "atak", "expect": { "1/25": { "manifest": "unsupported", "functions": { "1/1": { "functionLabel": "Light", "capabilityFlags": "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE" } } } } } },
+    { "label": "UASTool's operator asks to switch the light on; UASTool does not send it, since ACTIVATE is not a stop", "belief": { "client": "atak", "expect": { "1/25": { "withheld": { "0": "ACTIVATE of function 1/1" } } } } },
+    { "label": "The ground station requests ACTIVATE", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE" } } },
+    { "label": "PAYLOAD_STATE shows ACTIVE", "message": { "name": "PAYLOAD_STATE", "from": "manager", "to": "atak", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVE" } } },
+    { "label": "UASTool reads the activation state with its own definitions: the light is ACTIVE, and the report current", "belief": { "client": "atak", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ACTIVE", "freshness": "current" } } } } } } },
+    { "label": "UASTool's operator stops the light: a generic DEACTIVATE naming no descriptor revision", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "atak", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE", "requester_system_id": 254, "descriptor_revision": 0 } } },
+    { "label": "The stop is carried out: COMPLETED with SUCCESS, addressed to UASTool", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "target_system": 254 } } },
+    { "label": "UASTool reads the status that answers its stop, and sees the light INACTIVE", "belief": { "client": "atak", "expect": { "1/25": { "requests": { "1": { "operation": "DEACTIVATE", "stage": "COMPLETED", "result": "SUCCESS" } }, "functions": { "1/1": { "state": { "activationState": "INACTIVE" } } } } } } },
+    { "label": "The ground station sees the light INACTIVE, changed by UASTool's request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "INACTIVE", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } }
+  ]
+}

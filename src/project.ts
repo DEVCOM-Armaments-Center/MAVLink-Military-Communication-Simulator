@@ -58,6 +58,11 @@ export interface ClientDecl {
   name: string;
   systemId: number;
   componentId: number;
+  /**
+   * `none`: the Client does not support the Payload Manager's definition manifest. It still reads the
+   * frozen fields with its own definitions and may send generic stops (PM #versions). Default `full`.
+   */
+  dialectSupport?: 'full' | 'none';
 }
 
 export interface Scenario {
