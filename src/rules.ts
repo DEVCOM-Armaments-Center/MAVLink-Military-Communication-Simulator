@@ -33,4 +33,11 @@ export const RULES = {
   lifecycle: { text: 'Each generic operation is accepted only in the states its lifecycle precondition lists; one already in the state it leads to completes with SUCCESS.', href: `${GP}#lifecycle-preconditions` },
   stop: { text: 'A stop is never refused because of the function’s condition, is always attempted on the device, and completes once the function is in the state it asks for.', href: `${GP}#stops` },
   preempted: { text: 'An operation that a stop, or another change of the function’s state, ends reports CANCELLED with PREEMPTED and names the cause.', href: `${GP}#stops` },
+  device: { text: 'The device interface behind the Payload Manager is not defined by the protocol; the simulator shows the commands it passes and the answers and changes it receives.', href: `${GP}#payload-manager-payloads-and-functions` },
+  lostReplies: { text: 'A sent request proves only that it was sent; reports can be lost, and the safe way to recover a lost outcome is to resend the identical request under the same key.', href: `${GP}#lost-replies-and-one-way-links` },
+  resend: { text: 'A Client recovers a lost status by resending the identical request under the same key; it never takes a new request_id for an outcome it does not know.', href: `${GP}#lost-replies-and-one-way-links` },
+  instanceChanges: { text: 'A replaced payload takes a greater instance_epoch; a restarted Payload Manager takes a new manager_epoch and new instance epochs, and holds no records.', href: `${GP}#instance-changes` },
+  restart: { text: 'After a restart the Payload Manager takes a new manager_epoch, restarts report_sequence, and announces PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO; the instance epochs change, so each function’s PAYLOAD_STATE is reported again.', href: `${PM}#runtime-changes` },
+  replaced: { text: 'A request the replaced instance accepted, or that had passed steps 1 to 12, ends FAILED with STALE_INSTANCE and is never carried out on the replacement, which is announced with a greater instance_epoch.', href: `${GP}#instance-changes` },
+  probe: { text: 'A Client that sees a new instance_epoch it cannot show as current probes with operation NONE, which step 6 rejects without effect, so that the status names the current epoch.', href: `${GP}#instance-changes` },
 } satisfies Record<string, Rule>;

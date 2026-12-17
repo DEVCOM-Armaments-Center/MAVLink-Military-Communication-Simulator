@@ -34,13 +34,15 @@ export interface Outputs {
   status(op: Op, ending: Ending): void;
   /** The function's lifecycle changed; report it. */
   changed(): void;
+  /** A command passed to the Device, or the Device's answer to it. */
+  device?(name: string, operation: string, fromDevice: boolean): void;
 }
 
 const requesterOf = (op: Op) => ({ system: op.request.requester_system_id as number, component: op.request.requester_component_id as number });
 
-export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | undefined, after: (ms: number, action: () => void) => void, out: Outputs) {
+export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | undefined, after: (ms: number, action: () => void) => void, out: Outputs, state = initialState(traits)) {
   const fn = {
-    state: initialState(traits) as State,
+    state: state as State,
     availability: 'AVAILABLE',
     health: 'NOMINAL',
     changeSource: 'UNKNOWN',
@@ -66,6 +68,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
   const before = new WeakMap<Command<Op>, State>();
   const device = deviceFunction<Op>(behaviour, after, {
     start(c) {
+      out.device?.(`Device interface: ${c.operation.toLowerCase()}`, c.operation, false);
       if (outstanding.includes(c.owner)) out.status(c.owner, { stage: 'EXECUTING', result: 'UNKNOWN' });
       before.set(c, fn.state);
       const moving = transitional(c.operation as Operation);
@@ -73,6 +76,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
       if (moving && !(c.operation === 'DEACTIVATE' && stopReached('DEACTIVATE', fn.state))) setState(moving, 'REQUEST', requesterOf(c.owner));
     },
     done(c, result) {
+      out.device?.(`Device interface: ${c.operation.toLowerCase()} ${result}`, c.operation, true);
       const op = c.owner;
       if (result === 'succeeds') {
         setState(outcome(op.operation, traits, fn.state), 'REQUEST', requesterOf(op));
@@ -118,6 +122,19 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
         }
       }
       settleStops();
+    },
+    /** The payload was replaced: every outstanding operation ends, and none is carried out on the replacement. */
+    retire(ending: Ending) {
+      for (const o of [...outstanding]) {
+        if (!outstanding.includes(o)) continue;
+        device.withdraw(o);
+        end(o, ending);
+      }
+    },
+    /** The state the function rests in: where a command still on the Device started from. */
+    resting(): State {
+      const running = device.running();
+      return running && transitional(running.operation as Operation) === fn.state ? before.get(running)! : fn.state;
     },
   };
 

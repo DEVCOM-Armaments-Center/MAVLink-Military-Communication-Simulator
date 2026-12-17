@@ -63,8 +63,10 @@ export function records() {
       const input = (r: Fields) => String(r.input ?? "").slice(0, n);
       return fields.some(differs) || differs('input_len') || !same(input(rec.request), input(repeat)) ? 'duplicate' : 'identical';
     },
-    /** Every record of the instance epoch ends with it (ticket 08's hot-swap and restart). */
-    clear: () => held.clear(),
+    /** Records end with their instance epoch, or all at a restart; `keep` names those that outlive it. */
+    clear(keep: (r: RequestRecord) => boolean = () => false) {
+      for (const r of [...held.values()]) if (!keep(r)) held.delete(r.key);
+    },
   };
 }
 

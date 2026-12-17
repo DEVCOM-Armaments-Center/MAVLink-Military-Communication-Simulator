@@ -9,6 +9,7 @@
       "name": "Payload Manager",
       "systemId": 1,
       "componentId": 25,
+      "sameEquipmentAcrossRestarts": true,
       "payloads": [
         {
           "payloadId": 1,

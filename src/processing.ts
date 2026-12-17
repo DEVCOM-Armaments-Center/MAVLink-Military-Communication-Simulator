@@ -12,7 +12,11 @@ export interface Context {
   componentId: number;
   nowMs: number;
   /** The function's current description and instance, or undefined when it does not exist. */
-  lookup(payloadId: number, functionId: number): { traits: Traits; instanceEpoch: bigint; descriptorRevision: number } | undefined;
+  lookup(payloadId: number, functionId: number): {
+    traits: Traits; instanceEpoch: bigint; descriptorRevision: number;
+    /** Whether the Payload Manager knows the payload was replaced since `epoch`. */
+    replacedSince?(epoch: bigint): boolean;
+  } | undefined;
   records: {
     find(request: Fields, nowMs: number): RequestRecord | undefined;
     add(request: Fields, stop: boolean, nowMs: number): RequestRecord | undefined;
@@ -66,9 +70,8 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   // 7. No such payload or function.
   if (!fn) return reject('INVALID_TARGET');
 
-  // 8. A generic stop acts on the current instance whatever epoch it names.
-  // shortcut: no payload is ever replaced yet, so no epoch is known retired; ticket 08 brings hot-swap and restart.
-  if (!stop && (r.instance_epoch === 0n || r.instance_epoch !== fn.instanceEpoch)) return reject('STALE_INSTANCE');
+  // 8. A generic stop acts on the current instance whatever epoch it names, unless the payload is known replaced since.
+  if (stop ? fn.replacedSince?.(r.instance_epoch as bigint) : r.instance_epoch === 0n || r.instance_epoch !== fn.instanceEpoch) return reject('STALE_INSTANCE');
 
   // 9. Freshness. A stop is rejected only when its lifetime has demonstrably ended.
   const valid = r.valid_for_msec as number;

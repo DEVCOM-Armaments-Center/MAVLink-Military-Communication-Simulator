@@ -36,6 +36,8 @@ export interface PayloadManagerDecl {
   systemId: number;
   componentId: number;
   payloads: PayloadDecl[];
+  /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
+  sameEquipmentAcrossRestarts?: boolean;
 }
 
 export interface PayloadDecl {
@@ -72,7 +74,22 @@ export interface Scenario {
   /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
   deviceBehaviours?: DeviceBehaviour[];
   checkpoints?: Checkpoint[];
+  /** Connector Faults, applied at virtual times. */
+  faults?: ConnectorFault[];
 }
+
+/**
+ * A Connector Fault. Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
+ * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message
+ * and everything its sender sends after it, so nothing is reordered (reordering is out of scope).
+ */
+export type ConnectorFault = { atMs: number } & (
+  | { fault: 'drop' | 'delay' | 'duplicate'; direction?: Direction; message?: string; fields?: Record<string, unknown>; count?: number; delayMs?: number }
+  | { fault: 'link-down' | 'link-up'; direction?: Direction }
+  | { fault: 'restart'; manager: string }
+  | { fault: 'hot-swap'; manager: string; payloadId: number }
+);
+export type Direction = 'uplink' | 'downlink' | 'both';
 
 /** An operator requests a generic operation, or resends an earlier request unchanged. */
 export type ClientAction = { atMs: number; client: string } & (
@@ -83,9 +100,10 @@ export type ClientAction = { atMs: number; client: string } & (
 /**
  * Checked in order: each one must be met at or after the log entry that met the one before.
  * `message` matches a logged message by name, parties and decoded field values;
- * `belief` matches part of a Client's belief after a log entry.
+ * `belief` matches part of a Client's belief after a log entry. A message checkpoint matches only
+ * delivered messages unless `lost`; with `absent` it is met when no later entry matches.
  */
 export type Checkpoint = { label: string } & (
-  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown> } }
+  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown>; lost?: boolean; absent?: boolean } }
   | { belief: { client: string; expect: Record<string, unknown> } }
 );

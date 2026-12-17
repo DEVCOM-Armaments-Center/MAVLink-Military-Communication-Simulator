@@ -36,7 +36,8 @@
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
         "componentId": { "$ref": "#/$defs/componentId" },
-        "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } }
+        "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+        "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." }
       }
     },
     "payload": {
@@ -154,8 +155,32 @@
         "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
-        "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }
+        "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } },
+        "faults": { "type": "array", "description": "Connector Faults, applied at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } }
       }
+    },
+    "direction": { "enum": ["uplink", "downlink", "both"], "description": "uplink: from a Client to the Payload Manager. downlink: the reverse. Default both." },
+    "connectorFault": {
+      "type": "object",
+      "description": "A Connector Fault at a virtual time. drop, delay and duplicate act on the next count messages that match; a delay holds the message and everything its sender sends after it, so nothing is reordered.",
+      "required": ["atMs", "fault"],
+      "additionalProperties": false,
+      "properties": {
+        "atMs": { "type": "integer", "minimum": 0 },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap"] },
+        "direction": { "$ref": "#/$defs/direction" },
+        "message": { "type": "string", "description": "Message name to match; any message when absent." },
+        "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
+        "count": { "type": "integer", "minimum": 1, "description": "How many matching messages; default 1." },
+        "delayMs": { "type": "integer", "minimum": 1, "description": "How long a delay holds the message; default 1000." },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, or whose payload is replaced." },
+        "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
+      },
+      "allOf": [
+        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap"] } } }, "then": { "required": ["manager"] } },
+        { "if": { "properties": { "fault": { "const": "hot-swap" } } }, "then": { "required": ["payloadId"] } },
+        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
+      ]
     },
     "builtInScenario": {
       "description": "A Scenario shipped in the scenarios folder, run against one Example.",
@@ -181,7 +206,9 @@
             "name": { "type": "string" },
             "from": { "$ref": "#/$defs/id" },
             "to": { "$ref": "#/$defs/id" },
-            "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." }
+            "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." },
+            "lost": { "type": "boolean", "description": "Match a message the Connector lost; otherwise only delivered ones match." },
+            "absent": { "type": "boolean", "description": "Met when no matching message comes after the checkpoint before, to the end of the run." }
           }
         },
         "belief": {

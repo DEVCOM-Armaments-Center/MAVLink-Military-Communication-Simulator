@@ -16,9 +16,15 @@ export function check(result: Result, checkpoints: Checkpoint[] = []): Checkpoin
     const at = result.log.findIndex((e, i) => {
       if (i < from) return false;
       if ('belief' in c) return matches(e.beliefs[c.belief.client], c.belief.expect);
-      const { name, from: sender, to, fields = {} } = c.message;
-      return e.name === name && (!sender || e.from === sender) && (!to || e.to.includes(to)) && matches(e.fields, fields);
+      const { name, from: sender, to, fields = {}, lost = false } = c.message;
+      return e.name === name && !!e.lost === lost && (!sender || e.from === sender) && (!to || e.to.includes(to)) && matches(e.fields, fields);
     });
+    // An absent message is met only once the run has ended without it; it moves nothing on.
+    if ('message' in c && c.message.absent) {
+      if (at < 0 && from !== Infinity) return { label: c.label, met: true, at: result.log.length - 1 };
+      from = Infinity;
+      return { label: c.label, met: false };
+    }
     if (at < 0) {
       from = Infinity; // everything after a missed checkpoint is missed too
       return { label: c.label, met: false };
@@ -30,7 +36,7 @@ export function check(result: Result, checkpoints: Checkpoint[] = []): Checkpoin
 }
 
 /** Whether `actual` has every value in `expected`, recursively. */
-function matches(actual: any, expected: any): boolean {
+export function matches(actual: any, expected: any): boolean {
   if (expected === null || typeof expected !== 'object') return actual === expected;
   return actual != null && typeof actual === 'object' && Object.entries(expected).every(([k, v]) => matches(actual[k], v));
 }

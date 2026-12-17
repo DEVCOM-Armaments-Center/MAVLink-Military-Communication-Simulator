@@ -23,14 +23,16 @@ export const RENEW_MS = 1000;
 const short = (prefix: string, name: string) => name.slice(prefix.length);
 
 export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehaviour[] = []): Party {
-  const managerEpoch = 1n; // first power-on; a restart (ticket 08) takes a new one
+  let managerEpoch = 1n; // first power-on; each restart takes the next
   let reportSequence = 0;
+  /** Restarting: silent, and deaf to requests, until it announces itself again. */
+  let down = false;
   let io: Io; // the manager's own Io, from start()
   const clock = () => ({ observation_time_usec: utcUsec(io.now), time_basis: mavlink20.PAYLOAD_TIME_BASIS_UNIX_UTC });
   const ids = { original_system_id: decl.systemId, original_component_id: decl.componentId };
 
   const heartbeat = () => {
-    io.send('HEARTBEAT', {
+    if (!down) io.send('HEARTBEAT', {
       // GP gives no HEARTBEAT type for a Payload Manager; the simulator uses ONBOARD_CONTROLLER.
       type: mavlink20.MAV_TYPE_ONBOARD_CONTROLLER, autopilot: mavlink20.MAV_AUTOPILOT_INVALID,
       system_status: mavlink20.MAV_STATE_ACTIVE,
@@ -47,7 +49,15 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       ...ids, ...answer,
     }, rule);
 
-  const instanceEpoch = 1n; // first instance of every payload; a hot-swap (ticket 08) takes a new one
+  // Each payload's instance epoch. Every new one, after a hot-swap or a restart, is greater than every earlier one.
+  const epochs = new Map(decl.payloads.map((p) => [p.payloadId, 1n]));
+  let lastEpoch = 1n;
+  /** Epochs retired by a hot-swap since the last restart, as `payload/epoch`. */
+  const retired = new Set<string>();
+  let restarted = false;
+  /** Whether the payload is known replaced since `epoch` (GP #stops, step 8 for a generic stop). */
+  const replacedSince = (payloadId: number, epoch: bigint) =>
+    epoch !== 0n && epoch !== epochs.get(payloadId) && (retired.has(`${payloadId}/${epoch}`) || (restarted && !decl.sameEquipmentAcrossRestarts));
   const descriptorRevision = 1;
   const records = recordStore();
 
@@ -63,7 +73,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   const payloadInfo = ({ p, f }: Fn, rule: Rule) =>
     io.send('PAYLOAD_INFO', {
-      ...clock(), instance_epoch: instanceEpoch, descriptor_revision: descriptorRevision,
+      ...clock(), instance_epoch: epochs.get(p.payloadId)!, descriptor_revision: descriptorRevision,
       capability_flags: f.capabilityFlags.reduce((bits, flag) => bits | enumValue(flag), 0),
       payload_id: p.payloadId, function_id: f.functionId, function_type: enumValue(f.type), ...ids,
       payload_category: enumValue(p.category), activation_pattern: enumValue(f.activationPattern),
@@ -74,7 +84,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const reportState = (fn: Fn, rule: Rule) => {
     const s = fn.ops.fn;
     io.send('PAYLOAD_STATE', {
-      ...clock(), instance_epoch: instanceEpoch, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
+      ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
       availability: s.availability, activation_state: s.state, health: s.health, data_quality: 'NOT_APPLICABLE',
       change_source: s.changeSource, change_requester_system_id: s.changeRequester.system, change_requester_component_id: s.changeRequester.component,
@@ -99,7 +109,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
     const r = op.request;
     const fields: Fields = {
-      result_time_usec: utcUsec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? instanceEpoch : 0n,
+      result_time_usec: utcUsec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? epochs.get(fn.p.payloadId)! : 0n,
       request_id: r.request_id, session_id: r.session_id, descriptor_revision: r.descriptor_revision,
       payload_id: r.payload_id, function_id: r.function_id, profile_version: r.profile_version,
       action_id: r.action_id, property_id: r.property_id, binding_id: r.binding_id,
@@ -125,7 +135,10 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const fn = find(request.payload_id as number, request.function_id as number);
     const verdict = processRequest(request, source, {
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
-      lookup: () => fn && { traits: fn.traits, instanceEpoch, descriptorRevision },
+      lookup: () => fn && {
+        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision,
+        replacedSince: (epoch) => replacedSince(fn.p.payloadId, epoch),
+      },
     });
     const op: Op = { request, operation: request.operation, source };
     switch (verdict.answer) {
@@ -145,16 +158,76 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     }
   };
 
+  /** Gives the function a fresh set of operations; those of the one before are cut off, whatever their Device still does. */
+  const connect = (fn: Fn, state?: State) => {
+    const ops = functionOperations(fn.traits, fn.behaviour, io.after, {
+      status: (op, e) => fn.ops === ops && status(fn, op, e),
+      changed: () => fn.ops === ops && changed(fn),
+      device: (name, operation, fromDevice) => fn.ops === ops
+        && io.device(name, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, operation }, RULES.device, fromDevice),
+    }, state);
+    fn.ops = ops;
+    fn.generation++; // ends the renewals of the one before
+    fn.seq = 0;
+    fn.kept = keptCurrent(ops.fn.state, fn.traits);
+    fn.renewUntil = fn.kept ? Infinity : -1;
+  };
+
+  /** The reporting process restarts: it keeps the Device's state, and loses its records, its rules and every outstanding request. */
+  const restart = () => {
+    managerEpoch++;
+    reportSequence = 0;
+    restarted = true;
+    down = true;
+    retired.clear();
+    records.clear();
+    for (const p of decl.payloads) epochs.set(p.payloadId, ++lastEpoch);
+    for (const fn of functions) {
+      const { health } = fn.ops.fn;
+      connect(fn, fn.ops.resting());
+      fn.ops.fn.health = health;
+    }
+    // shortcut: no stream rules to discard until ticket 07 brings MAV_CMD_SET_MESSAGE_INTERVAL.
+    io.after(STARTUP_MS, () => {
+      down = false;
+      catalogueStatus(RULES.restart);
+      for (const fn of functions) payloadInfo(fn, RULES.restart);
+      for (const fn of functions) reportState(fn, RULES.restart);
+    });
+  };
+
+  /** The Device replaces the payload: a new instance, in its initial state, and the old one's requests end. */
+  const hotSwap = (payloadId: number) => {
+    if (!epochs.has(payloadId)) return;
+    retired.add(`${payloadId}/${epochs.get(payloadId)}`);
+    epochs.set(payloadId, ++lastEpoch);
+    // A stop that carried epoch 0 keeps its record across replacements.
+    records.clear((r) => r.request.payload_id !== payloadId || (r.stop && r.request.instance_epoch === 0n));
+    io.device('Device interface: payload replaced', { payload_id: payloadId }, RULES.device, true);
+    const swapped = functions.filter((fn) => fn.p.payloadId === payloadId);
+    for (const fn of swapped) {
+      fn.ops.retire({ stage: 'FAILED', result: 'STALE_INSTANCE', rule: RULES.replaced });
+      connect(fn);
+    }
+    for (const fn of swapped) payloadInfo(fn, RULES.replaced);
+  };
+
   return {
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
+    fault(f) {
+      if (f.fault === 'restart') restart();
+      else if (f.fault === 'hot-swap') hotSwap(f.payloadId);
+    },
     start(own) {
       io = own;
       for (const fn of functions) {
-        fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn) });
-        fn.kept = keptCurrent(fn.ops.fn.state, fn.traits);
-        fn.renewUntil = fn.kept ? Infinity : -1;
+        connect(fn);
         for (const ev of fn.behaviour?.events ?? []) {
-          io.after(ev.atMs, () => fn.ops.event(short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
+          io.after(ev.atMs, () => {
+            const state = short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State;
+            io.device(`Device interface: ${state.toLowerCase()}`, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, change_source: ev.changeSource }, RULES.device, true);
+            fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource));
+          });
         }
       }
       io.after(STARTUP_MS, () => {
@@ -164,6 +237,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       });
     },
     receive(m) {
+      if (down) return;
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
       const { srcSystem, srcComponent } = m._header;
