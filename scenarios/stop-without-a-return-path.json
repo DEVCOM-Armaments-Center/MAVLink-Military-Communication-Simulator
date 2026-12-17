@@ -1,0 +1,31 @@
+{
+  "name": "Stop Without a Return Path",
+  "description": "The beam is ARMED when the downlink fails, and the Payload Manager then restarts; its new PAYLOAD_INFO and PAYLOAD_STATE are lost. Nothing comes back, so the Client tells its operator and offers the beam's DISARM, sent only when the operator chooses it, naming the old instance and descriptor. This manager keeps the beam on the same equipment across restarts, so the stop is carried out; its status is lost too. When the downlink returns, the Client adopts the new instance from a current DISARMED report while the DISARM is still unconfirmed; it then resends the DISARM unchanged and the record confirms it. Every party here has trusted UTC, so the stop is stamped UNIX_UTC, not UNKNOWN as in the specification.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stop-without-a-return-path",
+  "example": "laser-pointer",
+  "untilMs": 16000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 9000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "faults": [
+    { "atMs": 4000, "fault": "link-down", "direction": "downlink" },
+    { "atMs": 5000, "fault": "restart", "manager": "manager" },
+    { "atMs": 12000, "fault": "link-up", "direction": "downlink" }
+  ],
+  "checkpoints": [
+    { "label": "PAYLOAD_STATE shows the beam ARMED, instance 1", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "1", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "The downlink fails; requests still reach the manager", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
+    { "label": "The reporting process restarts", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "PAYLOAD_INFO of instance 2 is lost", "message": { "name": "PAYLOAD_INFO", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2" } } },
+    { "label": "PAYLOAD_STATE(instance 2, ARMED) is lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "Nothing comes back: the operator is told, and offered the beam's DISARM with instance 1 and descriptor 1", "belief": { "client": "gcs", "expect": { "1/25": { "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM", "instanceEpoch": "1", "descriptorRevision": 1 }] } } } } },
+    { "label": "The operator chooses: Client requests DISARM, naming instance 1 and descriptor 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "instance_epoch": "1", "descriptor_revision": 1 } } },
+    { "label": "The DISARM is carried out: same equipment across the restart", "message": { "name": "Device interface: disarm succeeds", "from": "manager-device" } },
+    { "label": "Its COMPLETED status is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
+    { "label": "The downlink returns", "message": { "name": "Connector Fault: link-up" } },
+    { "label": "PAYLOAD_STATE(instance 2, DISARMED) arrives", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
+    { "label": "Instance 2 adopted: DISARMED shown current, and the DISARM still unconfirmed", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "instanceEpoch": "2", "state": { "activationState": "DISARMED", "freshness": "current" } } }, "requests": { "3": { "operation": "DISARM", "stage": "SENT" } } } } } },
+    { "label": "Client resends the DISARM unchanged, and the record answers COMPLETED with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "name": "Payload Replaced During a Request",
+  "description": "The laser pointer is replaced while the beam's ARM runs and the pulse's ACTIVATE is on the Device, and a second ACTIVATE is on its way to the old instance. The first two end FAILED with STALE_INSTANCE and are never carried out on the replacement; the third is REJECTED with STALE_INSTANCE. The Client adopts the new instance from those statuses, rediscovers the payload, and moves nothing to it. The specification's requests 60 to 62 and epochs 40 and 41 are 2 to 4 and 1 and 2 here, and its function 3 is the pulse.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#payload-replaced-during-a-request",
+  "example": "laser-pointer",
+  "untilMs": 6000,
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 1, "functionId": 2, "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 3000, "outcome": "succeeds" } } }
+  ],
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 1100, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 },
+    { "atMs": 1497, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 }
+  ],
+  "faults": [{ "atMs": 1500, "fault": "hot-swap", "manager": "manager", "payloadId": 1 }],
+  "checkpoints": [
+    { "label": "The beam's ARM (request 2) is EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "The pulse's ACTIVATE (request 3) passed steps 1 to 12 and is on the Device", "message": { "name": "Device interface: activate", "from": "manager" } },
+    { "label": "The Device reports the payload replaced", "message": { "name": "Device interface: payload replaced", "from": "manager-device" } },
+    { "label": "Request 2 ends FAILED with STALE_INSTANCE, naming instance 2", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_FAILED", "result": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE", "current_instance_epoch": "2" } } },
+    { "label": "Request 3 ends FAILED with STALE_INSTANCE, naming instance 2", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_FAILED", "result": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE", "current_instance_epoch": "2" } } },
+    { "label": "Client queries PAYLOAD_INFO for the payload, all functions", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53100 (PAYLOAD_INFO)", "param2": 1, "param3": 0 } } },
+    { "label": "Request 4, which reached the manager after the swap, is REJECTED with STALE_INSTANCE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE", "current_instance_epoch": "2" } } },
+    { "label": "PAYLOAD_INFO describes function 1 of instance 2", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 1, "instance_epoch": "2" } } },
+    { "label": "PAYLOAD_INFO describes function 2 of instance 2", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 2, "instance_epoch": "2" } } },
+    { "label": "Client holds a new view of instance 2, with the replacement DISARMED, and every request ended", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "instanceEpoch": "2", "state": { "activationState": "DISARMED", "freshness": "current" } }, "1/2": { "instanceEpoch": "2" } }, "requests": { "2": { "stage": "FAILED", "result": "STALE_INSTANCE" }, "3": { "stage": "FAILED", "result": "STALE_INSTANCE" }, "4": { "stage": "REJECTED", "result": "STALE_INSTANCE" } } } } } },
+    { "label": "Nothing is moved to instance 2: no request names it", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "fields": { "instance_epoch": "2" }, "absent": true } }
+  ]
+}
