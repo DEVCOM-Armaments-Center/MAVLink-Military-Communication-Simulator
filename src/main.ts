@@ -35,6 +35,7 @@ const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
+const clockSelect = $('clock') as HTMLSelectElement;
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
 let scenario: Scenario;
@@ -45,6 +46,7 @@ let selected = -1;
 let playing = false;
 
 function load() {
+  clockSelect.value = examples.get(exampleSelect.value)!.payloadManagers[0].clock ?? 'monotonic';
   const options = [...scenarios.filter((s) => s.example === exampleSelect.value), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
@@ -53,8 +55,11 @@ function load() {
 
 function start(s: Scenario, at = 0) {
   scenario = s;
-  result = run(examples.get(exampleSelect.value)!, scenario);
-  checks = check(result, scenario.checkpoints);
+  // The visitor's choice of clock replaces the Example's; a built-in Scenario's checkpoints describe the Example as shipped.
+  const example = examples.get(exampleSelect.value)!;
+  const clock = clockSelect.value as 'trusted-utc' | 'monotonic';
+  result = run({ ...example, payloadManagers: example.payloadManagers.map((m) => ({ ...m, clock })) }, scenario);
+  checks = example.payloadManagers.every((m) => (m.clock ?? 'monotonic') === clock) ? check(result, scenario.checkpoints) : [];
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
     ...(scenario.rule ? [el('a', { href: scenario.rule, textContent: 'Specification sequence' })] : []),
@@ -135,7 +140,11 @@ function summary(e: LogEntry): string {
   if (e.name === 'COMMAND_ACK') return `COMMAND_ACK(${short(f.result)})`;
   if (e.name === 'PAYLOAD_CATALOGUE_STATUS') return `PAYLOAD_CATALOGUE_STATUS(${short(f.catalogue_state)}${f.request_id ? `, request=${f.request_id}` : ''})`;
   if (e.name === 'PAYLOAD_INFO') return `PAYLOAD_INFO(payload ${f.payload_id}, function ${f.function_id})`;
-  if (e.name === 'PAYLOAD_OPERATION_REQUEST') return `PAYLOAD_OPERATION_REQUEST(request=${f.request_id}, ${short(f.operation)}, function ${f.function_id})`;
+  if (e.name === 'PAYLOAD_OPERATION_REQUEST') {
+    const noBasis = f.time_basis === 'PAYLOAD_TIME_BASIS_UNKNOWN' ? ', time_basis=UNKNOWN' : '';
+    return `PAYLOAD_OPERATION_REQUEST(request=${f.request_id}, ${short(f.operation)}, function ${f.function_id}${noBasis})`;
+  }
+  if (e.name === 'TIMESYNC') return f.tc1 === '0' ? 'TIMESYNC(tc1=0, ts1=its own time)' : `TIMESYNC(tc1=${(Number(f.tc1) / 1e9).toFixed(3)} s, ts1 returned)`;
   if (e.name === 'PAYLOAD_OPERATION_STATUS') {
     const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
@@ -219,6 +228,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
     const body: Node[] = [el('h3', { textContent: c.name })];
     if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
     for (const [key, m] of managers) {
+      body.push(el('p', {}, `Time basis for manager ${key}: `, el('span', { className: `fresh ${m.time === 'no usable basis' ? 'missing' : 'current'}` }, m.time),
+        m.time === 'no usable basis' ? '. Its reports are of unknown age, and only a stop can be stamped.' : ''));
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
@@ -249,6 +260,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
 try {
   await mavlinkReady();
   exampleSelect.onchange = load;
+  clockSelect.onchange = () => start(scenario);
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
