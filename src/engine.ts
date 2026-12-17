@@ -4,7 +4,7 @@
 import { type Fields, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
 import { payloadManager } from './manager.ts';
-import type { Project, Scenario } from './project.ts';
+import type { ClientAction, Project, Scenario } from './project.ts';
 import type { Rule } from './rules.ts';
 
 export interface Result {
@@ -40,7 +40,10 @@ export interface Party {
   tx: any;
   start(io: Io): void;
   receive(message: any, io: Io): void;
-  belief?(): unknown;
+  /** Carries out an operator's action from the Scenario (Clients only). */
+  act?(action: ClientAction, io: Io): void;
+  /** What it believes at virtual time `nowMs` (Clients only). */
+  belief?(nowMs: number): unknown;
 }
 
 export interface Io {
@@ -53,7 +56,8 @@ export interface Io {
 const FRAME_MS = 5;
 
 export function run(project: Project, scenario: Scenario): Result {
-  const parties: Party[] = [...project.payloadManagers.map(payloadManager), ...project.clients.map(client)];
+  const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
+  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
@@ -64,7 +68,7 @@ export function run(project: Project, scenario: Scenario): Result {
   };
   const busyUntil = new Map<string, number>();
   const beliefs = () =>
-    Object.fromEntries(parties.filter((p) => p.belief).map((p) => [p.id, structuredClone(p.belief!())]));
+    Object.fromEntries(parties.filter((p) => p.belief).map((p) => [p.id, structuredClone(p.belief!(now))]));
 
   const io = (party: Party): Io => ({
     get now() {
@@ -89,6 +93,10 @@ export function run(project: Project, scenario: Scenario): Result {
   });
 
   for (const p of parties) p.start(io(p));
+  for (const a of scenario.actions ?? []) {
+    const party = parties.find((p) => p.id === a.client);
+    at(a.atMs, () => party?.act?.(a, io(party)));
+  }
   while (queue.length && queue[0].t <= scenario.untilMs) {
     const next = queue.shift()!;
     now = next.t;

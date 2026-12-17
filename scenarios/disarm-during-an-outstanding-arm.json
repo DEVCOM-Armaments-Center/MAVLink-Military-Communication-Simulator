@@ -1,0 +1,23 @@
+{
+  "name": "Disarm During an Outstanding Arm",
+  "description": "The operator disarms the beam while its ARM is still running. The DISARM is not refused because of the ARM, which ends PREEMPTED and names the stop's requester. The arming had already reached the device, which cannot abandon it, so PAYLOAD_STATE shows ARMED before DISARMED. The specification draws two Clients; here one Client sends both requests.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#disarm-during-an-outstanding-arm",
+  "example": "laser-pointer",
+  "untilMs": 5000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "Client requests ARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM" } } },
+    { "label": "Payload Manager answers EXECUTING once the device is arming", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "PAYLOAD_STATE shows ARMING, from the Client's request", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMING", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
+    { "label": "Client requests DISARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM" } } },
+    { "label": "The DISARM is ACCEPTED, not refused because of the ARM", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "The ARM ends CANCELLED with PREEMPTED, naming the stop's requester and a request as its cause", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_PREEMPTED", "preempting_system_id": 255, "preempting_component_id": 190, "preempting_change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
+    { "label": "The arming already on the device completes: PAYLOAD_STATE shows ARMED, from the ARM", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
+    { "label": "PAYLOAD_STATE then shows DISARMED", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
+    { "label": "Client believes the beam DISARMED, and the report current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
+    { "label": "Client holds the DISARM COMPLETED with SUCCESS, and the ARM preempted", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "CANCELLED", "result": "PREEMPTED", "preempting": "255/190 by REQUEST" }, "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+  ]
+}

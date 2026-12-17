@@ -1,0 +1,26 @@
+{
+  "name": "Continuous Operation",
+  "description": "The light is switched on and off. ACTIVATE completes once the light is on, DEACTIVATE once it is off, and PAYLOAD_STATE shows each change. The specification's diagram also streams measurements, which a Runtime-only Payload Manager cannot advertise.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#continuous-operation",
+  "example": "flashlight",
+  "untilMs": 18000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 4000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DEACTIVATE", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager reports the light INACTIVE", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_INACTIVE" } } },
+    { "label": "Client requests ACTIVATE, naming instance 1 and descriptor 1 from PAYLOAD_INFO", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "instance_epoch": "1", "descriptor_revision": 1, "session_id": 7 } } },
+    { "label": "Payload Manager answers ACCEPTED, to the Client", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED", "result": "PAYLOAD_OPERATION_RESULT_UNKNOWN", "target_system": 255, "target_component": 190 } } },
+    { "label": "PAYLOAD_STATE shows the light ACTIVE, changed by the Client's request", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVE", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255, "change_requester_component_id": 190 } } },
+    { "label": "ACTIVATE completes with SUCCESS once the light is on", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the light ACTIVE, and the report current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ACTIVE", "freshness": "current" } } } } } } },
+    { "label": "While ACTIVE, PAYLOAD_STATE is renewed with a 3 s validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVE", "valid_for_msec": 3000 } } },
+    { "label": "Client requests DEACTIVATE", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE" } } },
+    { "label": "Payload Manager answers EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "PAYLOAD_STATE shows DEACTIVATING", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DEACTIVATING" } } },
+    { "label": "DEACTIVATE completes with SUCCESS once the light is off", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the light INACTIVE, and the report current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "INACTIVE", "freshness": "current" } } } } } } },
+    { "label": "Renewals end three validity periods after the light left ACTIVE: the Client then believes INACTIVE, and the report stale", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "INACTIVE", "freshness": "stale" } } } } } } }
+  ]
+}

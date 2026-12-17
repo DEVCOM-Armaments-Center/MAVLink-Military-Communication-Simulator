@@ -1,0 +1,19 @@
+{
+  "name": "Indefinitely Repeatable Operation",
+  "description": "The pulse fires twice. Each ACTIVATE completes, the function returns to INACTIVE after each, and no resource report is expected.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#indefinitely-repeatable-operation",
+  "example": "laser-pointer",
+  "untilMs": 4000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 },
+    { "atMs": 2000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 }
+  ],
+  "checkpoints": [
+    { "label": "Client requests ACTIVATE of the pulse (function 2)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "function_id": 2, "request_id": 2 } } },
+    { "label": "The first ACTIVATE completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the pulse INACTIVE again, never COMPLETED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "INACTIVE", "freshness": "current" } } } } } } },
+    { "label": "Client requests ACTIVATE again, under a new request ID", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "function_id": 2, "request_id": 3 } } },
+    { "label": "The second ACTIVATE completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the pulse INACTIVE", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "INACTIVE" } } } } } } }
+  ]
+}

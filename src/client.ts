@@ -1,8 +1,12 @@
-// The Client's fixed protocol behaviour: discovery, and its belief about each function.
-import { display, endpoint } from './codec.ts';
+// The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
+// about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
+import { type Report, type StateBelief, observe, view } from './beliefs.ts';
+import { utcUsec } from './clock.ts';
+import { type Fields, display, endpoint, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
+import { traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
-import type { ClientDecl } from './project.ts';
+import type { ClientAction, ClientDecl } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { RULES } from './rules.ts';
 
@@ -11,22 +15,36 @@ export interface ManagerBelief {
   catalogue?: string;
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
+  /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
+  requests: Record<string, { operation: string; function: string; stage: string; result: string; preempting?: string }>;
 }
 export interface FunctionBelief {
   instanceEpoch: string;
+  descriptorRevision: number;
   payloadLabel: string;
   functionLabel: string;
   type: string;
   category: string;
   activationPattern: string;
   capabilityFlags: string;
+  /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
+  state?: ReturnType<typeof view>;
 }
+
+/** How long a request stays valid, from its stamp. */
+const VALID_FOR_MS = 5000;
+const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
+// The fields of the status key, besides the requester and responder.
+const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
 export function client(decl: ClientDecl): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
+  const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
   const SESSION = 7; // shortcut: one fixed session per run; restarts and multiple Clients (tickets 08, 11) need fresh ones
   let requestId = 0;
+  /** Every operation request sent, by request_id, so that a resend is identical. */
+  const sent = new Map<number, { to: string; fields: Fields }>();
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
     const [param2 = 0, param3 = 0, param4 = 0, param5 = 0] = params;
@@ -38,14 +56,42 @@ export function client(decl: ClientDecl): Party {
 
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
-    belief: () => belief,
+    belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
+      ...b,
+      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, { ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs) }])),
+    }])),
     start() {},
+    act(action: ClientAction, io) {
+      if ('resend' in action) {
+        const earlier = sent.get(action.resend);
+        if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
+        return;
+      }
+      // shortcut: the operator addresses the first manager the Client discovered; tickets 11 and 12 bring several.
+      const [key, b] = Object.entries(belief)[0] ?? [];
+      if (!b) return;
+      const fk = `${action.payloadId}/${action.functionId}`;
+      const f = b.functions[fk];
+      const [system, component] = key.split('/').map(Number);
+      const fields: Fields = {
+        request_time_usec: utcUsec(io.now), time_basis: 'UNIX_UTC', valid_for_msec: VALID_FOR_MS,
+        // A function not yet described still gets a request: a generic stop needs neither its instance nor its description.
+        instance_epoch: BigInt(f?.instanceEpoch ?? 0), descriptor_revision: f?.descriptorRevision ?? 0,
+        request_id: ++requestId, session_id: SESSION, payload_id: action.payloadId, function_id: action.functionId,
+        target_system: system, target_component: component, requester_system_id: decl.systemId, requester_component_id: decl.componentId,
+        operation: action.operation.replace('PAYLOAD_OPERATION_', ''),
+        profile_version: 0, action_id: 0, property_id: 0, binding_id: 0, input_len: 0, // a generic operation
+      };
+      sent.set(requestId, { to: key, fields });
+      b.requests[requestId] = { operation: fields.operation as string, function: fk, stage: 'SENT', result: 'UNKNOWN' };
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, RULES.request);
+    },
     receive(m, io) {
       const from = m._header;
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
       if (m._name === 'HEARTBEAT' && !known) {
-        belief[key] = { manifest: 'unknown', functions: {} };
+        belief[key] = { manifest: 'unknown', functions: {}, requests: {} };
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
       }
       if (!known) return;
@@ -59,12 +105,37 @@ export function client(decl: ClientDecl): Party {
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
           && m.session_id === SESSION && m.request_id === requestId;
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
-      } else if (m._name === 'PAYLOAD_INFO' && known.manifest === 'supported') {
-        known.functions[`${m.payload_id}/${m.function_id}`] = {
-          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
+      } else if (known.manifest !== 'supported') {
+        // Without a supported manifest digest the payload reports cannot be interpreted.
+      } else if (m._name === 'PAYLOAD_INFO') {
+        const fk = `${m.payload_id}/${m.function_id}`;
+        const isNew = !known.functions[fk];
+        known.functions[fk] = {
+          instanceEpoch: f.instance_epoch as string, descriptorRevision: m.descriptor_revision,
+          payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
           type: f.function_type as string, category: f.payload_category as string, activationPattern: f.activation_pattern as string,
           capabilityFlags: f.capability_flags as string,
         };
+        if (isNew) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE, [m.payload_id, m.function_id]);
+      } else if (m._name === 'PAYLOAD_STATE') {
+        const fk = `${m.payload_id}/${m.function_id}`;
+        const fn = known.functions[fk];
+        if (!fn) return; // shortcut: a report for a function not yet described is dropped; ticket 08 brings epoch adoption
+        const flags = fn.capabilityFlags === '0' ? [] : fn.capabilityFlags.split(' | ');
+        observe((states[`${key}/${fk}`] ??= {}), named(m) as Report, traitsOf(flags, fn.activationPattern));
+      } else if (m._name === 'PAYLOAD_OPERATION_STATUS') {
+        const s = named(m);
+        const mine = sent.get(m.request_id);
+        // Accepted only when the full status key matches the request; a final stage is never replaced.
+        if (!mine || mine.to !== key || s.requester_system_id !== decl.systemId || s.requester_component_id !== decl.componentId) return;
+        if (s.responder_system_id !== from.srcSystem || s.responder_component_id !== from.srcComponent) return;
+        if (STATUS_KEY.some((k) => s[k] !== mine.fields[k]) || s.requested_instance_epoch !== mine.fields.instance_epoch) return;
+        const r = known.requests[m.request_id];
+        if (FINAL.includes(r.stage)) return;
+        Object.assign(r, { stage: s.stage, result: s.result });
+        if (s.result === 'PREEMPTED') {
+          r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
+        }
       }
     },
   };

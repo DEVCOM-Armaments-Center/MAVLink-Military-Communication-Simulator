@@ -1,0 +1,22 @@
+{
+  "name": "Requests Checked and Repeated",
+  "description": "The operator tries to switch the beam on before arming it, arms it, resends the same ARM, and asks to arm it again. The Payload Manager refuses the first with WRONG_STATE, answers the resend from its record without arming twice, and completes the second ARM with SUCCESS because the beam is already ARMED.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#repeated-requests-and-records",
+  "example": "laser-pointer",
+  "untilMs": 6000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 2000, "client": "gcs", "resend": 3 },
+    { "atMs": 4500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "ACTIVATE of a DISARMED beam is REJECTED with WRONG_STATE: no request arms and activates it in one step", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_WRONG_STATE" } } },
+    { "label": "ARM (request 3) is ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "Client resends request 3 unchanged", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_ARM" } } },
+    { "label": "The resend is answered from the record with the current stage, EXECUTING, and does not run again", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "Request 3 completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "A new ARM (request 4) of the ARMED beam completes with SUCCESS and changes nothing", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the beam ARMED, and holds each request's outcome", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } }, "requests": { "2": { "stage": "REJECTED", "result": "WRONG_STATE" }, "3": { "stage": "COMPLETED" }, "4": { "stage": "COMPLETED" } } } } } }
+  ]
+}

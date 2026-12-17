@@ -1,0 +1,185 @@
+// One function's operations at the Payload Manager: step 13 of the processing order, stops
+// (preemption, joining, completion), and the Device's answers and events moving the lifecycle.
+// GP #operations, #stops, #lifecycle-preconditions.
+import type { Fields } from './codec.ts';
+import { type Command, deviceFunction } from './device.ts';
+import {
+  type Operation, type State, type Stop, type Traits,
+  conflicts, initialState, outcome, precondition, stopReached, transitional, undoes, undone,
+} from './lifecycle.ts';
+import type { DeviceBehaviour, DeviceOutcome } from './project.ts';
+import type { RequestRecord } from './records.ts';
+import { type Rule, RULES } from './rules.ts';
+
+/** One accepted or answered request. */
+export interface Op {
+  request: Fields;
+  operation: Operation;
+  source: { system: number; component: number };
+  record?: RequestRecord;
+  stop?: Stop;
+  /** The stop this one joined, or the disarm that ran past it. */
+  joined?: Op;
+}
+
+export interface Ending {
+  stage: string;
+  result: string;
+  /** For PREEMPTED: the stop's requester (0/0 for another change) and the cause. */
+  preempting?: { system: number; component: number; source: string };
+  rule?: Rule;
+}
+
+export interface Outputs {
+  status(op: Op, ending: Ending): void;
+  /** The function's lifecycle changed; report it. */
+  changed(): void;
+}
+
+const requesterOf = (op: Op) => ({ system: op.request.requester_system_id as number, component: op.request.requester_component_id as number });
+
+export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | undefined, after: (ms: number, action: () => void) => void, out: Outputs) {
+  const fn = {
+    state: initialState(traits) as State,
+    availability: 'AVAILABLE',
+    health: 'NOMINAL',
+    changeSource: 'UNKNOWN',
+    changeRequester: { system: 0, component: 0 },
+  };
+  /** Operations not yet at a final stage, in order of acceptance. */
+  const outstanding: Op[] = [];
+
+  const setState = (state: State, source: string, requester = { system: 0, component: 0 }) => {
+    if (state === fn.state && source === fn.changeSource && requester.system === fn.changeRequester.system) return;
+    Object.assign(fn, { state, changeSource: source, changeRequester: requester });
+    out.changed();
+  };
+  const end = (op: Op, ending: Ending) => {
+    outstanding.splice(outstanding.indexOf(op), 1);
+    out.status(op, ending);
+    // Stops that joined this one end with it, unless they already have what they asked for.
+    for (const j of outstanding.filter((o) => o.joined === op)) end(j, stopReached(j.stop!, fn.state) ? SUCCESS : ending);
+  };
+  const SUCCESS = { stage: 'COMPLETED', result: 'SUCCESS' };
+
+  /** The state each Device command started from, restored when it fails. */
+  const before = new WeakMap<Command<Op>, State>();
+  const device = deviceFunction<Op>(behaviour, after, {
+    start(c) {
+      if (outstanding.includes(c.owner)) out.status(c.owner, { stage: 'EXECUTING', result: 'UNKNOWN' });
+      before.set(c, fn.state);
+      const moving = transitional(c.operation as Operation);
+      // A deactivate of a function that is not active moves nothing.
+      if (moving && !(c.operation === 'DEACTIVATE' && stopReached('DEACTIVATE', fn.state))) setState(moving, 'REQUEST', requesterOf(c.owner));
+    },
+    done(c, result) {
+      const op = c.owner;
+      if (result === 'succeeds') {
+        setState(outcome(op.operation, traits, fn.state), 'REQUEST', requesterOf(op));
+        if (outstanding.includes(op) && !op.stop) end(op, SUCCESS);
+      } else {
+        // After a failure the function reports the state actually observed: where it was before.
+        if (result === 'faults') fn.health = 'FAULT';
+        setState(before.get(c)!, 'REQUEST', requesterOf(op));
+        if (outstanding.includes(op)) end(op, { stage: 'FAILED', result: failure(result, !!op.stop) });
+      }
+      settleStops();
+    },
+  });
+
+  /** An outstanding stop completes once the function is in the state it asks for, unless something on the device could still undo it. */
+  function settleStops() {
+    const running = device.running();
+    for (const s of outstanding.filter((o) => o.stop && !o.joined)) {
+      const undoable = running && running.owner !== s && undoes(s.stop!, running.operation as Operation);
+      if (stopReached(s.stop!, fn.state) && !undoable) end(s, SUCCESS);
+    }
+  }
+
+  return {
+    fn,
+    /** Step 13 and what follows, for a request that passed steps 1 to 12. */
+    request(op: Op) {
+      return op.stop ? stop(op) : operate(op);
+    },
+    /** A Device event: the function changes by itself, by an outside input, or by policy. */
+    event(state: State, source: string) {
+      if (state === fn.state) return;
+      setState(state, source);
+      const cause = { stage: 'CANCELLED', result: 'PREEMPTED', preempting: { system: 0, component: 0, source } };
+      for (const o of [...outstanding]) {
+        if (!outstanding.includes(o)) continue;
+        if (!o.stop) {
+          device.withdraw(o);
+          end(o, cause); // ended by a change it did not make
+        } else if (!o.joined && undone(o.stop, state)) {
+          device.withdraw(o);
+          end(o, cause); // the Payload Manager cannot override a change that undoes the stop
+        }
+      }
+      settleStops();
+    },
+  };
+
+  function counted(): State {
+    // An operation counts from its acceptance, whatever the last report shows.
+    for (const o of outstanding) {
+      const t = transitional(o.operation);
+      if (t) return t;
+    }
+    return fn.state;
+  }
+
+  function operate(op: Op) {
+    const pre = precondition(op.operation, counted(), traits, outstanding.length > 0);
+    if (pre === 'already') return out.status(op, { ...SUCCESS, rule: RULES.lifecycle }); // already in that state: nothing changes
+    if (pre === 'wrong-state') return out.status(op, { stage: 'REJECTED', result: 'WRONG_STATE' });
+    if (fn.availability === 'NOT_PRESENT' || fn.availability === 'UNAVAILABLE') return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' });
+    if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' }); // busy
+    // shortcut: no health, resource or inhibition policy refuses an operation; tickets 09, 10 and 15 bring them.
+    accept(op);
+    device.send(op.operation, op);
+  }
+
+  function accept(op: Op) {
+    outstanding.push(op);
+    out.status(op, { stage: 'ACCEPTED', result: 'UNKNOWN' });
+  }
+
+  function stop(op: Op) {
+    const kind = op.stop!;
+    const running = device.running();
+    const undoable = !!running && undoes(kind, running.operation as Operation);
+    // Already in the state it asks for: SUCCESS on arrival.
+    if (stopReached(kind, counted()) && !undoable) return out.status(op, { ...SUCCESS, rule: RULES.lifecycle });
+
+    // A stop joins an outstanding stop with the same or a stronger effect.
+    const stronger = outstanding.find((o) => o.stop && !o.joined && (o.stop === kind || o.stop === 'DISARM'));
+    if (stronger) {
+      op.joined = stronger;
+      return accept(op);
+    }
+
+    // It ends every outstanding operation it conflicts with, whoever sent it.
+    const by = { ...requesterOf(op), source: 'REQUEST' };
+    const others = [...outstanding];
+    accept(op);
+    for (const o of others) {
+      if (o.stop) {
+        // A disarm runs past an outstanding deactivate, which then ends with it.
+        if (kind === 'DISARM') device.withdraw(o);
+        o.joined = op;
+        continue;
+      }
+      if (!conflicts(kind, o.operation)) continue;
+      // A discrete activation already on the device cannot be stopped (a Runtime-only manager declares nothing cancellable).
+      const discreteOnDevice = o.operation === 'ACTIVATE' && traits.pattern !== 'CONTINUOUS' && running?.owner === o;
+      if (discreteOnDevice) continue;
+      device.withdraw(o);
+      end(o, { stage: 'CANCELLED', result: 'PREEMPTED', preempting: by });
+    }
+    device.send(kind, op); // an accepted stop is always attempted on the device
+  }
+}
+
+const failure = (o: DeviceOutcome, stop: boolean) => (o === 'faults' ? 'FAULT' : stop ? 'UNAVAILABLE' : 'FAILED');

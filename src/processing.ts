@@ -1,0 +1,93 @@
+// The Payload Manager's processing order for PAYLOAD_OPERATION_REQUEST, steps 1 to 12.
+// Step 13, the function's condition, belongs to the operations it checks (operations.ts).
+// GP #processing-order, with the stop exceptions of GP #stops.
+import { TOLERANCE_MS, msOfUtc } from './clock.ts';
+import type { Fields } from './codec.ts';
+import { type Operation, type Stop, type Traits, stopOf } from './lifecycle.ts';
+import type { RequestRecord } from './records.ts';
+
+/** What the processing order needs to know about the manager and its functions. */
+export interface Context {
+  systemId: number;
+  componentId: number;
+  nowMs: number;
+  /** The function's current description and instance, or undefined when it does not exist. */
+  lookup(payloadId: number, functionId: number): { traits: Traits; instanceEpoch: bigint; descriptorRevision: number } | undefined;
+  records: {
+    find(request: Fields, nowMs: number): RequestRecord | undefined;
+    add(request: Fields, stop: boolean, nowMs: number): RequestRecord | undefined;
+  };
+}
+
+export type Verdict =
+  | { answer: 'ignore' } // steps 1 to 3: no status at all
+  | { answer: 'repeat'; record: RequestRecord } // step 4: answered from the record
+  | { answer: 'reject'; result: string; record?: RequestRecord } // steps 4 to 12: REJECTED
+  | { answer: 'check-condition'; stop?: Stop; record?: RequestRecord }; // passed 1 to 12; a stop without room has no record
+
+const GENERIC: Record<string, string> = { ARM: 'ARM', DISARM: 'DISARM', ACTIVATE: 'ACTIVATE', DEACTIVATE: 'DEACTIVATE', RESET: 'RESET', RUN_SELF_TEST: 'SELF_TEST' };
+
+/**
+ * `r` holds the request's raw values with `operation` and `time_basis` as short enum names;
+ * `source` is its packet source.
+ */
+export function processRequest(r: Fields & { operation: Operation; time_basis: string }, source: { system: number; component: number }, ctx: Context): Verdict {
+  // 1. Addressed to another Payload Manager.
+  if (r.target_system !== ctx.systemId || r.target_component !== ctx.componentId) return { answer: 'ignore' };
+  // 2. Requester IDs differ from the packet source. shortcut: no trusted Gateways and no signing (out of scope).
+  if (r.requester_system_id !== source.system || r.requester_component_id !== source.component) return { answer: 'ignore' };
+  // 3. Nothing a status could be matched to.
+  if (!r.requester_system_id || !r.requester_component_id || !r.session_id) return { answer: 'ignore' };
+
+  // Classified against the current description before step 4.
+  const fn = ctx.lookup(r.payload_id as number, r.function_id as number);
+  const stop = stopOf(r.operation, fn?.traits);
+
+  // 4. A repeat is answered from its record; a request with no room is not recorded.
+  const recorded = ctx.records.find(r, ctx.nowMs);
+  if (recorded) return { answer: 'repeat', record: recorded };
+  const record = ctx.records.add(r, !!stop, ctx.nowMs);
+  if (!record && !stop) return { answer: 'reject', result: 'TEMPORARILY_REJECTED' };
+  const reject = (result: string): Verdict => ({ answer: 'reject', result, record });
+
+  // 5. Authorisation and operator control. shortcut: every requester is authorised and in control; ticket 13 brings NOT_IN_CONTROL.
+
+  // 6. Structurally invalid.
+  if (r.operation === 'NONE' || !(r.operation in GENERIC || r.operation === 'PROFILE')) return reject('UNSUPPORTED');
+  if (!r.payload_id || !r.function_id) return reject('INVALID_TARGET');
+  if (r.operation === 'PROFILE') {
+    if (!r.action_id === !r.property_id || !r.binding_id) return reject('UNKNOWN_ACTION');
+    if ((r.input_len as number) > 64) return reject('INVALID_INPUT');
+  } else {
+    if (r.profile_version || r.action_id || r.property_id || r.binding_id) return reject('UNKNOWN_ACTION');
+    if (r.input_len) return reject('INVALID_INPUT');
+  }
+
+  // 7. No such payload or function.
+  if (!fn) return reject('INVALID_TARGET');
+
+  // 8. A generic stop acts on the current instance whatever epoch it names.
+  // shortcut: no payload is ever replaced yet, so no epoch is known retired; ticket 08 brings hot-swap and restart.
+  if (!stop && (r.instance_epoch === 0n || r.instance_epoch !== fn.instanceEpoch)) return reject('STALE_INSTANCE');
+
+  // 9. Freshness. A stop is rejected only when its lifetime has demonstrably ended.
+  const valid = r.valid_for_msec as number;
+  const lifetime = Math.min(valid, 60000);
+  const evaluable = r.time_basis === 'UNIX_UTC' && r.request_time_usec !== 0n; // trusted UTC on both sides
+  const stampedMs = evaluable ? msOfUtc(r.request_time_usec as bigint) : NaN;
+  if (stop) {
+    if (!valid || (evaluable && stampedMs <= ctx.nowMs + TOLERANCE_MS && ctx.nowMs > stampedMs + lifetime)) return reject('EXPIRED');
+  } else if (!evaluable || !valid || valid > 60000 || stampedMs > ctx.nowMs + TOLERANCE_MS || ctx.nowMs > stampedMs + valid) {
+    return reject('EXPIRED');
+  }
+
+  // 10. The description the requester read. Not checked for a generic stop.
+  if (!stop && r.descriptor_revision !== fn.descriptorRevision) return reject('PROFILE_MISMATCH');
+
+  // 11. A generic operation the function does not advertise; a Runtime-only Payload Manager binds no profile.
+  if (r.operation === 'PROFILE') return reject('UNKNOWN_ACTION');
+  if (!fn.traits.flags.has(GENERIC[r.operation])) return reject('UNSUPPORTED');
+
+  // 12. Profile input: no profile, so nothing to validate.
+  return { answer: 'check-condition', stop, record };
+}

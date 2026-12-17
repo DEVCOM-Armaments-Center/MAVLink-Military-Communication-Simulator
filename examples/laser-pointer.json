@@ -1,0 +1,54 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Laser pointer",
+  "description": "A Runtime-only Payload Manager presenting a laser pointer: a beam that is armed before it is switched on, and a pulse that fires once per activation.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 1,
+          "label": "Laser pointer",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Beam",
+              "type": "PAYLOAD_FUNCTION_TYPE_LASER_POINTER",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            },
+            {
+              "functionId": 2,
+              "label": "Pulse",
+              "type": "PAYLOAD_FUNCTION_TYPE_LASER_POINTER",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
+  "connector": { "kind": "direct" },
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 1,
+      "operations": {
+        "PAYLOAD_OPERATION_ARM": { "durationMs": 2000, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DISARM": { "durationMs": 300, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 200, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DEACTIVATE": { "durationMs": 200, "outcome": "succeeds" }
+      }
+    },
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 2,
+      "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 100, "outcome": "succeeds" } }
+    }
+  ]
+}

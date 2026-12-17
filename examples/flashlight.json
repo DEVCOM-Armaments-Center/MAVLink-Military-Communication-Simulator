@@ -1,6 +1,6 @@
 {
   "$schema": "../project.schema.json",
-  "version": 1,
+  "version": 2,
   "name": "Flashlight",
   "description": "A Runtime-only Payload Manager presenting one light that is switched on and off.",
   "payloadManagers": [
@@ -28,5 +28,14 @@
     }
   ],
   "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
-  "connector": { "kind": "direct" }
+  "connector": { "kind": "direct" },
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 1,
+      "operations": {
+        "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 500, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DEACTIVATE": { "durationMs": 500, "outcome": "succeeds" }
+      }
+    }
+  ]
 }

@@ -1,13 +1,32 @@
-// The Project and Scenario documents (project.schema.json, version 1). The Project JSON
+// The Project and Scenario documents (project.schema.json, version 2). The Project JSON
 // is the only contract between the editors and the engine.
 
 export interface Project {
-  version: 1;
+  version: 2;
   name: string;
   description?: string;
   payloadManagers: PayloadManagerDecl[];
   clients: ClientDecl[];
   connector: { kind: 'direct' };
+  deviceBehaviours?: DeviceBehaviour[];
+}
+
+/** How the Device behind one function answers each operation, and what it does by itself. */
+export interface DeviceBehaviour {
+  manager: string;
+  payloadId: number;
+  functionId: number;
+  /** Keyed by PAYLOAD_OPERATION entry name. An operation not listed takes 500 ms and succeeds. */
+  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome }>;
+  events?: DeviceEvent[];
+}
+export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
+
+/** The function changes state without a request, at a virtual time. */
+export interface DeviceEvent {
+  atMs: number;
+  activationState: string; // PAYLOAD_ACTIVATION_STATE entry name
+  changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
 }
 
 /** A Payload Manager described by its runtime declarations: a Runtime-only Payload Manager. */
@@ -48,8 +67,18 @@ export interface Scenario {
   rule?: string;
   /** Virtual time at which the run ends, in milliseconds. */
   untilMs: number;
+  /** What each Client's operator does, at virtual times. */
+  actions?: ClientAction[];
+  /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
+  deviceBehaviours?: DeviceBehaviour[];
   checkpoints?: Checkpoint[];
 }
+
+/** An operator requests a generic operation, or resends an earlier request unchanged. */
+export type ClientAction = { atMs: number; client: string } & (
+  | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
+  | { resend: number } // request_id
+);
 
 /**
  * Checked in order: each one must be met at or after the log entry that met the one before.

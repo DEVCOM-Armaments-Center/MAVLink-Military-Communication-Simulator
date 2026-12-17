@@ -1,79 +1,201 @@
 // The Payload Manager's fixed protocol behaviour. A Project only declares what it presents;
-// every manager here is a Runtime-only Payload Manager.
-import { endpoint, enumValue } from './codec.ts';
+// every manager here is a Runtime-only Payload Manager. The rules live in their own modules:
+// processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
+// (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
+import { REPORT_UNCERTAINTY_USEC, utcUsec } from './clock.ts';
+import { type Fields, endpoint, enumValue, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
+import { type State, keptCurrent, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
-import type { PayloadManagerDecl } from './project.ts';
+import { type Ending, type Op, functionOperations } from './operations.ts';
+import { processRequest } from './processing.ts';
+import type { DeviceBehaviour, PayloadManagerDecl } from './project.ts';
+import { records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { type Rule, RULES } from './rules.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
+/** PAYLOAD_STATE validity, and its renewal at intervals of at most half of it, as GP's Non-Safe State Kept Current draws them. */
+export const VALID_MS = 3000;
+export const RENEW_MS = 1000;
 
-export function payloadManager(decl: PayloadManagerDecl): Party {
+const short = (prefix: string, name: string) => name.slice(prefix.length);
+
+export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehaviour[] = []): Party {
   const managerEpoch = 1n; // first power-on; a restart (ticket 08) takes a new one
   let reportSequence = 0;
-  // Microseconds since power-on, the monotonic clock its reports are stamped with.
-  const clock = (io: Io) => ({ observation_time_usec: BigInt(io.now) * 1000n, time_basis: mavlink20.PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC });
+  let io: Io; // the manager's own Io, from start()
+  const clock = () => ({ observation_time_usec: utcUsec(io.now), time_basis: mavlink20.PAYLOAD_TIME_BASIS_UNIX_UTC });
+  const ids = { original_system_id: decl.systemId, original_component_id: decl.componentId };
 
-  const heartbeat = (io: Io) => {
+  const heartbeat = () => {
     io.send('HEARTBEAT', {
       // GP gives no HEARTBEAT type for a Payload Manager; the simulator uses ONBOARD_CONTROLLER.
       type: mavlink20.MAV_TYPE_ONBOARD_CONTROLLER, autopilot: mavlink20.MAV_AUTOPILOT_INVALID,
       system_status: mavlink20.MAV_STATE_ACTIVE,
     }, RULES.heartbeat);
-    io.after(1000, () => heartbeat(io));
+    io.after(1000, heartbeat);
   };
 
   /** Unsolicited when `answer` is absent: then broadcast with zero correlation fields. */
-  const catalogueStatus = (io: Io, rule: Rule, answer: Record<string, number> = {}) =>
+  const catalogueStatus = (rule: Rule, answer: Record<string, number> = {}) =>
     io.send('PAYLOAD_CATALOGUE_STATUS', {
-      ...clock(io), manager_epoch: managerEpoch, report_sequence: ++reportSequence,
+      ...clock(), manager_epoch: managerEpoch, report_sequence: ++reportSequence,
       catalogue_state: mavlink20.PAYLOAD_CATALOGUE_STATE_UNAVAILABLE, definition_manifest_sha256: hexBytes(MANIFEST_SHA256),
       catalogue_revision: 0, catalogue_file_crc: 0, payload_count: UNKNOWN_COUNT, function_count: UNKNOWN_COUNT,
-      original_system_id: decl.systemId, original_component_id: decl.componentId, ...answer,
+      ...ids, ...answer,
     }, rule);
 
-  const functions = decl.payloads.flatMap((p) => p.functions.map((f) => ({ p, f })));
   const instanceEpoch = 1n; // first instance of every payload; a hot-swap (ticket 08) takes a new one
-  const payloadInfo = (io: Io, { p, f }: (typeof functions)[number], rule: Rule) =>
+  const descriptorRevision = 1;
+  const records = recordStore();
+
+  // Each function: its declaration, its operations (from start()), and its PAYLOAD_STATE renewal.
+  const functions = decl.payloads.flatMap((p) => p.functions.map((f) => ({
+    p, f, traits: traitsOf(f.capabilityFlags, f.activationPattern),
+    behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
+    ops: undefined as unknown as ReturnType<typeof functionOperations>,
+    seq: 0, generation: 0, renewUntil: -1, kept: false,
+  })));
+  type Fn = (typeof functions)[number];
+  const find = (payloadId: number, functionId: number) => functions.find(({ p, f }) => p.payloadId === payloadId && f.functionId === functionId);
+
+  const payloadInfo = ({ p, f }: Fn, rule: Rule) =>
     io.send('PAYLOAD_INFO', {
-      ...clock(io), instance_epoch: instanceEpoch, descriptor_revision: 1,
+      ...clock(), instance_epoch: instanceEpoch, descriptor_revision: descriptorRevision,
       capability_flags: f.capabilityFlags.reduce((bits, flag) => bits | enumValue(flag), 0),
-      payload_id: p.payloadId, function_id: f.functionId, function_type: enumValue(f.type),
-      original_system_id: decl.systemId, original_component_id: decl.componentId,
+      payload_id: p.payloadId, function_id: f.functionId, function_type: enumValue(f.type), ...ids,
       payload_category: enumValue(p.category), activation_pattern: enumValue(f.activationPattern),
       payload_label: p.label, function_label: f.label,
     }, rule);
 
+  /** One new PAYLOAD_STATE observation, renewed while the rules keep it current. */
+  const reportState = (fn: Fn, rule: Rule) => {
+    const s = fn.ops.fn;
+    io.send('PAYLOAD_STATE', {
+      ...clock(), instance_epoch: instanceEpoch, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
+      time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
+      availability: s.availability, activation_state: s.state, health: s.health, data_quality: 'NOT_APPLICABLE',
+      change_source: s.changeSource, change_requester_system_id: s.changeRequester.system, change_requester_component_id: s.changeRequester.component,
+      // shortcut: a self-activating function reports UNKNOWN; ticket 10 brings its self_activation.
+      self_activation: fn.traits.flags.has('SELF_ACTIVATING') ? 'UNKNOWN' : 'DISABLED',
+    }, rule);
+    const generation = ++fn.generation;
+    io.after(RENEW_MS, () => {
+      // shortcut: renewals share the Connector with everything else; ticket 07 brings the reserve and budgets.
+      if (fn.generation === generation && io.now <= fn.renewUntil) reportState(fn, RULES.renewal);
+    });
+  };
+  /** A lifecycle change: renewed while kept current, then for three validity periods after leaving. */
+  const changed = (fn: Fn) => {
+    const kept = keptCurrent(fn.ops.fn.state, fn.traits);
+    if (kept) fn.renewUntil = Infinity;
+    else if (fn.kept || io.now < fn.renewUntil) fn.renewUntil = io.now + 3 * VALID_MS;
+    fn.kept = kept;
+    reportState(fn, RULES.stateChange);
+  };
+
+  const status = (fn: Fn | undefined, op: Op, e: Ending) => {
+    const r = op.request;
+    const fields: Fields = {
+      result_time_usec: utcUsec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? instanceEpoch : 0n,
+      request_id: r.request_id, session_id: r.session_id, descriptor_revision: r.descriptor_revision,
+      payload_id: r.payload_id, function_id: r.function_id, profile_version: r.profile_version,
+      action_id: r.action_id, property_id: r.property_id, binding_id: r.binding_id,
+      responder_system_id: decl.systemId, responder_component_id: decl.componentId, time_basis: 'UNIX_UTC',
+      operation: r.operation, stage: e.stage, result: e.result, progress_pct: 255,
+      requester_system_id: r.requester_system_id, requester_component_id: r.requester_component_id,
+      preempting_system_id: e.preempting?.system ?? 0, preempting_component_id: e.preempting?.component ?? 0,
+      preempting_change_source: e.preempting?.source ?? 'UNKNOWN',
+    };
+    if (op.record) {
+      op.record.status = fields;
+      if (!['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(e.stage)) op.record.finalMs ??= io.now;
+    }
+    send(fields, op.source, e.rule ?? ruleFor(e, op));
+  };
+  /** A status goes to the packet source of the request it answers. */
+  const send = (fields: Fields, to: Op['source'], rule: Rule) =>
+    io.send('PAYLOAD_OPERATION_STATUS', { ...fields, target_system: to.system, target_component: to.component }, rule);
+
+  const operationRequest = (m: any) => {
+    const request = named(m) as Fields & { operation: any; time_basis: string };
+    const source = { system: m._header.srcSystem, component: m._header.srcComponent };
+    const fn = find(request.payload_id as number, request.function_id as number);
+    const verdict = processRequest(request, source, {
+      systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
+      lookup: () => fn && { traits: fn.traits, instanceEpoch, descriptorRevision },
+    });
+    const op: Op = { request, operation: request.operation, source };
+    switch (verdict.answer) {
+      case 'ignore': return;
+      case 'repeat': {
+        const rec = verdict.record;
+        const how = records.compare(rec, request);
+        // An identical repeat gets the recorded status, with its recorded time; anything else is answered under its own key.
+        if (how === 'identical') return send(rec.status!, source, RULES.repeat);
+        const e = how === 'profile-mismatch' ? { stage: 'REJECTED', result: 'PROFILE_MISMATCH' } : { stage: 'UNKNOWN', result: 'DUPLICATE' };
+        return status(fn, op, { ...e, rule: RULES.repeat });
+      }
+      case 'reject':
+        return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result });
+      case 'check-condition':
+        return fn!.ops.request({ ...op, record: verdict.record, stop: verdict.stop });
+    }
+  };
+
   return {
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
-    start: (io) => io.after(STARTUP_MS, () => {
-      heartbeat(io);
-      catalogueStatus(io, RULES.announce);
-      for (const fn of functions) payloadInfo(io, fn, RULES.announce);
-    }),
-    receive(m, io) {
+    start(own) {
+      io = own;
+      for (const fn of functions) {
+        fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn) });
+        fn.kept = keptCurrent(fn.ops.fn.state, fn.traits);
+        fn.renewUntil = fn.kept ? Infinity : -1;
+        for (const ev of fn.behaviour?.events ?? []) {
+          io.after(ev.atMs, () => fn.ops.event(short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
+        }
+      }
+      io.after(STARTUP_MS, () => {
+        heartbeat();
+        catalogueStatus(RULES.announce);
+        for (const fn of functions) payloadInfo(fn, RULES.announce);
+      });
+    },
+    receive(m) {
+      if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
       const { srcSystem, srcComponent } = m._header;
       const ack = (result: number, rule: Rule) =>
         io.send('COMMAND_ACK', { command: m.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
+      // shortcut: selectors are not yet checked for DENIED or FAILED; ticket 07 brings the full Command Results table.
+      const matches = functions.filter(({ p, f }) => (!m.param2 || m.param2 === p.payloadId) && (!m.param3 || m.param3 === f.functionId));
       if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS) {
         ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        catalogueStatus(io, RULES.catalogueStatus, {
+        catalogueStatus(RULES.catalogueStatus, {
           request_id: m.param4, session_id: m.param5, requester_system_id: srcSystem, requester_component_id: srcComponent,
           target_system: srcSystem, target_component: srcComponent,
         });
       } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO) {
-        // shortcut: selectors are not yet checked for DENIED or FAILED; ticket 07 brings the full Command Results table.
-        const matches = functions.filter(({ p, f }) => (!m.param2 || m.param2 === p.payloadId) && (!m.param3 || m.param3 === f.functionId));
         ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
-        for (const fn of matches) payloadInfo(io, fn, RULES.payloadInfo);
+        for (const fn of matches) payloadInfo(fn, RULES.payloadInfo);
+      } else if (m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE) {
+        ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.accepted);
+        for (const fn of matches) reportState(fn, RULES.stateQuery);
       } else {
         ack(mavlink20.MAV_RESULT_UNSUPPORTED, RULES.unsupported);
       }
     },
   };
+}
+
+/** The rule behind a status that names none. */
+function ruleFor(e: Ending, op: Op): Rule {
+  if (e.result === 'PREEMPTED') return RULES.preempted;
+  if (e.result === 'WRONG_STATE') return RULES.lifecycle;
+  if (e.stage === 'REJECTED') return RULES.processingOrder;
+  return op.stop ? RULES.stop : RULES.operation;
 }
 
 const hexBytes = (hex: string) => hex.match(/../g)!.map((b) => parseInt(b, 16));

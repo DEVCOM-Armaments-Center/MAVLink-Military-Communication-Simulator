@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 1 holds Runtime-only Payload Managers described by their runtime declarations, one Client, and a direct Connector.",
+  "description": "One saved simulator setup. version 2 holds Runtime-only Payload Managers described by their runtime declarations, their Device Behaviours, one Client, and a direct Connector.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
   "properties": {
     "$schema": { "type": "string" },
-    "version": { "const": 1 },
+    "version": { "const": 2, "description": "2 added Device Behaviours, and operator actions and Device Behaviours in Scenarios." },
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
     "payloadManagers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/payloadManager" } },
@@ -17,7 +17,8 @@
       "required": ["kind"],
       "additionalProperties": false,
       "properties": { "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." } }
-    }
+    },
+    "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
@@ -84,6 +85,65 @@
         "componentId": { "$ref": "#/$defs/componentId" }
       }
     },
+    "genericOperation": {
+      "enum": ["PAYLOAD_OPERATION_ARM", "PAYLOAD_OPERATION_DISARM", "PAYLOAD_OPERATION_ACTIVATE", "PAYLOAD_OPERATION_DEACTIVATE", "PAYLOAD_OPERATION_RESET", "PAYLOAD_OPERATION_RUN_SELF_TEST"]
+    },
+    "deviceBehaviour": {
+      "type": "object",
+      "description": "How the Device behind one function answers each operation, and what it does by itself. The protocol does not define the device interface.",
+      "required": ["manager", "payloadId", "functionId"],
+      "additionalProperties": false,
+      "properties": {
+        "manager": { "$ref": "#/$defs/id" },
+        "payloadId": { "$ref": "#/$defs/logicalId" },
+        "functionId": { "$ref": "#/$defs/logicalId" },
+        "operations": {
+          "type": "object",
+          "description": "Keyed by generic operation. An operation not listed takes 500 ms and succeeds.",
+          "propertyNames": { "$ref": "#/$defs/genericOperation" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["durationMs", "outcome"],
+            "additionalProperties": false,
+            "properties": {
+              "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
+              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." }
+            }
+          }
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "The function changes state without a request.",
+            "required": ["atMs", "activationState", "changeSource"],
+            "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
+              "activationState": {
+                "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
+              },
+              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] }
+            }
+          }
+        }
+      }
+    },
+    "clientAction": {
+      "type": "object",
+      "description": "What an operator does at a virtual time: request a generic operation, or resend an earlier request unchanged.",
+      "required": ["atMs", "client"],
+      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["resend"] }],
+      "additionalProperties": false,
+      "properties": {
+        "atMs": { "type": "integer", "minimum": 0 },
+        "client": { "$ref": "#/$defs/id" },
+        "operation": { "$ref": "#/$defs/genericOperation" },
+        "payloadId": { "$ref": "#/$defs/logicalId" },
+        "functionId": { "$ref": "#/$defs/logicalId" },
+        "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." }
+      }
+    },
     "scenario": {
       "type": "object",
       "required": ["name", "untilMs"],
@@ -92,6 +152,8 @@
         "description": { "type": "string" },
         "rule": { "type": "string", "pattern": "^https://", "description": "The specification sequence this Scenario reproduces." },
         "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
+        "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }
       }
     },
