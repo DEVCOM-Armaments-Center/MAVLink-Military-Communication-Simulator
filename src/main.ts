@@ -6,7 +6,7 @@ import type { ManagerBelief } from './client.ts';
 import type { Project, Scenario } from './project.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...children);
   return e;
@@ -36,6 +36,7 @@ const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
+let project: Project; // the Example, with the visitor's changes to its Clients
 let scenario: Scenario;
 let result: Result;
 let checks: ReturnType<typeof check> = [];
@@ -46,13 +47,42 @@ let playing = false;
 function load() {
   const options = [...scenarios.filter((s) => s.example === exampleSelect.value), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
-  scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
-  start(options[0]);
+  // Choosing a Scenario starts from the Example as shipped.
+  const choose = (s: Scenario) => {
+    project = structuredClone(examples.get(exampleSelect.value)!);
+    renderClients();
+    start(s);
+  };
+  scenarioSelect.onchange = () => choose(options[+scenarioSelect.value]);
+  choose(options[0]);
+}
+
+// shortcut: only Clients can be added and set here; ticket 05 brings the Project editor.
+function renderClients() {
+  /** The run is replayed with the changed Clients, from the playhead. */
+  const replay = () => start({ ...scenario, checkpoints: [] }, playhead); // the specification's checkpoints no longer describe this run
+  const rows = project.clients.map((c) => {
+    const none = 'none: frozen fields and generic stops only';
+    const support = el('select', { onchange: (e) => { c.dialectSupport = (e.target as HTMLSelectElement).value as 'full' | 'none'; replay(); } },
+      el('option', { value: 'full', textContent: 'full' }), el('option', { value: 'none', textContent: none, selected: c.dialectSupport === 'none' }));
+    const label = el('label', {}, `${c.name}, MAVLink identity ${c.systemId}/${c.componentId}. Dialect support `, support);
+    return el('li', {}, label);
+  });
+  const add = el('button', { type: 'button', textContent: 'Add a Client', onclick: () => {
+    const n = project.clients.length + 1;
+    // Each Client needs its own identity: the highest free system ID, as component 190.
+    const systemId = Array.from({ length: 255 }, (_, i) => 255 - i).find((id) => !project.clients.some((c) => c.systemId === id && c.componentId === 190));
+    if (!systemId) return;
+    project.clients.push({ id: `client-${n}`, name: `Client ${n}`, systemId, componentId: 190 });
+    renderClients();
+    replay();
+  } });
+  $('clients').replaceChildren(el('ul', {}, ...rows), add);
 }
 
 function start(s: Scenario, at = 0) {
   scenario = s;
-  result = run(examples.get(exampleSelect.value)!, scenario);
+  result = run(project, scenario);
   checks = check(result, scenario.checkpoints);
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
@@ -146,6 +176,8 @@ function render() {
       svg('text', { x: 4, y: y + 4, class: 'time' }, `${(e.receivedMs / 1000).toFixed(3)} s`),
       svg('line', { x1, y1: y + 6, x2: x2 + (x2 > x1 ? -6 : 6), y2: y + 6, stroke: 'currentColor', 'marker-end': 'url(#arrow)' }),
       svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, summary(e)),
+      // The arrow points at the first receiver; every other party on the shared Connector receives the frame too.
+      ...e.to.slice(1).map((id) => svg('circle', { cx: x.get(id)!, cy: y + 6, r: 3.5, class: 'heard' })),
     );
     row.addEventListener('click', () => { selected = i; render(); });
     row.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter') { selected = i; render(); } });
@@ -198,24 +230,28 @@ function renderBeliefs(beliefs: Record<string, any>) {
     const body: Node[] = [el('h3', { textContent: c.name })];
     if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
     for (const [key, m] of managers) {
+      const limited = m.manifest === 'unsupported';
+      if (limited) body.push(el('p', { className: 'kept' }, `It does not support the definition manifest of manager ${key}: it reads only each function’s identity, labels, stop flags and activation state, and can send only a generic stop of a function without PROTECTIVE. `, el('a', { href: 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html#versions', textContent: 'Read the rule' })));
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
         const kept = s.keptInView ? el('p', { className: 'kept' }, `Kept in view: ${s.keptInView.activationState}, not current (${s.keptInView.freshness})`) : '';
         const [payloadId, functionId] = fk.split('/').map(Number);
-        const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
+        const offered = limited && f.capabilityFlags.includes('PROTECTIVE') ? [] : f.capabilityFlags.split(' | ');
+        const buttons = offered.map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
           .map(([op, verb]) => el('button', { type: 'button', textContent: verb, onclick: () => operate(c.id, payloadId, functionId, op) }));
         body.push(el('div', { className: 'function' },
           el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
-            ...(s.freshness === 'missing' ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
+            ...(!s.availability ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
           kept,
           el('div', { className: 'controls' }, ...buttons),
         ));
       }
       const requests = Object.entries(m.requests);
-      if (requests.length) {
+      if (requests.length || m.withheld) {
         const list = el('ul', { className: 'requests' });
+        for (const w of m.withheld ?? []) list.append(el('li', { textContent: `Not sent: ${w}. Without a supported manifest it sends only a generic stop.` }));
         for (const [id, r] of requests) list.append(el('li', { textContent: `Request ${id}: ${r.operation} function ${r.function}: ${r.stage}${r.result === 'UNKNOWN' ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}` }));
         body.push(el('h4', { textContent: 'Its requests' }), list);
       }
