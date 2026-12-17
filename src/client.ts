@@ -1,8 +1,8 @@
 // The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
 import { type Report, type StateBelief, observe, view } from './beliefs.ts';
-import { utcUsec } from './clock.ts';
-import { type Fields, display, endpoint, named } from './codec.ts';
+import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
+import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type Operation, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
@@ -14,6 +14,8 @@ import { RULES } from './rules.ts';
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
   catalogue?: string;
+  /** The Client's time basis for this manager's reports and for its requests to it. */
+  time: 'trusted UTC' | 'TIMESYNC estimate' | 'no usable basis';
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
@@ -64,6 +66,24 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const sent = new Map<number, { to: string; fields: Fields }>();
   /** The definition manifest digests in this Client's release configuration. */
   const supported = decl.dialectSupport === 'none' ? [] : [MANIFEST_SHA256];
+  /** What the Client knows of each manager's clock, keyed like `belief`. */
+  const clocks: Record<string, { basis?: string; probes: number; sent?: { ts1: bigint; ms: number }; estimate?: Estimate }> = {};
+  /** One TIMESYNC probe to a manager whose reports use the INSTANCE_MONOTONIC basis, repeated until a newer probe replaces it. */
+  const probe = (io: Io, key: string) => {
+    const c = clocks[key];
+    const n = ++c.probes;
+    const [system, component] = key.split('/').map(Number);
+    c.sent = { ts1: utcUsec(io.now) * 1000n, ms: io.now };
+    io.send('TIMESYNC', { tc1: 0n, ts1: c.sent.ts1, target_system: system, target_component: component }, RULES.timesyncProbe);
+    io.after(PROBE_MS, () => { if (c.probes === n) probe(io, key); });
+  };
+  /**
+   * The time now on a manager's clock of the given basis, for one payload instance: the Client's own
+   * UTC, or its TIMESYNC estimate. Undefined when the Client has no usable time basis.
+   */
+  const timeOn = (key: string, basis: unknown, nowMs: number, payloadId: unknown, epoch: unknown): Reading | undefined =>
+    basis === 'UNIX_UTC' ? { usec: utcUsec(nowMs), uncertaintyUsec: 0 }
+      : basis === 'INSTANCE_MONOTONIC' ? estimated(clocks[key]?.estimate, nowMs, payloadId, epoch) : undefined;
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
     if (!supported.length) return; // it could interpret no answer, so it only listens to the announcements (RULES.stopOnly's reading)
@@ -100,8 +120,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
+      time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
+        : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
-        const state = view(states[`${key}/${fk}`] ?? {}, nowMs);
+        const state = view(states[`${key}/${fk}`] ?? {}, (r) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch));
         if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
         return [fk, { ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) } }];
       })),
@@ -126,31 +148,45 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         return;
       }
       const [system, component] = key.split('/').map(Number);
+      // Stamped at the estimate less its uncertainty, so that an error makes it look older, never newer, than it is.
+      const basis = clocks[key].basis;
+      const at = timeOn(key, basis, io.now, action.payloadId, f?.instanceEpoch);
       const fields: Fields = {
-        request_time_usec: utcUsec(io.now), time_basis: 'UNIX_UTC', valid_for_msec: VALID_FOR_MS,
+        request_time_usec: at ? at.usec - BigInt(at.uncertaintyUsec) : 0n, time_basis: at ? basis : 'UNKNOWN', valid_for_msec: VALID_FOR_MS,
         // A function not yet described still gets a request: a generic stop needs neither its instance nor its description.
         instance_epoch: BigInt(f?.instanceEpoch ?? 0), descriptor_revision: f?.descriptorRevision ?? 0,
         request_id: ++requestId, session_id: SESSION, payload_id: action.payloadId, function_id: action.functionId,
         target_system: system, target_component: component, requester_system_id: decl.systemId, requester_component_id: decl.componentId,
-        operation: action.operation.replace('PAYLOAD_OPERATION_', ''),
+        operation,
         profile_version: 0, action_id: 0, property_id: 0, binding_id: 0, input_len: 0, // a generic operation
       };
       sent.set(requestId, { to: key, fields });
       b.requests[requestId] = { operation: fields.operation as string, function: fk, stage: 'SENT', result: 'UNKNOWN' };
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
+      const stop = stopOf(operation, f && traits(f));
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, !at ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
     },
     receive(m, io) {
       const from = m._header;
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
       if (m._name === 'HEARTBEAT' && !known) {
-        belief[key] = { manifest: 'unknown', functions: {}, requests: {} };
+        belief[key] = { manifest: 'unknown', time: 'no usable basis', functions: {}, requests: {} };
+        clocks[key] = { probes: 0 };
         awaitingMetadata.add(key);
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
       }
       if (!known) return;
       const f = display(m);
-      if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
+      const c = clocks[key];
+      if (f.time_basis) c.basis = String(f.time_basis).replace('PAYLOAD_TIME_BASIS_', '');
+      if (m._name === 'TIMESYNC') {
+        // An estimate is taken only from the reporting component's own answer, addressed to this Client, to its latest probe.
+        const { tc1, ts1 } = values(m) as { tc1: bigint; ts1: bigint };
+        if (!forMe(m) || !tc1 || ts1 !== c.sent?.ts1) return;
+        const epochs = Object.fromEntries(Object.entries(known.functions).map(([fk, fn]) => [fk.split('/')[0], fn.instanceEpoch]));
+        c.estimate = estimate(c.sent.ms, io.now, tc1, epochs);
+        c.sent = undefined;
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
         // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one; only UNSUPPORTED is simulated (ticket 14 brings catalogues).
         // No general metadata: catalogue support is unknown, but the status still names the release.
         request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
@@ -160,18 +196,20 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
           && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId);
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
-      } else if (known.manifest !== 'supported' && m._name === 'PAYLOAD_INFO') {
-        // Read for its frozen fields only: identity, labels, and the stop flags.
-        known.functions[`${m.payload_id}/${m.function_id}`] = {
-          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
-          capabilityFlags: (f.capability_flags as string).split(' | ').filter((flag) => FROZEN_FLAGS.includes(flag)).join(' | ') || '0',
-        };
-      } else if (known.manifest !== 'supported' && m._name !== 'PAYLOAD_STATE' && m._name !== 'PAYLOAD_OPERATION_STATUS') {
+      } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
         // Without a supported manifest digest no other payload message is interpreted.
       } else if (m._name === 'PAYLOAD_INFO') {
         const fk = `${m.payload_id}/${m.function_id}`;
-        const isNew = known.functions[fk]?.descriptorRevision === undefined; // not yet read in full
-        known.functions[fk] = {
+        const limited = known.manifest !== 'supported';
+        const isNew = !limited && known.functions[fk]?.descriptorRevision === undefined; // not yet read in full
+        // The payload's instance epoch is adopted here; a clock estimate ages only reports of the epoch adopted when it was made.
+        const adopts = !Object.entries(known.functions).some(([k, g]) => k.startsWith(`${m.payload_id}/`) && g.instanceEpoch === f.instance_epoch);
+        if (adopts && c.basis === 'INSTANCE_MONOTONIC' && decl.timesync !== false) probe(io, key);
+        // Without a supported manifest it is read for its frozen fields only: identity, labels, and the stop flags.
+        known.functions[fk] = limited ? {
+          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
+          capabilityFlags: (f.capability_flags as string).split(' | ').filter((flag) => FROZEN_FLAGS.includes(flag)).join(' | ') || '0',
+        } : {
           instanceEpoch: f.instance_epoch as string, descriptorRevision: m.descriptor_revision,
           payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
           type: f.function_type as string, category: f.payload_category as string, activationPattern: f.activation_pattern as string,

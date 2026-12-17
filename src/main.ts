@@ -190,7 +190,11 @@ function summary(e: LogEntry): string {
   if (e.name === 'COMMAND_ACK') return `COMMAND_ACK(${short(f.result)})`;
   if (e.name === 'PAYLOAD_CATALOGUE_STATUS') return `PAYLOAD_CATALOGUE_STATUS(${short(f.catalogue_state)}${f.request_id ? `, request=${f.request_id}` : ''})`;
   if (e.name === 'PAYLOAD_INFO') return `PAYLOAD_INFO(payload ${f.payload_id}, function ${f.function_id})`;
-  if (e.name === 'PAYLOAD_OPERATION_REQUEST') return `PAYLOAD_OPERATION_REQUEST(request=${f.request_id}, ${short(f.operation)}, function ${f.function_id})`;
+  if (e.name === 'PAYLOAD_OPERATION_REQUEST') {
+    const noBasis = f.time_basis === 'PAYLOAD_TIME_BASIS_UNKNOWN' ? ', time_basis=UNKNOWN' : '';
+    return `PAYLOAD_OPERATION_REQUEST(request=${f.request_id}, ${short(f.operation)}, function ${f.function_id}${noBasis})`;
+  }
+  if (e.name === 'TIMESYNC') return f.tc1 === '0' ? 'TIMESYNC(tc1=0, ts1=its own time)' : `TIMESYNC(tc1=${(Number(f.tc1) / 1e9).toFixed(3)} s, ts1 returned)`;
   if (e.name === 'PAYLOAD_OPERATION_STATUS') {
     const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
@@ -280,6 +284,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
     const body: Node[] = [el('h3', { textContent: c.name })];
     if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
     for (const [key, m] of managers) {
+      body.push(el('p', {}, `Time basis for manager ${key}: `, el('span', { className: `fresh ${m.time === 'no usable basis' ? 'missing' : 'current'}` }, m.time),
+        m.time === 'no usable basis' ? '. Its reports are of unknown age, and only a stop can be stamped.' : ''));
       const limited = m.manifest === 'unsupported';
       if (limited) body.push(el('p', { className: 'kept' }, `It does not support the definition manifest of manager ${key}: it reads only each function’s identity, labels, stop flags and activation state, and can send only a generic stop of a function without PROTECTIVE. `, el('a', { href: 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html#versions', textContent: 'Read the rule' })));
       for (const [fk, f] of Object.entries(m.functions)) {

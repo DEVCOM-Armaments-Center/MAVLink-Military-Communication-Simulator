@@ -62,11 +62,11 @@ export function projectForm(root: Schema, value: Record<string, unknown>, change
 
   function node(sIn: Schema, holder: any, key: string | number, path: string, label: string, required: boolean, siblings: any[] = []): Node | null {
     const s = resolve(sIn);
-    const v = holder[key];
+    const v = holder[key] ?? s.default; // an absent field shows the default it stands for
     if ('const' in s) return null; // fixed by the schema: nothing to choose
     if (s.enum) {
       const p = prefix(s.enum);
-      const select = el('select', {}, ...(required ? [] : [el('option', { value: '', textContent: '(not set)' })]),
+      const select = el('select', {}, ...(required || s.default !== undefined ? [] : [el('option', { value: '', textContent: '(none)' })]),
         ...s.enum.map((e: string) => el('option', { value: e, textContent: e.slice(p.length), selected: e === v })));
       select.onchange = () => { put(holder, key, select.value || undefined); changed(false); };
       return field(path, label, select, s);

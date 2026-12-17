@@ -2,8 +2,8 @@
 // every manager here is a Runtime-only Payload Manager. The rules live in their own modules:
 // processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
-import { REPORT_UNCERTAINTY_USEC, utcUsec } from './clock.ts';
-import { type Fields, endpoint, enumValue, named } from './codec.ts';
+import { REPORT_UNCERTAINTY_USEC, managerClock } from './clock.ts';
+import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
@@ -27,7 +27,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const managerEpoch = 1n; // first power-on; a restart (ticket 08) takes a new one
   let reportSequence = 0;
   let io: Io; // the manager's own Io, from start()
-  const clock = () => ({ observation_time_usec: utcUsec(io.now), time_basis: mavlink20.PAYLOAD_TIME_BASIS_UNIX_UTC });
+  const clk = managerClock(decl.clock); // a restart (ticket 08) starts a monotonic clock again: managerClock(decl.clock, io.now)
+  const clock = () => ({ observation_time_usec: clk.usec(io.now), time_basis: clk.basis });
   const ids = { original_system_id: decl.systemId, original_component_id: decl.componentId };
 
   const heartbeat = () => {
@@ -50,7 +51,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   const instanceEpoch = 1n; // first instance of every payload; a hot-swap (ticket 08) takes a new one
   const descriptorRevision = 1;
-  const records = recordStore();
+  const records = recordStore(clk);
 
   // Each function: its declaration, its operations (from start()), and its PAYLOAD_STATE renewal.
   const functions = decl.payloads.flatMap((p) => p.functions.map((f) => ({
@@ -99,11 +100,11 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
     const r = op.request;
     const fields: Fields = {
-      result_time_usec: utcUsec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? instanceEpoch : 0n,
+      result_time_usec: clk.usec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? instanceEpoch : 0n,
       request_id: r.request_id, session_id: r.session_id, descriptor_revision: r.descriptor_revision,
       payload_id: r.payload_id, function_id: r.function_id, profile_version: r.profile_version,
       action_id: r.action_id, property_id: r.property_id, binding_id: r.binding_id,
-      responder_system_id: decl.systemId, responder_component_id: decl.componentId, time_basis: 'UNIX_UTC',
+      responder_system_id: decl.systemId, responder_component_id: decl.componentId, time_basis: clk.basis,
       operation: r.operation, stage: e.stage, result: e.result, progress_pct: 255,
       requester_system_id: r.requester_system_id, requester_component_id: r.requester_component_id,
       preempting_system_id: e.preempting?.system ?? 0, preempting_component_id: e.preempting?.component ?? 0,
@@ -125,6 +126,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const fn = find(request.payload_id as number, request.function_id as number);
     const verdict = processRequest(request, source, {
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
+      clock: clk,
       lookup: () => fn && { traits: fn.traits, instanceEpoch, descriptorRevision },
     });
     const op: Op = { request, operation: request.operation, source };
@@ -190,6 +192,14 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     linkChanged: () => queries.capacityChanged(),
     receive(m) {
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
+      if (m._name === 'TIMESYNC') {
+        // A probe (tc1 0) addressed to this component gets its ts1 back with this clock's time, in nanoseconds.
+        const { tc1, ts1 } = values(m);
+        if (clk.basis === 'INSTANCE_MONOTONIC' && !tc1 && m.target_system === decl.systemId && m.target_component === decl.componentId) {
+          io.send('TIMESYNC', { tc1: clk.usec(io.now) * 1000n, ts1, target_system: m._header.srcSystem, target_component: m._header.srcComponent }, RULES.timesyncAnswer);
+        }
+        return;
+      }
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
       asked = m;
       queries.command(m);
@@ -201,6 +211,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 function ruleFor(e: Ending, op: Op, traits?: Traits): Rule {
   if (e.result === 'PREEMPTED') return RULES.preempted;
   if (e.result === 'WRONG_STATE') return RULES.lifecycle;
+  if (e.result === 'EXPIRED') return RULES.expired;
   if (e.stage === 'REJECTED') return RULES.processingOrder;
   if (traits && protectiveOf(op.operation, traits)) return RULES.protective;
   return op.stop ? RULES.stop : RULES.operation;
