@@ -6,6 +6,9 @@ import type { ManagerBelief } from './client.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
 import { DEFAULT_BPS } from './engine.ts';
 import type { Rule } from './rules.ts';
+import { projectForm } from './editor.ts';
+import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
+import schema from '../project.schema.json';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
@@ -38,8 +41,11 @@ const scenarioSelect = $('scenario') as HTMLSelectElement;
 const speedSelect = $('speed') as HTMLSelectElement;
 const linkSelect = $('link') as HTMLSelectElement;
 const landedSelect = $('landed') as HTMLSelectElement;
+exampleSelect.append(el('option', { value: '', textContent: 'None: your own Project' }));
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
+let project: Project;
+let showErrors: ReturnType<typeof projectForm>['showErrors'];
 let scenario: Scenario;
 let result: Result;
 let checks: ReturnType<typeof check> = [];
@@ -47,8 +53,39 @@ let playhead = 0; // virtual ms
 let selected = -1;
 let playing = false;
 
+const STORE = 'payload-connector-sim:project';
+
+/** Opens a Project in the editor and the simulator. */
+function open(p: Project) {
+  project = p;
+  editProject();
+}
+
+/** Renders the form for the Project; adding or removing items renders it again. */
+function editProject() {
+  const f = projectForm(schema, project as any, (structural) => (structural ? editProject() : load()));
+  showErrors = f.showErrors;
+  $('editor').replaceChildren(f.form);
+  load();
+}
+
+/** After every change: keep the Project, check it, and replay it. */
 function load() {
-  const options = [...scenarios.filter((s) => s.example === exampleSelect.value), FREE_RUN];
+  localStorage.setItem(STORE, JSON.stringify(project));
+  const json = JSON.stringify(project);
+  const example = [...examples].find(([, p]) => JSON.stringify(p) === json)?.[0] ?? '';
+  exampleSelect.value = example;
+  const errors = schemaErrors(project);
+  const unplaced = showErrors(errors);
+  if (errors.length) {
+    setPlaying(false);
+    return $('requirements').replaceChildren(
+      el('p', { textContent: 'The Project is incomplete or does not match the Project schema; the form marks each problem.' }),
+      ...(unplaced.length ? [el('ul', { id: 'refusals' }, ...unplaced.map((e) => el('li', { textContent: `${e.path || 'Project'}: ${e.message}` })))] : []),
+    );
+  }
+  // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
+  const options = [...scenarios.filter((s) => s.example === example), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
   start(options[0]);
@@ -56,7 +93,12 @@ function load() {
 
 function start(s: Scenario, at = 0) {
   scenario = s;
-  result = run(examples.get(exampleSelect.value)!, scenario);
+  try {
+    result = run(project, scenario);
+  } catch (e) {
+    setPlaying(false);
+    return $('requirements').replaceChildren(el('p', { textContent: `The simulator failed on this Project: ${e}` }));
+  }
   checks = check(result, scenario.checkpoints);
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
@@ -110,7 +152,7 @@ function operate(action: Untimed<ClientAction> | { bitsPerSecond: number } | { l
 /** The link speed at the playhead. */
 const linkAt = (ms: number) =>
   (scenario.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
-  ?? examples.get(exampleSelect.value)!.connector.bitsPerSecond ?? DEFAULT_BPS;
+  ?? project.connector.bitsPerSecond ?? DEFAULT_BPS;
 
 const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
 
@@ -123,7 +165,7 @@ function step() {
 }
 
 function setPlaying(on: boolean) {
-  playing = on && playhead < result.endMs;
+  playing = on && !!result && playhead < result.endMs;
   $('play').textContent = playing ? 'Pause' : 'Play';
   if (!playing) return;
   let last = performance.now();
@@ -161,7 +203,7 @@ function summary(e: LogEntry): string {
 function render() {
   linkSelect.value = String(linkAt(playhead));
   $('time').textContent = `${(playhead / 1000).toFixed(3)} s of ${(result.endMs / 1000).toFixed(1)} s virtual time`;
-  landedSelect.value = landedStateAt(examples.get(exampleSelect.value)!, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
+  landedSelect.value = landedStateAt(project, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const shown = result.log.slice(0, visible());
 
   // Sequence diagram: one column per party, one row per message.
@@ -281,16 +323,90 @@ function renderBeliefs(beliefs: Record<string, any>) {
   $('beliefs').replaceChildren(...sections);
 }
 
+const status = (text: string, errors: string[] = [], ...more: (string | Node)[]) =>
+  $('io-status').replaceChildren(text, ...more, ...(errors.length ? [el('ul', {}, ...errors.map((e) => el('li', { textContent: e })))] : []));
+
+/** Opens a Project file's text, or says why it cannot. */
+function openText(text: string, from: string, ...more: Node[]) {
+  const r = parseProject(text);
+  if ('errors' in r) return status(`${from} is not a Project this simulator can open:`, r.errors);
+  status(`Opened ${r.project.name} from ${from}. `, [], ...more);
+  open(r.project);
+}
+
+async function openUrl(url: string) {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const link = `${location.href.split('#')[0]}#url=${encodeURIComponent(url)}`;
+    openText(await response.text(), url, el('a', { href: link, textContent: 'Link that opens this file' }));
+  } catch (e) {
+    status(`Could not fetch ${url}: ${e}. The server must allow cross-origin reads, as raw.githubusercontent.com does.`);
+  }
+}
+
+/** A link's Project first, then the one kept from the last visit, then the first Example. */
+async function openFirst() {
+  const linked = readFragment(location.hash);
+  history.replaceState(null, '', location.pathname + location.search); // a reload then restores the edited Project
+  if (linked && 'url' in linked) await openUrl(linked.url);
+  else if (linked && 'project' in linked) status(`Opened ${linked.project.name} from the link.`), open(linked.project);
+  else if (linked) status('The link’s Project could not be opened:', linked.errors);
+  if (project) return;
+  let kept;
+  try {
+    kept = JSON.parse(localStorage.getItem(STORE) ?? 'null');
+  } catch {} // a damaged store: start from the Example
+  open(kept && typeof kept === 'object' ? kept : structuredClone(examples.values().next().value!));
+}
+
+function wireFiles() {
+  $('export').onclick = () => {
+    const a = el('a', {
+      href: URL.createObjectURL(new Blob([exportProject(project)], { type: 'application/json' })),
+      download: `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'}.json`,
+    });
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  ($('import') as HTMLInputElement).onchange = async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    if (file) openText(await file.text(), file.name);
+    (e.target as HTMLInputElement).value = '';
+  };
+  $('share').onclick = async () => {
+    const link = $('share-link') as HTMLInputElement;
+    link.value = location.href.split('#')[0] + shareFragment(project);
+    link.hidden = false;
+    link.select();
+    try {
+      await navigator.clipboard.writeText(link.value);
+      status('Share link copied. It holds the whole Project; anyone with it sees exactly this.');
+    } catch {
+      status('Copy the share link below. It holds the whole Project; anyone with it sees exactly this.');
+    }
+  };
+  ($('open-url') as HTMLFormElement).onsubmit = (e) => {
+    e.preventDefault();
+    openUrl(($('url') as HTMLInputElement).value);
+  };
+}
+
 try {
   await mavlinkReady();
-  exampleSelect.onchange = load;
+  exampleSelect.onchange = () => {
+    const chosen = examples.get(exampleSelect.value);
+    if (chosen && confirm(`Replace the Project in the editor with the ${chosen.name} Example? Export it first to keep it.`)) open(structuredClone(chosen));
+    else load(); // puts the selection back
+  };
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   landedSelect.onchange = () => operate({ landedState: landedSelect.value });
+  wireFiles();
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
   scenarioSelect.title = 'Built-in Scenarios replay the specification’s sequences';
-  load();
+  await openFirst();
 } catch (e) {
   $('detail').textContent = `The simulator failed: ${e}`;
 }
