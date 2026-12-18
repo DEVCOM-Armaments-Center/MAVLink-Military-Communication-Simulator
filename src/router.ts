@@ -24,7 +24,7 @@ export function router(decl: RouterDecl) {
       if (decl.behaviour === 'broadcast-undecodable' && !UPSTREAM.has(id)) return { to: others, rule: RULES.routerBroadcast };
       if (decl.behaviour === 'drop-undecodable' && !UPSTREAM.has(id)) return { to: [], rule: RULES.routerDrop, lost: 'Router cannot decode it' };
       const { target_system: system = 0, target_component: component = 0 } = parse(frame);
-      if (!system) return { to: others, rule: RULES.routing };
+      if (!system) return { to: others, rule: RULES.routingNoTarget };
       const to = others.filter((l) => [...routes].some(([key, at]) => at === l && (key === componentKey(system, component) || (!component && key.startsWith(`${system}/`)))));
       return to.length ? { to, rule: RULES.routing } : { to, rule: RULES.routing, lost: `Router has no route to ${system}/${component}` };
     },

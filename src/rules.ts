@@ -114,7 +114,8 @@ export const RULES = {
     href: `${GP}#processing-order`,
     reading: 'Simulator interpretation: in the simulator, authorisation is a list of requester system IDs for each Payload Manager. Components of its own system are always authorised. The protocol lets the application set the policy. Real authentication must use MAVLink 2 signing, and the simulator does not sign frames.',
   },
-  routing: { text: 'A router forwards a message with a target to the link where it received messages from that component. It forwards a message without a target to all other links. It does not change the frame, so the packet source continues to be the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
+  routing: { text: 'A router forwards a message with a target to the link where it received messages from that component. It does not change the frame, so the packet source continues to be the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
+  routingNoTarget: { text: 'A router forwards a message without a target, such as HEARTBEAT, to all other links. It does not change the frame, so the packet source continues to be the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
   routerBroadcast: { text: 'A router that cannot decode this dialect cannot read the target of a PAYLOAD_* message. For this reason, it forwards the message on all links. Each Payload Manager behind it ignores a request that is not addressed to it. Each Client receives all reports and statuses.', href: `${GP}#several-payload-managers-and-several-payloads` },
   routerDrop: {
     text: 'This Router drops a frame if it cannot decode the message ID. HEARTBEAT and the other upstream messages continue to pass. For this reason, a command can receive an acknowledgement, but the requested report never arrives.',
