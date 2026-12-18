@@ -6,6 +6,8 @@ import type { ManagerBelief } from './client.ts';
 import type { ClientAction, Project, Scenario } from './project.ts';
 import { DEFAULT_BPS } from './engine.ts';
 import type { Rule } from './rules.ts';
+import { CATALOGUE_RULES } from './catalogue.ts';
+import { describe } from './ftp.ts';
 
 const $ = (id: string) => document.getElementById(id)!;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]) => {
@@ -45,6 +47,8 @@ let checks: ReturnType<typeof check> = [];
 let playhead = 0; // virtual ms
 let selected = -1;
 let playing = false;
+/** MAVLink FTP transfers shown frame by frame; the others are one collapsed row each. */
+const expanded = new Set<number>();
 
 function load() {
   const options = [...scenarios.filter((s) => s.example === exampleSelect.value), FREE_RUN];
@@ -80,11 +84,25 @@ function renderRequirements() {
   $('requirements').replaceChildren(...Object.entries(result.tiers).map(([id, tier]) => {
     const own = result.requirements.filter((r) => r.manager === id);
     const groups = [...new Set(own.map((r) => r.group))];
+    const catalogue = result.catalogues[id];
     return el('section', {},
       el('h3', {}, result.parties.find((p) => p.id === id)?.name ?? id, ' ', el('span', { className: 'badge' }, tier)),
+      // Only a Catalogue Payload Manager offers its catalogue; the reasons stay folded away.
+      ...(catalogue ? [el('details', {},
+        el('summary', {}, `Catalogue, ${catalogue.bytes} bytes`),
+        ...(catalogue.reasons.length ? [el('p', {}, 'Added because ', catalogue.reasons.join(' '), ...rule(CATALOGUE_RULES.needed))] : []),
+        el('button', { type: 'button', textContent: 'Export catalogue', onclick: () => exportCatalogue(id, catalogue.json) }),
+      )] : []),
       ...groups.flatMap((g) => [el('h4', { textContent: g }), el('ul', {}, ...own.filter((r) => r.group === g).map((r) => el('li', {}, r.text, ...rule(r.rule))))]),
     );
   }));
+}
+
+/** Downloads a manager's catalogue as published at startup: valid against the dialect's catalogue schema. */
+function exportCatalogue(id: string, json: string) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: `${id}-payloads.json` });
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 /** The visitor acts as a Client's operator, or changes the link speed: the run is replayed with that change at the playhead. */
@@ -151,6 +169,8 @@ function summary(e: LogEntry): string {
     return `PAYLOAD_OPERATION_STATUS(request=${f.request_id}, ${short(f.stage)}${result})`;
   }
   if (e.name === 'STATUSTEXT') return `STATUSTEXT(${f.text})`;
+  if (e.name === 'FILE_TRANSFER_PROTOCOL') return `FTP ${describe(f.payload)}`;
+  if (e.name === 'COMPONENT_METADATA') return `COMPONENT_METADATA(${f.uri})`;
   if (e.name === 'PAYLOAD_STATE') return `PAYLOAD_STATE(function ${f.function_id}, ${short(f.activation_state)}, ${short(f.change_source)})`;
   return e.name;
 }
@@ -163,25 +183,44 @@ function render() {
   // Sequence diagram: one column per party, one row per message.
   const COL = 380, ROW = 30, TOP = 40, LEFT = 70;
   const x = new Map(result.parties.map((p, i) => [p.id, LEFT + COL / 2 + i * COL]));
-  const height = TOP + Math.max(shown.length, 1) * ROW + 10;
+  // A collapsed transfer is one row, at its first frame, counting the frames received so far.
+  const rows = shown.flatMap((e, i): { e: LogEntry; i: number; transfer?: number }[] => {
+    if (e.transfer === undefined || expanded.has(e.transfer)) return [{ e, i }];
+    return shown.findIndex((x) => x.transfer === e.transfer) === i ? [{ e, i, transfer: e.transfer }] : [];
+  });
+  const height = TOP + Math.max(rows.length, 1) * ROW + 10;
   // Rows are in order of receipt, labelled with the time of receipt.
   const diagram = svg('svg', { width: LEFT + COL * result.parties.length, height, role: 'list', 'aria-label': 'Messages, in order of receipt' });
   for (const p of result.parties) {
     diagram.append(svg('text', { x: x.get(p.id)!, y: 20, 'text-anchor': 'middle', 'font-weight': 'bold' }, p.name === p.role ? p.name : `${p.name} (${p.role})`));
     diagram.append(svg('line', { x1: x.get(p.id)!, y1: 28, x2: x.get(p.id)!, y2: height, stroke: '#999', 'stroke-dasharray': '4 4' }));
   }
-  shown.forEach((e, i) => {
-    const y = TOP + i * ROW + ROW / 2;
+  rows.forEach(({ e, i, transfer }, r) => {
+    const y = TOP + r * ROW + ROW / 2;
     const [x1, x2] = [x.get(e.from)!, x.get(e.to[0])!];
-    const row = svg('g', { role: 'listitem', tabindex: 0, class: i === selected ? 'row selected' : 'row', 'aria-label': `received ${(e.receivedMs / 1000).toFixed(3)} s, ${e.from} to ${e.to.join(', ')}: ${summary(e)}` });
+    const t = e.transfer;
+    const first = t !== undefined && shown.findIndex((x) => x.transfer === t) === i;
+    let label = first ? `▾ ${summary(e)}` : summary(e);
+    if (transfer !== undefined) {
+      const frames = shown.filter((x) => x.transfer === t);
+      const { path, bytes, bitsPerSecond, startMs } = result.transfers[transfer];
+      label = `▸ MAVLink FTP ${path}: ${bytes} bytes, ${frames.length} frames, ${((frames.at(-1)!.receivedMs - startMs) / 1000).toFixed(2)} s at ${bitsPerSecond} bit/s`;
+    }
+    const isSelected = i === selected || (transfer !== undefined && shown[selected]?.transfer === transfer);
+    const row = svg('g', { role: 'listitem', tabindex: 0, class: isSelected ? 'row selected' : 'row', 'aria-label': `received ${(e.receivedMs / 1000).toFixed(3)} s, ${e.from} to ${e.to.join(', ')}: ${label}`, ...(first && { 'aria-expanded': String(transfer === undefined) }) });
     row.append(
       svg('rect', { x: 0, y: y - ROW / 2, width: '100%', height: ROW, class: 'hit' }),
       svg('text', { x: 4, y: y + 4, class: 'time' }, `${(e.receivedMs / 1000).toFixed(3)} s`),
       svg('line', { x1, y1: y + 6, x2: x2 + (x2 > x1 ? -6 : 6), y2: y + 6, stroke: 'currentColor', 'marker-end': 'url(#arrow)' }),
-      svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, summary(e)),
+      svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, label),
     );
-    row.addEventListener('click', () => { selected = i; render(); });
-    row.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter') { selected = i; render(); } });
+    const choose = () => {
+      if (first) expanded.has(t!) ? expanded.delete(t!) : expanded.add(t!);
+      selected = i;
+      render();
+    };
+    row.addEventListener('click', choose);
+    row.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter') choose(); });
     diagram.append(row);
   });
   const defs = svg('defs', {});
