@@ -9,7 +9,6 @@ import { mavlinkReady } from './mavlink.ts';
 import type { ConnectorFault, Presets, Project, Scenario } from './project.ts';
 import presets from '../presets.json';
 import { CATALOGUE_RULES, type Rule } from './rules.ts';
-import { catalogueDocument, catalogueReasons } from './catalogue.ts';
 import { schemaErrors } from './project-io.ts';
 import { $, el } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
@@ -135,10 +134,7 @@ function load() {
     renderRequirements();
     return render();
   }
-  // A feature that needs a catalogue adds one to the Project itself, so that it is kept, exported and editable.
-  const needing = project.payloadManagers.filter((m) => !m.catalogue && catalogueReasons(m).length);
-  for (const m of needing) m.catalogue = catalogueDocument(m, m.payloads, 1);
-  if (needing.length) return refresh();
+  // A feature that needs a catalogue gets one in the run (engine.ts) and in the exported file (files.ts), not in the blocks.
   // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
   // The Project's own Scenarios come first; the one running stays chosen while the Project is edited.
   const options = [...(project.scenarios ?? []), ...scenarios.filter((s) => s.example === example), FREE_RUN];

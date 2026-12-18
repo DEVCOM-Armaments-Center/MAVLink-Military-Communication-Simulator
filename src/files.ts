@@ -1,6 +1,7 @@
 // A Project in and out of the page: export, import, the share link and a Project file at a URL.
 // What opening one did is said at the top of the page, where the run it replaced was.
 import type { Project } from './project.ts';
+import { withCatalogues } from './catalogue.ts';
 import { $, el } from './dom.ts';
 import { exportProject, parseProject, readFragment, shareFragment } from './project-io.ts';
 
@@ -59,7 +60,7 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
 
   $('export').onclick = () => {
     const name = `${ctx.project().name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'project'}.json`;
-    const a = el('a', { href: URL.createObjectURL(new Blob([exportProject(ctx.project())], { type: 'application/json' })), download: name });
+    const a = el('a', { href: URL.createObjectURL(new Blob([exportProject(withCatalogues(ctx.project()))], { type: 'application/json' })), download: name });
     a.click();
     URL.revokeObjectURL(a.href);
     status(`The simulator exported ${name}.`);
