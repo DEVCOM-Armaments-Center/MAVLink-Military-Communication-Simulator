@@ -10,7 +10,7 @@ import type { ClientAction, ConnectorFault, Presets, Project, Scenario } from '.
 import { ROUTER } from './router.ts';
 import presets from '../presets.json';
 import { DEFAULT_BPS } from './engine.ts';
-import type { Rule } from './rules.ts';
+import { MESSAGES, PM, type Rule } from './rules.ts';
 import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogue.ts';
 import { defined, eventsMetadata, unpackArgs } from './events.ts';
 import { describe } from './ftp.ts';
@@ -577,8 +577,8 @@ const VERBS: Record<string, [string, string]> = {
   ACTIVATE: ['PAYLOAD_OPERATION_ACTIVATE', 'Activate'], DEACTIVATE: ['PAYLOAD_OPERATION_DEACTIVATE', 'Deactivate'],
   RESET: ['PAYLOAD_OPERATION_RESET', 'Reset'], SELF_TEST: ['PAYLOAD_OPERATION_RUN_SELF_TEST', 'Run self-test'],
 };
-const FLAGS_RULE = 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_CAPABILITY_FLAGS';
-const MANIFEST_RULE = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html#versions';
+const FLAGS_RULE = `${MESSAGES}#PAYLOAD_CAPABILITY_FLAGS`;
+const MANIFEST_RULE = `${PM}#versions`;
 const freshChip = (f: string) => el('span', { className: `chip ${f === 'current' ? 'good' : 'bad'}`, textContent: f });
 let beliefsNow: Record<string, any> = {};
 

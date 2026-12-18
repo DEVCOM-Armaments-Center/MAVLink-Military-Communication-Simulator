@@ -3,6 +3,7 @@
 export const DOCS = 'https://mavlink-m.dronecode.org/en';
 export const GP = `${DOCS}/services/generic_payload.html`;
 export const PM = `${DOCS}/services/payload_metadata.html`;
+export const MESSAGES = `${DOCS}/messages/military.html`;
 
 export interface Rule {
   text: string;

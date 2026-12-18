@@ -3,9 +3,8 @@
 // https://mavlink.io/en/services/ftp.html; transfer profile: PM #retrieving-the-catalogue-and-profiles.
 import { BITS_PER_BYTE, type Io, type LogEntry } from './engine.ts';
 import { ROUTER } from './router.ts';
-import type { Rule } from './rules.ts';
+import { PM, type Rule } from './rules.ts';
 
-const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
 export const FTP_RULES = {
   transfer: {
     text: 'Metadata files are read over MAVLink FTP from the component that advertised them, at most three attempts in a row of at most 120 s each, each ended after 10 s with no reply, with bounded backoff, then a wait of at least one verification period before the next series.',
@@ -17,7 +16,7 @@ export const FTP_RULES = {
 const OP = { TerminateSession: 1, OpenFileRO: 4, ReadFile: 5, ACK: 128, NAK: 129 } as const;
 const NAK_EOF = 6;
 const NAK_FILE_NOT_FOUND = 10;
-const DATA_MAX = 239; // payload[251] less the 12-byte header
+export const DATA_MAX = 239; // payload[251] less the 12-byte header
 const ATTEMPT_MS = 120000; // MAVLink FTP: total per attempt
 const IDLE_MS = 10000; // MAVLink FTP: idle timeout
 const RESEND_MS = 1000; // the simulator's: a request with no reply is sent again after this, plus a round trip of full frames

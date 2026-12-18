@@ -19,7 +19,7 @@ import { exclusiveGroups, memberKey, profileKey, profilePath, utf8 } from './pro
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { type RequestRecord, records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
-import { type Rule, RULES } from './rules.ts';
+import { GP, type Rule, RULES } from './rules.ts';
 import { streams } from './streams.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
@@ -32,7 +32,7 @@ export const RENEW_MS = 1000;
 const short = (prefix: string, name: string) => name.slice(prefix.length);
 const CANCEL_RULE: Rule = {
   text: 'A cancel is checked in its own order: an operation that has finished is answered with its recorded outcome, and one that is not cancellable, or that the device cannot stop now, with its current stage and the refusal; otherwise CANCELLING, then CANCELLED.',
-  href: 'https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancellation',
+  href: `${GP}#cancellation`,
 };
 
 /** `staleProfiles`: profiles (profileId/profileVersion) this manager serves with bytes that do not match the catalogue's digest. */

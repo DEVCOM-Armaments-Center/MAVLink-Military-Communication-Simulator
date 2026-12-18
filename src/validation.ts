@@ -5,7 +5,7 @@
 import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
 import { CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, TOOLING_DATA_BYTES, boundEvents, eventDataBytes, eventIds, eventKey, eventRefusals, eventsMetadata } from './events.ts';
 import { AUTOPILOT } from './control.ts';
-import { FTP_RULES } from './ftp.ts';
+import { DATA_MAX as FTP_DATA_BYTES, FTP_RULES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { FunctionDecl, PayloadManagerDecl, Presets, Project } from './project.ts';
 import { profilePath } from './profiles.ts';
@@ -14,7 +14,7 @@ import wire from '../release/mavlink-m-0.0.0-wire.json' with { type: 'json' };
 import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS } from './inhibitions.ts';
 import { RENEW_MS, VALID_MS } from './manager.ts';
-import { GP, PM, type Rule, RULES } from './rules.ts';
+import { GP, MESSAGES, PM, type Rule, RULES } from './rules.ts';
 import { STREAM_RULES } from './streams.ts';
 
 // "Can report ARMED / ACTIVE" is not on the wire; lifecycle.ts derives it from the flags and the pattern.
@@ -28,7 +28,7 @@ export const VALIDATION_RULES = {
     text: 'A function’s inhibition and measurement records are listed in its catalogue entry.', href: `${PM}#binding-entries-to-functions`,
     reading: 'The simulator’s reading: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. Here a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
   },
-  clientIdentity: { text: 'A status is matched to its request by the requester’s system and component ID, so Clients that share one identity cannot tell their requests apart and must use distinct MAVLink component identities.', href: 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_OPERATION_STATUS' },
+  clientIdentity: { text: 'A status is matched to its request by the requester’s system and component ID, so Clients that share one identity cannot tell their requests apart and must use distinct MAVLink component identities.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
   componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID, and a router delivers a message to the component its target names, so no two components may share an identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
 } satisfies Record<string, Rule>;
 
@@ -234,8 +234,6 @@ function managerRequirements(m: PayloadManagerDecl, project: Project): Requireme
 }
 
 const pct = (x: number) => `${(x * 100).toFixed(x < 0.1 ? 1 : 0)}%`;
-/** MAVLink FTP data bytes per frame: payload[251] less its 12-byte header. */
-const FTP_DATA_BYTES = 239;
 
 /** What the aircraft side of the Connector must do: the Router (the autopilot) and the vehicle's system manager. */
 function aircraftRequirements(project: Project): Requirement[] {

@@ -6,9 +6,8 @@
 import { BITS_PER_BYTE } from './engine.ts';
 import { INHIBIT_RULES } from './inhibitions.ts';
 import { mavlink20 } from './mavlink.ts';
-import { type Rule, RULES } from './rules.ts';
+import { GP, type Rule, RULES } from './rules.ts';
 
-const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
 const BUDGET_READING =
   'The simulator’s reading: the specification leaves the budget, reserve and reply window to each output path. ' +
   'Here the periodic budget is half the Connector’s capacity (link speed at 10 bits a byte), the reserve the other half, ' +
