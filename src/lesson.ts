@@ -2,6 +2,7 @@
 // message (or MAVLink FTP transfer) becomes one step with its explanation and hold time.
 import type { Result } from './engine.ts';
 import { ROUTER } from './router.ts';
+import { row, rowText } from './view.ts';
 
 /** A Quiz mode question, asked before its message: `choices[answer]` names that message. */
 export interface Question { question: string; choices: string[]; answer: number; hint: string; reason: string }
@@ -62,13 +63,17 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
   const steps: Step[] = [];
   let lastMs = 0;
   let lastWritten = -1;
+  const full = new Set<number>(); // log entries that played as a full step
   let grouping = false; // the last step holds unwritten renewals or forwards, and a next one joins it
   log.forEach((e, i) => {
     if (e.transfer !== undefined && log.findIndex((x) => x.transfer === e.transfer) !== i) return; // a transfer is one step, at its first frame
     const entries = e.transfer === undefined ? [i] : log.flatMap((x, j) => (x.transfer === e.transfer ? [j] : []));
     const text = entries.map((j) => written.get(j)).find(Boolean);
-    // A renewal: an earlier message had this name, sender and receiver, and the author gave this one no Why.
-    const renewal = !text?.why && log.slice(0, i).some((x) => x.name === e.name && x.from === e.from && x.to[0] === e.to[0]);
+    // A renewal: an earlier message showed the same row (name and cue) between the same parties, the author gave this one
+    // no Why, and it does not answer a message that played in full (that reply is new to the visitor).
+    const shown = rowText(row(e));
+    const renewal = !text?.why && !(typeof e.cause === 'number' && full.has(e.cause))
+      && log.slice(0, i).some((x) => x.name === e.name && x.from === e.from && x.to[0] === e.to[0] && rowText(row(x)) === shown);
     // A forward: the Router sends on, unchanged, a frame that it received.
     const frame = String(e.frame);
     const forward = !text && log.slice(0, i).some((x) => x.to.includes(e.from) && String(x.frame) === frame);
@@ -88,6 +93,7 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
     const what = brief ? text?.what ?? firstSentence(e.rule.text) : text?.what;
     const why = brief ? undefined : text?.why ?? e.rule.text;
     if (text) lastWritten = steps.length;
+    if (!brief) entries.forEach((j) => full.add(j));
     steps.push({
       entries, what, why, brief, lookAt: text?.lookAt ?? [], quiz: text?.quiz,
       holdMs: brief ? BRIEF_HOLD_MS : Math.max(MIN_HOLD_MS, (words(what) + words(why)) * MS_PER_WORD),
