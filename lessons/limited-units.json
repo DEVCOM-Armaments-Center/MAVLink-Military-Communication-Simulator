@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Limited units",
+  "description": "The First-aid dropper has a limited number of kits. PAYLOAD_RESOURCE counts them down to EXHAUSTED.",
   "scenario": "multiple-use-operation",
   "order": 6,
   "messages": [
@@ -114,7 +115,7 @@
       "why": "The release of step 40 is complete. One kit is gone, but one kit is still on the dropper." },
     { "name": "PAYLOAD_STATE", "from": "manager", "nth": 8,
       "what": "PAYLOAD_STATE of the kits: ARMED again, as before the release.",
-      "why": "A MULTIPLE function stays ARMED while a unit is left. The state alone does not show that a kit is gone.",
+      "why": "The kits stay ARMED while a kit is left. Another MULTIPLE function can go to DISARMED or INACTIVE after a use. The state alone does not show that a kit is gone.",
       "lookAt": ["activation_state"] },
     { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 6,
       "what": "PAYLOAD_OPERATION_STATUS: request 3 is COMPLETED with SUCCESS.",
@@ -164,7 +165,7 @@
       "why": "The disarm of step 60 is complete. Now the Payload Manager reports the end state." },
     { "name": "PAYLOAD_STATE", "from": "manager", "nth": 13,
       "what": "PAYLOAD_STATE of the kits: COMPLETED, not DISARMED.",
-      "why": "No kit is left, so the function has nothing more to do. COMPLETED tells the Client that a new ARM is not useful until a person fills the dropper.",
+      "why": "No kit is left, so the function has nothing more to do. COMPLETED tells the Client that the Payload Manager rejects a new ARM with WRONG_STATE. The function stays COMPLETED until a person fills the dropper.",
       "lookAt": ["activation_state"],
       "quiz": { "question": "The operator disarms the empty dropper. Which state comes next?",
         "choices": ["PAYLOAD_STATE: DISARMED",

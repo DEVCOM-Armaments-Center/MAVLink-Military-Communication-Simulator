@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Second station and the drone's Router",
+  "description": "A second ground station connects through the Router of the drone. The Payload Manager refuses a station that is not in control, and some firmware drops PAYLOAD_* messages.",
   "scenario": "second-station-through-the-router",
   "order": 9,
   "messages": [
@@ -13,7 +14,7 @@
       "why": "In this Lesson, each party has its own link to the drone. The drone is a Router: it sends each frame on to the other links. The Payload Manager is on the payload side of the Connector, so the Connector is its link." },
     { "name": "CONTROL_STATUS", "from": "router", "nth": 1,
       "what": "The Router forwards the CONTROL_STATUS of step 1 to the Payload Manager.",
-      "why": "Now the Payload Manager applies operator control. It accepts state changes only from the station in control: 255.",
+      "why": "Now the Payload Manager applies operator control. It accepts requests that change the state only from the station in control: 255. A stop, a cancel or a property read from another station is not rejected for control.",
       "lookAt": ["gcs_main", "flags"] },
     { "name": "CONTROL_STATUS", "from": "router", "nth": 2,
       "what": "The Router forwards the same CONTROL_STATUS to both ground stations.",

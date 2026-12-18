@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Catalogue and profile actions",
+  "description": "The Client downloads the catalogue of the Gripper with MAVLink FTP. Then it uses typed profile actions, and it cancels one.",
   "scenario": "grip-then-cancelled-grip",
   "order": 7,
   "messages": [

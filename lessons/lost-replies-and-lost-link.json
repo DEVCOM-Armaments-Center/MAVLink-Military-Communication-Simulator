@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Lost replies and lost link",
+  "description": "Messages are lost. The Client sends a request again under the same key, sees stale reports, and stops the Light without a return path.",
   "scenario": "lost-replies-and-lost-link",
   "order": 4,
   "messages": [
@@ -114,7 +115,7 @@
           "PAYLOAD_OPERATION_STATUS: UNKNOWN with DUPLICATE",
           "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS, from the record"],
         "answer": 2, "hint": "The Payload Manager keeps a record of each key. Do all fields agree with the record?",
-        "reason": "All fields agree with the record, so the Payload Manager sends the recorded outcome. It does not do the ARM again. DUPLICATE is only for a repeat whose other fields are different." } },
+        "reason": "All fields agree with the record, so the Payload Manager sends the recorded outcome. It does not do the ARM again. The Payload Manager sends DUPLICATE when a repeat has a different field. It also sends DUPLICATE when it knows the key but no longer has the outcome. A different descriptor gets PROFILE_MISMATCH." } },
     { "name": "Connector Fault: link-down", "from": "connector",
       "what": "A Connector Fault: the downlink fails.",
       "why": "Requests from the Client still reach the Payload Manager, but nothing comes back to the Client.",
@@ -158,7 +159,7 @@
       "lookAt": ["request_id", "request_time_usec"] },
     { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 8,
       "what": "PAYLOAD_OPERATION_STATUS with COMPLETED and SUCCESS, from the record.",
-      "why": "The Payload Manager keeps the record of a stop for the whole instance epoch. The resend does not run again. Now the Client knows that its DISARM made the Light safe.",
+      "why": "The Payload Manager keeps the record of a stop for the whole instance epoch. The resend does not run again. Now the Client knows that its DISARM is complete and that the Light is DISARMED.",
       "lookAt": ["request_id", "stage", "result", "result_time_usec"] }
   ]
 }

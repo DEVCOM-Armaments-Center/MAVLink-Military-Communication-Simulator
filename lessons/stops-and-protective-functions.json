@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Stops and protective functions",
+  "description": "A stop makes a function safe, and its condition never refuses it. A protective function is different: its DISARM removes a protection.",
   "scenario": "store-armed-then-made-safe",
   "order": 3,
   "messages": [

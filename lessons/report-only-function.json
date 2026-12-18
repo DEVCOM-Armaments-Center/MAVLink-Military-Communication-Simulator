@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Report-only function",
+  "description": "The Fiber port only reports its availability and health. The Client reads the endpoint property that the video or IP equipment needs.",
   "scenario": "fiber-port-endpoint-read",
   "order": 8,
   "messages": [
@@ -18,7 +19,7 @@
       "lookAt": ["catalogue_state", "catalogue_revision"] },
     { "name": "PAYLOAD_INFO", "from": "manager", "nth": 1,
       "what": "PAYLOAD_INFO describes the Port function. Its capability flags are 0.",
-      "why": "The function advertises no operation: no ARM, no ACTIVATE, no stop. It only reports. Its activation pattern is UNKNOWN, because it accepts no activation.",
+      "why": "The function advertises no operation: no ARM, no ACTIVATE, no stop. It only reports. Its activation pattern is UNKNOWN: the pattern is unknown or not reported.",
       "lookAt": ["function_type", "capability_flags", "activation_pattern"] },
     { "name": "COMMAND_ACK", "from": "manager", "nth": 1,
       "what": "COMMAND_ACK gives the result of a command.",

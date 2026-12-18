@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Restart and demate",
+  "description": "The Payload Manager restarts, and the payload is demated. The Client sees a new manager epoch and a new instance epoch, and it probes with NONE.",
   "scenario": "restart-and-demate",
   "order": 5,
   "messages": [

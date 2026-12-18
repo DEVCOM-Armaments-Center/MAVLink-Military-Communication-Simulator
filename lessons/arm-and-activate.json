@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Arm and activate",
+  "description": "The Client gets the clock of the Payload Manager, then arms and activates the Light. Each request gets a status, and the Payload Manager checks each request in a fixed order.",
   "scenario": "arm-and-activate",
   "order": 2,
   "messages": [
@@ -13,7 +14,7 @@
       "lookAt": ["param1"] },
     { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 1,
       "what": "PAYLOAD_CATALOGUE_STATUS tells that this Payload Manager has no catalogue.",
-      "why": "It is Runtime-only. Thus the Client can operate its functions only with generic operations: ARM, ACTIVATE, DEACTIVATE and DISARM.",
+      "why": "It is Runtime-only. Thus the Client can use only the generic operations that PAYLOAD_INFO shows. The Light shows ARM, ACTIVATE, DEACTIVATE and DISARM.",
       "lookAt": ["catalogue_state"] },
     { "name": "PAYLOAD_INFO", "from": "manager", "nth": 1,
       "what": "PAYLOAD_INFO describes the Light function.",
@@ -100,7 +101,7 @@
       "lookAt": ["request_id", "stage", "result"] },
     { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3,
       "what": "PAYLOAD_OPERATION_STATUS with stage EXECUTING.",
-      "why": "The Light is busy with the ARM. While an operation is outstanding, the function is busy for each request other than a stop.",
+      "why": "The Light is busy with the ARM. While an operation is outstanding, the function is busy for each request other than a stop or a property read.",
       "lookAt": ["stage"] },
     { "name": "PAYLOAD_STATE", "from": "manager", "nth": 2,
       "what": "PAYLOAD_STATE shows the Light ARMING.",

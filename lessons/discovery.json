@@ -1,6 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Discovery",
+  "description": "The Client finds a Payload Manager and learns its functions. The Flashlight is Runtime-only: it has no catalogue.",
   "scenario": "discovery",
   "order": 1,
   "messages": [
@@ -46,7 +47,7 @@
       "lookAt": ["param1", "param4", "param5"] },
     { "name": "PAYLOAD_STATE", "from": "manager",
       "what": "PAYLOAD_STATE gives the current state of one function: availability, activation and health.",
-      "why": "It answers step 8. The Light is available and inactive. The state is valid for 3 s. The Payload Manager sends it again before that time stops.",
+      "why": "It answers step 8. The Light is available and inactive. The state is valid for 3 s. An inactive Light is not kept current, so the Payload Manager does not send it again. The Client asks again when it needs a current state.",
       "lookAt": ["availability", "activation_state", "health", "valid_for_msec"] },
     { "name": "COMMAND_ACK", "from": "manager", "nth": 3,
       "what": "COMMAND_ACK gives the result of a command.",
@@ -65,7 +66,7 @@
           "PAYLOAD_INFO: the Client waits for the next broadcast",
           "COMMAND_LONG: MAV_CMD_REQUEST_MESSAGE asks for PAYLOAD_INFO of all functions"],
         "answer": 2, "hint": "A broadcast can be lost on the link. How does the Client know that it has each function?",
-        "reason": "A broadcast does not show that the Client has all functions. The Client asks for PAYLOAD_INFO with 0 for payload and function. The answers to this request tell it all the functions." } },
+        "reason": "A broadcast does not show that the Client has all functions. The Client asks for PAYLOAD_INFO with 0 for payload and function. The Client asks for PAYLOAD_INFO with 0 for payload and function. Each function sends one PAYLOAD_INFO. A reply can be lost, and no message shows the last reply." } },
     { "name": "COMMAND_ACK", "from": "manager", "nth": 4,
       "what": "COMMAND_ACK gives the result of a command.",
       "why": "It answers the request from step 14. ACCEPTED means that one PAYLOAD_INFO for each function will come next.",
