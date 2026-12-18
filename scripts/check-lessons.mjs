@@ -11,7 +11,7 @@ import Ajv from 'ajv/dist/2020.js';
 import { run } from '../src/engine.ts';
 import { lessonParts, lessonSteps, wrongAnswers } from '../src/lesson.ts';
 import { forBuild } from '../src/project.ts';
-import { schemaErrors } from '../src/project-io.ts';
+import { schemaErrors, timeOrderErrors } from '../src/project-io.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const validate = new Ajv({ allErrors: true }).compile(read('lesson.schema.json'));
@@ -44,7 +44,7 @@ for (const f of lessons) {
     }
     if (part === lessonParts(lesson).at(-1)) {
       const built = forBuild(project, scenario);
-      for (const e of schemaErrors(built)) problems.push(`the Project for Build${e.path}: ${e.message}`);
+      for (const e of [...schemaErrors(built), ...timeOrderErrors(built)]) problems.push(`the Project for Build${e.path}: ${e.message}`);
       if (sent(run(built, built.scenarios[0])) !== sent(result)) problems.push('the Project for Build does not send the messages of the Lesson');
     }
     for (const p of problems) errors.push(`${file} (${part.scenario}): ${p}`);

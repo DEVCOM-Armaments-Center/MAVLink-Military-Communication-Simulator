@@ -20,6 +20,12 @@ export function schemaErrors(value: unknown): { path: string; message: string }[
   return validate(value) ? [] : validate.errors!.map((e) => ({ path: e.instancePath, message: e.keyword === 'not' ? 'must not be router. This ID is for the Router' : PATTERNS[e.params.pattern] ?? e.message ?? 'is not valid' }));
 }
 
+/** A run cannot go back in time: each operator action and Connector Fault of a valid Project is at or after the one above it. */
+export function timeOrderErrors(project: Project): { path: string; message: string }[] {
+  return (project.scenarios ?? []).flatMap((s, i) => (['actions', 'faults'] as const).flatMap((key) => (s[key] ?? []).flatMap((x, j, all) =>
+    j && x.atMs < all[j - 1].atMs ? [{ path: `/scenarios/${i}/${key}/${j}`, message: `the block at ${x.atMs / 1000} s is before the block above it at ${all[j - 1].atMs / 1000} s. The run cannot go back in time. Put the blocks in time order` }] : [])));
+}
+
 /** Reads a Project file; anything that is not a valid Project is refused with the reasons. */
 export function parseProject(text: string): { project: Project } | { errors: string[] } {
   let value: unknown;

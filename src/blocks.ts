@@ -508,7 +508,14 @@ export function fromBlocks(state: WorkspaceState, where: Record<string, string> 
   const connectorBlock = of('connector')[0];
   if (connectorBlock) for (const k of ['/connector', ...CONNECTOR_SETTINGS.map((s) => `/${s}`)]) mark(k, connectorBlock);
   const bps = Number(connectorBlock?.fields?.BPS ?? 0);
-  const scenarios = of('scenario').map((b, i) => (mark(`/scenarios/${i}`, b), scenarioOf(b)));
+  const scenarios = of('scenario').map((b, i) => {
+    mark(`/scenarios/${i}`, b);
+    // Each operator action and Connector Fault has its own path, so that a problem with one shows on its block.
+    for (const [input, key, of] of [['OPERATORS', 'actions', actionOf], ['CONNECTOR', 'faults', faultOf]] as const) {
+      unchain(b.inputs?.[input]).filter((x) => of(x) !== undefined).forEach((x, j) => mark(`/scenarios/${i}/${key}/${j}`, x));
+    }
+    return scenarioOf(b);
+  });
   return {
     version: 2, ...restOf(projectBlock ?? { type: 'project' }),
     name: String(projectBlock?.fields?.NAME ?? ''),

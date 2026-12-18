@@ -9,7 +9,7 @@ import { mavlinkReady } from './mavlink.ts';
 import { type ConnectorFault, type Presets, type Project, type Scenario, situated } from './project.ts';
 import presets from '../presets.json';
 import { CATALOGUE_RULES, type Rule } from './rules.ts';
-import { schemaErrors } from './project-io.ts';
+import { schemaErrors, timeOrderErrors } from './project-io.ts';
 import { $, el, store } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail, ruleBlock, secs } from './detail.ts';
@@ -136,7 +136,8 @@ function load() {
   const json = canonical(project);
   example = [...examples].find(([, p]) => canonical(p) === json)?.[0] ?? '';
   exampleSelect.value = example;
-  const errors = schemaErrors(project);
+  const schema = schemaErrors(project);
+  const errors = schema.length ? schema : timeOrderErrors(project);
   if (errors.length) {
     // The run on screen would be another Project's: clear it, and say why there is none.
     blockers = errors;
