@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Requests without a time basis",
+  "description": "The Client does no TIMESYNC exchange, so it has no time basis. The Payload Manager rejects its ACTIVATE but does its stop.",
+  "scenario": "requests-without-a-time-basis",
+  "parent": "arm-and-activate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "what": "PAYLOAD_OPERATION_STATUS: ACTIVATE is REJECTED with EXPIRED.", "why": "The request has the UNKNOWN basis and time 0. Only a stop can have this basis.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: DISARM is COMPLETED with SUCCESS.", "why": "A DISARM is a stop. The Payload Manager cannot find its age, and it does the stop.", "lookAt": ["stage", "result"]}
+  ]
+}

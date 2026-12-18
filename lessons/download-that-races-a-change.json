@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Download that races a change",
+  "description": "The catalogue changes during a download. The CRC check fails, and the Client asks for the status again.",
+  "scenario": "download-that-races-a-change",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_CATALOGUE_STATUS: revision 3. The Connector loses it.", "why": "The Client still has the CRC of revision 2, but it receives the bytes of revision 3. Its check fails.", "lookAt": ["catalogue_revision"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 6, "what": "PAYLOAD_CATALOGUE_STATUS: revision 3, for the new request.", "why": "The Client downloads revision 3 again. Now the CRC agrees, and the file validates.", "lookAt": ["catalogue_revision", "catalogue_file_crc"]}
+  ]
+}

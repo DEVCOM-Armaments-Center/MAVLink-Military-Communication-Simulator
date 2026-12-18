@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Invalid action input",
+  "description": "The input of a profile action is more than the schema maximum. The Payload Manager rejects it, and the Device does not start.",
+  "scenario": "invalid-action-input",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "what": "PAYLOAD_OPERATION_STATUS: REJECTED with INVALID_INPUT.", "why": "The duration is 7200 s, and the schema maximum is 3600 s. Step 12 rejects the request with no side effect.", "lookAt": ["stage", "result"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Property read and write",
+  "description": "The Client reads a property and then writes it. The Payload Manager rejects a value out of range before it sends it to the Device.",
+  "scenario": "property-read-and-write",
+  "parent": "report-only-function",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 2, "what": "PAYLOAD_OPERATION_STATUS: the write of 250 N is REJECTED with INVALID_INPUT.", "why": "The maximum of the holding force is 200 N. The value does not go to the Device.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_OPERATION_STATUS: the write of 120 N is COMPLETED with SUCCESS.", "why": "A write does not change the lifecycle state. Thus no PAYLOAD_STATE follows.", "lookAt": ["stage", "result"]}
+  ]
+}

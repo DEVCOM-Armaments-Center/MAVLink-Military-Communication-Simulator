@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Monitoring",
+  "description": "The winch motor becomes too hot. The Payload Manager reports the change, and the Client shows each report as stale when it is old.",
+  "scenario": "monitoring",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_INHIBIT", "from": "manager", "nth": 4, "what": "PAYLOAD_INHIBIT: inhibition 4 is ACTIVE, reason HEALTH.", "why": "The motor health is DEGRADED. The Payload Manager sends the inhibition when it changes.", "lookAt": ["inhibit_state", "inhibit_reason"]},
+    {"name": "PAYLOAD_MEASUREMENT", "from": "manager", "nth": 2, "what": "PAYLOAD_MEASUREMENT: the motor temperature, valid for 500 ms.", "why": "The temperature goes only on the 250 ms schedule. When the link is lost, the Client shows it as stale after 500 ms.", "lookAt": ["measurement_id", "value", "valid_for_msec"]}
+  ]
+}

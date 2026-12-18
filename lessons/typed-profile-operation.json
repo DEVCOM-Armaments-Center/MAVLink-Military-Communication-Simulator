@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Typed profile operation",
+  "description": "The grip action takes the grip force as canonical JSON input. It returns the force that it got.",
+  "scenario": "typed-profile-operation",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "what": "PAYLOAD_OPERATION_REQUEST: PROFILE action 1, with the grip force as input.", "why": "The input is canonical JSON that the profile schema defines. The request names the profile version and the binding.", "lookAt": ["operation", "profile_version", "action_id", "binding_id", "input"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS and an output.", "why": "The output tells the force that the gripper got.", "lookAt": ["stage", "result", "output"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Catalogue retrieval",
+  "description": "The Client finds the catalogue from the general metadata, downloads it over MAVLink FTP and validates it. The lease starts only after the validation.",
+  "scenario": "catalogue-retrieval",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 2, "what": "PAYLOAD_CATALOGUE_STATUS: AVAILABLE, revision 1, with the CRC of the file.", "why": "This status answers request 1. The Client has not validated the file yet, so no lease starts.", "lookAt": ["catalogue_state", "catalogue_revision", "catalogue_file_crc"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_CATALOGUE_STATUS: the same revision and CRC, for request 2.", "why": "The reply agrees with the validated file. Now the inventory lease starts.", "lookAt": ["request_id", "catalogue_file_crc"]}
+  ]
+}

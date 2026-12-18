@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Indefinitely repeatable operation",
+  "description": "The pulse operates again and again. After each ACTIVATE, it returns to INACTIVE, and it has no resource count.",
+  "scenario": "indefinitely-repeatable-operation",
+  "parent": "arm-and-activate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the first ACTIVATE of the pulse is COMPLETED with SUCCESS.", "why": "The pulse is INACTIVE again, not COMPLETED. The operator can send a new ACTIVATE with a new request ID.", "lookAt": ["stage", "result"]}
+  ]
+}

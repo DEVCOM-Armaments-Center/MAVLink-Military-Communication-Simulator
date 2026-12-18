@@ -1,5 +1,5 @@
 // CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names built-in
-// Scenarios, and its text points only at messages its run sends and at fields those messages have.
+// Scenarios, every built-in Scenario is in a Lesson, and its text points only at messages its run sends and at fields those messages have.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -10,6 +10,7 @@ import { lessonParts, lessonSteps } from '../src/lesson.ts';
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const validate = new Ajv({ allErrors: true }).compile(read('lesson.schema.json'));
 const errors = [];
+const played = new Set();
 const lessons = readdirSync(new URL('../lessons', import.meta.url)).filter((f) => f.endsWith('.json')).sort();
 for (const f of lessons) {
   const file = `lessons/${f}`;
@@ -17,6 +18,7 @@ for (const f of lessons) {
   if (!validate(lesson)) { for (const e of validate.errors) errors.push(`${file}${e.instancePath}: ${e.message}`); continue; }
   let count = 0, failed = false;
   for (const part of lessonParts(lesson)) {
+    played.add(part.scenario);
     let scenario, project;
     try {
       scenario = read(`scenarios/${part.scenario}.json`);
@@ -33,6 +35,10 @@ for (const f of lessons) {
   }
   if (lesson.parent && !lessons.includes(`${lesson.parent}.json`)) errors.push(`${file}: no main Lesson ${lesson.parent}`);
   console.log(`${failed ? 'FAILED' : 'ok'}: ${file}, ${count} steps`);
+}
+// Every built-in Scenario is reachable in Learn, on the main path or as a More cases Lesson.
+for (const f of readdirSync(new URL('../scenarios', import.meta.url)).filter((f) => f.endsWith('.json'))) {
+  if (!played.has(f.slice(0, -5))) errors.push(`scenarios/${f}: no Lesson plays this Scenario`);
 }
 if (errors.length) {
   console.error(errors.join('\n'));

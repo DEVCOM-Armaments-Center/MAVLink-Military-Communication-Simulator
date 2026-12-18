@@ -14,9 +14,13 @@ import { row, rowText } from './view.ts';
 
 type Keyed = Lesson & { key: string };
 const files = import.meta.glob<{ default: Lesson }>('../lessons/*.json', { eager: true });
-/** The main path, in order. Each Lesson keeps its file name as `key`, its stable address (#lesson=…&step=…). */
-const MAIN: Keyed[] = Object.entries(files).map(([path, m]) => ({ ...m.default, key: path.match(/([^/]+)\.json$/)![1] }))
-  .filter((l) => l.order).sort((a, b) => a.order! - b.order!);
+/** Each Lesson keeps its file name as `key`, its stable address (#lesson=…&step=…). */
+const ALL: Keyed[] = Object.entries(files).map(([path, m]) => ({ ...m.default, key: path.match(/([^/]+)\.json$/)![1] }));
+/** The main path, in order. */
+const MAIN = ALL.filter((l) => l.order).sort((a, b) => a.order! - b.order!);
+/** The More cases Lessons under each main Lesson, by title. */
+const CASES = new Map(MAIN.map((m) => [m.key, ALL.filter((l) => l.parent === m.key).sort((a, b) => a.title.localeCompare(b.title))]));
+const parentOf = (l: Keyed) => MAIN.find((m) => m.key === l.parent);
 const STORE = 'payload-connector-sim:learn';
 /** The address of this visit, read before the page clears a link's fragment (files.ts). */
 const ARRIVED = location.hash;
@@ -33,18 +37,23 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
   const controls = playbackControls(() => player);
   $('lesson-heading').after(controls.node);
 
-  const buttons = new Map(MAIN.map((l, n) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
-    el('span', { className: 'muted', textContent: `${n + 1}.` }), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓' }))]));
-  $('lessons').replaceChildren(...[...buttons.values()].map((b) => el('li', {}, b)));
-  /** The outline: the Lesson on show, and the finished Lessons with their mark. */
+  const label = (l: Keyed) => (l.order ? `${MAIN.indexOf(l) + 1}. ${l.title}` : `More cases of ${parentOf(l)!.title}: ${l.title}`);
+  const buttons = new Map(ALL.map((l) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
+    ...(l.order ? [el('span', { className: 'muted', textContent: `${MAIN.indexOf(l) + 1}.` })] : []), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓' }))]));
+  // More cases sit collapsed under their main Lesson, so that they do not crowd the path.
+  const more = new Map(MAIN.filter((m) => CASES.get(m.key)!.length).map((m) => [m.key, el('details', { className: 'more' },
+    el('summary', { textContent: `More cases (${CASES.get(m.key)!.length})` }), el('ol', {}, ...CASES.get(m.key)!.map((c) => el('li', {}, buttons.get(c.key)!))))]));
+  $('lessons').replaceChildren(...MAIN.map((m) => el('li', {}, buttons.get(m.key)!, ...(more.has(m.key) ? [more.get(m.key)!] : []))));
+  /** The outline: the Lesson on show, with its More cases open, and the finished Lessons with their mark. */
   function outline(current: string) {
-    MAIN.forEach((l, n) => {
+    for (const l of ALL) {
       const b = buttons.get(l.key)!;
       const done = progress.done.includes(l.key);
       b.setAttribute('aria-current', String(l.key === current));
-      b.ariaLabel = `${n + 1}. ${l.title}${done ? ', finished' : ''}`;
+      b.ariaLabel = `${label(l)}${done ? ', finished' : ''}`;
       b.lastElementChild!.toggleAttribute('hidden', !done);
-    });
+      if (l.key === current && l.parent) more.get(l.parent)!.open = true;
+    }
   }
 
   /** Opens `lesson` at step `at` (from 1) and plays on from there; `hold` opens it paused. */
@@ -58,7 +67,8 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       const name = (id: string) => partyName(result, id);
       return lessonSteps(part, result).steps.map((step) => ({ ...step, scenario, project, result, name }));
     });
-    $('lesson-heading').textContent = `${MAIN.indexOf(lesson) + 1}. ${lesson.title}`;
+    $('lesson-heading').textContent = lesson.order ? label(lesson) : `More cases: ${lesson.title}`;
+    $('lesson-description').textContent = lesson.description ?? '';
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
     draw = (i) => {
       const step = steps[i];
@@ -104,7 +114,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     resume: () => {
       if (player) return player.go(player.index);
       const at = startAt(ARRIVED, progress, (k) => buttons.has(k), MAIN[0].key);
-      open(MAIN.find((l) => l.key === at.lesson)!, at.step, at.hold);
+      open(ALL.find((l) => l.key === at.lesson)!, at.step, at.hold);
     },
   };
 }

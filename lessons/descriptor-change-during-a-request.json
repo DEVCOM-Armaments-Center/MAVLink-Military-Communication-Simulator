@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Descriptor change during a request",
+  "description": "The function moves to a new descriptor while a grip executes. A later request that names the old descriptor is rejected.",
+  "scenario": "descriptor-change-during-a-request",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_INFO", "from": "manager", "nth": 3, "what": "PAYLOAD_INFO with descriptor_revision 2. The Connector loses it.", "why": "The grip that executes now completes as usual. But the Client still has descriptor 1.", "lookAt": ["descriptor_revision"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: REJECTED with PROFILE_MISMATCH.", "why": "The next grip names descriptor 1. Step 10 rejects it before any side effect, and the Client reads PAYLOAD_INFO again.", "lookAt": ["stage", "result", "descriptor_revision"]}
+  ]
+}

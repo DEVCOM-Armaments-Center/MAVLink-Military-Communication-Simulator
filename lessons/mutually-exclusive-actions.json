@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Mutually exclusive actions",
+  "description": "Two actuators share one drive. A catalogue constraint prevents the two moves at the same time.",
+  "scenario": "mutually-exclusive-actions",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the move of actuator B is REJECTED with UNAVAILABLE.", "why": "Actuator A moves now. The constraint dual-actuator-exclusive-motion names both actions.", "lookAt": ["stage", "result"]}
+  ]
+}

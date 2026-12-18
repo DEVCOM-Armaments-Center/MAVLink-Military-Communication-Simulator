@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Concurrent grips",
+  "description": "Two Clients ask for different grip forces at the same time. The Payload Manager rejects the second grip, so one force never replaces the other.",
+  "scenario": "concurrent-grips",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "station-b", "what": "PAYLOAD_OPERATION_STATUS: the grip of Client B is REJECTED with WRONG_STATE.", "why": "The grip of Client A is ACTIVATING from its acceptance. The force of B never goes to the Device.", "lookAt": ["stage", "result"]}
+  ]
+}

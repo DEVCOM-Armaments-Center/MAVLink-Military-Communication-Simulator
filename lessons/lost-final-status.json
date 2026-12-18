@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Lost final status",
+  "description": "The final status of an ARM is lost. The Client sends the same request again, and the Payload Manager answers from its record.",
+  "scenario": "lost-final-status",
+  "parent": "lost-replies-and-lost-link",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS. The Connector loses it.", "why": "The light is armed, but the Client does not know this. After 2.5 s with no message, it sends the request again.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS, from the record.", "why": "The resend has the same session and request ID. The Payload Manager does not send the ARM to the Device again.", "lookAt": ["request_id", "stage"]}
+  ]
+}

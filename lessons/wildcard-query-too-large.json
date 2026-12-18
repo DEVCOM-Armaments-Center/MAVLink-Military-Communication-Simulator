@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Wildcard query too large",
+  "description": "A query for all records does not fit in the reply window on a slow link. The Client makes the query smaller and sends it again.",
+  "scenario": "wildcard-query-too-large",
+  "parent": "discovery",
+  "messages": [
+    {"name": "COMMAND_ACK", "from": "manager", "nth": 8, "what": "COMMAND_ACK: TEMPORARILY_REJECTED for the query of all PAYLOAD_INHIBIT records.", "why": "On a 1200 bit/s link, the replies need more time than the 2 s reply window. Thus the Payload Manager sends no reply.", "lookAt": ["result"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 9, "what": "MAV_CMD_REQUEST_MESSAGE asks for PAYLOAD_INHIBIT of function 1 only.", "why": "The Client queries one function at a time. It sends the next query after it receives the replies to this query.", "lookAt": ["param1", "param2", "param3"]}
+  ]
+}

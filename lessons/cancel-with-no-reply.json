@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Cancel with no reply",
+  "description": "A cancel is lost on the uplink. The Client does not think that the gripper stopped.",
+  "scenario": "cancel-with-no-reply",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "what": "PAYLOAD_OPERATION_CANCEL for the grip. The Connector loses it.", "why": "No status answers within cancelResponseMsec plus the round trip. The Client keeps the result of the cancel as unknown, and the grip as EXECUTING.", "lookAt": ["request_id"]}
+  ]
+}

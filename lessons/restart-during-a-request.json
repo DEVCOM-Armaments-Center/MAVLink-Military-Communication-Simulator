@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Restart during a request",
+  "description": "The Payload Manager restarts while a request is on the Device. No status answers the request, and its outcome stays unknown.",
+  "scenario": "restart-during-a-request",
+  "parent": "restart-and-demate",
+  "messages": [
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_CATALOGUE_STATUS with a new manager_epoch.", "why": "The Payload Manager restarted and has no record of request 2. The Client does not send the request again.", "lookAt": ["manager_epoch"]},
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 5, "what": "PAYLOAD_STATE of the new instance: the pulse is INACTIVE.", "why": "The Client adopts the new instance and discovers the payload again before a new request.", "lookAt": ["instance_epoch", "activation_state"]}
+  ]
+}
