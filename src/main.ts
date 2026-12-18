@@ -6,7 +6,7 @@ import { check } from './checkpoints.ts';
 import { type Result, landedStateAt, routerOf, run } from './engine.ts';
 import { DEFAULT_BPS } from './numbers.ts';
 import { mavlinkReady } from './mavlink.ts';
-import type { ConnectorFault, Presets, Project, Scenario } from './project.ts';
+import { type ConnectorFault, type Presets, type Project, type Scenario, situated } from './project.ts';
 import presets from '../presets.json';
 import { CATALOGUE_RULES, type Rule } from './rules.ts';
 import { schemaErrors } from './project-io.ts';
@@ -59,6 +59,8 @@ let project = undefined as unknown as Project;
 let opened = '';
 let example = '';
 let scenario: Scenario | undefined;
+/** The Project of the run on screen: the visitor's, with the Scenario's Situation applied. */
+const ran = () => (scenario ? situated(project, scenario) : project);
 let result: Result = NO_RUN;
 /** Why the Project cannot run: schema errors and refusals. */
 let blockers: Blocker[] = [];
@@ -293,7 +295,7 @@ faultSelect.replaceChildren(...FAULTS.map(([label], i) => el('option', { value: 
 $('apply-fault').onclick = () => {
   // A payload-side event is of the Payload Manager in the selected message, else of the first one.
   const e = result?.log[selected];
-  const m = project.payloadManagers.find((pm) => e && [e.from, ...e.to].some((id) => id === pm.id || id === `${pm.id}-device`)) ?? project.payloadManagers[0];
+  const m = ran().payloadManagers.find((pm) => e && [e.from, ...e.to].some((id) => id === pm.id || id === `${pm.id}-device`)) ?? ran().payloadManagers[0];
   inject(FAULTS[+faultSelect.value][1](m.id, m.payloads[0].payloadId));
 };
 
@@ -371,7 +373,7 @@ function setPlaying(on: boolean) {
 }
 
 const beliefs = beliefsView({
-  project: () => project,
+  project: ran,
   result: () => result,
   operate,
   item,
@@ -453,7 +455,7 @@ function render() {
   const key = pinned ? pinned.key : e ? `message ${selected}` : `first ${blocked}`;
   // A live item is not rebuilt under a field the visitor is typing in.
   if (key !== shownDetail || (pinned?.live && !document.activeElement?.matches('#detail :is(input, select, textarea)'))) {
-    $('detail').replaceChildren(...(pinned ? pinned.build() : e ? messageDetail(e, { project, name, routerPreset: routerPreset() }) : firstDetail()));
+    $('detail').replaceChildren(...(pinned ? pinned.build() : e ? messageDetail(e, { project: ran(), name, routerPreset: routerPreset() }) : firstDetail()));
     if (key !== shownDetail) $('detail-pane').scrollTop = 0;
   }
   shownDetail = key;

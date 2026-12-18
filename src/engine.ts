@@ -8,7 +8,7 @@ import { client } from './client.ts';
 import { systemManager } from './control.ts';
 import { type Transfer, transfers } from './ftp.ts';
 import { payloadManager } from './manager.ts';
-import type { ClientAction, ConnectorFault, InventoryChange, Project, Scenario } from './project.ts';
+import { type ClientAction, type ConnectorFault, type InventoryChange, type Project, type Scenario, situated } from './project.ts';
 import { ROUTER, router } from './router.ts';
 import { BITS_PER_BYTE, DEFAULT_BPS } from './numbers.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -96,8 +96,9 @@ export const landedStateAt = (project: Project, scenario: Scenario, nowMs: numbe
 export const routerOf = (project: Project, scenario: Scenario) => scenario.router ?? project.router;
 
 export function run(declared: Project, scenario: Scenario): Result {
-  // A feature that needs a catalogue adds one (catalogue.ts); the Scenario's operator control replaces the Project's.
-  const project = withCatalogues(scenario.operatorControl ? { ...declared, operatorControl: scenario.operatorControl } : declared);
+  // The Scenario's Situation is applied first. A feature that needs a catalogue adds one (catalogue.ts); the Scenario's operator control replaces the Project's.
+  const base = situated(declared, scenario);
+  const project = withCatalogues(scenario.operatorControl ? { ...base, operatorControl: scenario.operatorControl } : base);
   const catalogues = Object.fromEntries(project.payloadManagers.filter((m) => m.catalogue).map((m) => {
     const bytes = fileBytes(catalogueDocument(m, m.payloads, 1));
     return [m.id, { json: new TextDecoder().decode(bytes), bytes: bytes.length, reasons: catalogueReasons(m) }];

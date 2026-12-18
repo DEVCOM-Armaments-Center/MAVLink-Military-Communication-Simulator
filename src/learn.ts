@@ -1,7 +1,7 @@
 // Learn: plays a Lesson as steps, one message at a time, with its Bubble on the diagram and its
 // decoded fields in the details. The explanations come from the Lesson steps (lesson.ts).
 import { type Result, run } from './engine.ts';
-import type { Project, Scenario } from './project.ts';
+import { type Project, type Scenario, situated } from './project.ts';
 import { $, el } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
@@ -38,7 +38,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
         choose: (j) => player!.go(steps.findIndex((s) => s.entries.includes(j))), // an earlier arrow: its Bubble again, and on from there
       });
       showBubble(box, step, label, () => $('learn-detail-pane').focus());
-      $('learn-detail').replaceChildren(...messageDetail(e, { project, name, lookAt: step.lookAt }));
+      $('learn-detail').replaceChildren(...messageDetail(e, { project: situated(project, scenario), name, lookAt: step.lookAt }));
       $('learn-detail-pane').scrollTop = 0;
     };
     player = playback(steps, (i) => draw(i));

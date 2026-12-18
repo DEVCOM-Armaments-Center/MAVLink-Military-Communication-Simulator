@@ -1,7 +1,13 @@
 {
   "name": "A Client Without Dialect Support",
   "description": "The second ground station does not support the Payload Manager's definition manifest. It sends no payload queries. It reads the announcements, but only the fields that never change between releases. These fields are the function's identity, labels and stop flags, and its activation state with the fields that make it current. It still runs TIMESYNC, a common MAVLink service, to age those reports and to stamp its stop. Its operator cannot switch on the light, but can stop it with a generic DEACTIVATE after the ground station switches it on.",
-  "example": "flashlight-no-dialect-support",
+  "example": "flashlight",
+  "situation": {
+    "clients": [
+      { "id": "gcs", "name": "Ground station" },
+      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190, "dialectSupport": "none" }
+    ]
+  },
   "untilMs": 5000,
   "actions": [
     { "atMs": 1000, "client": "second", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
