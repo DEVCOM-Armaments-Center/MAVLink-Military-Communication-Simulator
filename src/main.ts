@@ -248,7 +248,7 @@ function renderRequirements() {
     return $('requirements').replaceChildren(el('p', { className: 'muted small', textContent: 'The requirements show when the Project can run. The errors are in "Cannot run yet", in the Project editor.' }));
   }
   const aircraft = result.requirements.filter((r) => r.manager === AIRCRAFT);
-  $('requirements').replaceChildren(el('p', { className: 'small muted', textContent: 'The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. When you demate the payload, the Payload Manager and its link also stop.' }), ...Object.entries(result.tiers).map(([id, tier]) => {
+  $('requirements').replaceChildren(el('p', { className: 'small muted', textContent: 'The parent connector specification puts the Payload Manager on the payload side of the Connector. When you demate the payload, the Payload Manager and its link also stop.' }), ...Object.entries(result.tiers).map(([id, tier]) => {
     const own = result.requirements.filter((r) => r.manager === id);
     const groups = [...new Set(own.map((r) => r.group))];
     const catalogue = result.catalogues[id];

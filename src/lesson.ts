@@ -107,7 +107,7 @@ const stepNo = (steps: Step[], i: number, offset: number) => offset + steps.find
 export function causeTag(step: Step, steps: Step[], { log, parties }: Pick<Result, 'log' | 'parties'>, offset = 0) {
   const e = log[step.entries[0]];
   if (!e.to.length || (e.transfer === undefined && step.entries.length > 1)) return undefined;
-  if (typeof e.cause === 'string') return `Sent on its own: ${e.cause}`;
+  if (typeof e.cause === 'string') return `Cause: ${e.cause}`;
   // A Client asks; what it sends after a received message follows from it, but answers nothing.
   const verb = ({ Client: 'Sent because of', Router: 'Forwards' } as Record<string, string>)[parties.find((p) => p.id === e.from)?.role ?? ''] ?? 'Answers';
   return `${verb} step ${stepNo(steps, e.cause, offset)}`;

@@ -358,7 +358,7 @@
         <div class="pane-head">
           <h2 id="project-heading">Project</h2>
           <button id="show-tour" type="button" class="link">Show the tour</button>
-          <details class="info"><summary>About Projects</summary><p>Make your Project in four steps. Put blocks into other blocks, as the protocol does with its objects. A Payload Manager contains its Payloads. A Payload contains its Functions. A Function contains its Device. A block accepts only the blocks that can go into it. To change the other settings of a block, select the block. The settings are below the blocks. The run and the requirements change when you edit the Project. This browser keeps your Project.</p></details>
+          <details class="info"><summary>About Projects</summary><p>Make your Project in four steps. Put each block into the block that contains it: a Payload Manager contains Payloads, a Payload contains Functions, and a Function contains its Device. A block accepts only the blocks that can go into it. To change the other settings of a block, select the block. The run and the requirements change when you edit the Project. This browser keeps your Project.</p></details>
         </div>
         <ol class="steps" id="steps" aria-label="Steps">
           <li><button type="button" data-step="1"><span class="n">1</span><span>Payload Manager</span><span class="chip bad"></span></button></li>
@@ -394,7 +394,7 @@
           </nav>
           <span id="link-state" class="chip bad" role="status" hidden></span>
           <details class="menu" id="checkpoints-section"><summary>Checkpoints <span id="checkpoints-count" class="chip"></span></summary><div class="menu-body"><ul id="checkpoints"></ul></div></details>
-          <details class="info"><summary>How to read</summary><p>Each column shows one party. Each row shows one message. The rows are in the sequence of receipt, with the time of receipt. On a direct Connector, all parties receive all messages. With a Router, each message goes to the Router, and the Router forwards it. The arrow points to the addressee of the message. If the message has no addressee, the arrow points to the first receiver. A circle shows each other party that receives the message. A dotted arrow shows an event that has no MAVLink frame. This event occurs outside the Connector.</p></details>
+          <details class="info"><summary>How to read</summary><p>Each column shows one party, and each row shows one message at its time of receipt. On a direct Connector, all parties receive all messages. With a Router, the Router receives each message and forwards it. The arrow points to the addressee, or to the first receiver if the message has no addressee. A circle shows each other party that receives the message. A dotted arrow shows an event outside the Connector, with no MAVLink frame.</p></details>
         </div>
         <section id="diagram-panel" class="pane messages" role="tabpanel" aria-labelledby="tab-diagram">
           <div id="diagram" class="diagram"></div>
