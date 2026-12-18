@@ -4,6 +4,7 @@
 import Ajv from 'ajv/dist/2020.js';
 import schema from '../project.schema.json' with { type: 'json' };
 import type { Project } from './project.ts';
+import { plain } from './problems.ts';
 
 const ajv = new Ajv({ allErrors: true });
 const validate = ajv.compile<Project>(schema);
@@ -25,31 +26,35 @@ export function parseProject(text: string): { project: Project } | { errors: str
   try {
     value = JSON.parse(text);
   } catch (e) {
-    return { errors: [`Not JSON: ${(e as Error).message}`] };
+    return { errors: ['It is not a Project file: its text is not JSON.'] };
   }
-  const errors = schemaErrors(value).map((e) => `${e.path || '(project)'}: ${e.message}`);
+  const errors = schemaErrors(value).map((e) => plain(e, value));
   return errors.length ? { errors } : { project: value as Project };
 }
 
 export const exportProject = (project: Project) => `${JSON.stringify(project, null, 2)}\n`;
 
-// shortcut: the link holds uncompressed JSON in base64url; compress it if links grow past what chat tools accept.
-export function shareFragment(project: Project): string {
-  const bytes = new TextEncoder().encode(JSON.stringify(project));
-  const b64 = btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));
-  return `#project=${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+const base64url = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unbase64url = (data: string) => Uint8Array.from(atob(data.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const through = async (bytes: Uint8Array, stream: CompressionStream | DecompressionStream) =>
+  new Uint8Array(await new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(stream)).arrayBuffer());
+
+/** The link fragment that carries `project`: its JSON, deflated, in base64url after `z.`, which a plain link's base64url never holds. */
+export async function shareFragment(project: Project): Promise<string> {
+  const packed = await through(new TextEncoder().encode(JSON.stringify(project)), new CompressionStream('deflate-raw'));
+  return `#project=z.${base64url(packed)}`;
 }
 
-/** What a URL fragment asks to open: a Project carried in the link, or the address of a Project file elsewhere. */
-export function readFragment(hash: string): { project: Project } | { errors: string[] } | { url: string } | undefined {
+/** What a URL fragment asks to open: a Project carried in the link, or the address of a Project file elsewhere. Reads plain links too. */
+export async function readFragment(hash: string): Promise<{ project: Project } | { errors: string[] } | { url: string } | undefined> {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const url = params.get('url');
   if (url) return { url };
   const data = params.get('project');
   if (!data) return undefined;
   try {
-    const bin = atob(data.replace(/-/g, '+').replace(/_/g, '/'));
-    return parseProject(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    const bytes = data.startsWith('z.') ? await through(unbase64url(data.slice(2)), new DecompressionStream('deflate-raw')) : unbase64url(data);
+    return parseProject(new TextDecoder().decode(bytes));
   } catch {
     return { errors: ['The link is damaged: its Project could not be decoded.'] };
   }
