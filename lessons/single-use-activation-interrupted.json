@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Single-use activation interrupted",
+  "description": "The Device has a fault while it releases the marker. The status, the state and the resource each tell a different part of the result.",
+  "scenario": "single-use-activation-interrupted",
+  "parent": "limited-units",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: ACTIVATE is FAILED.", "why": "The Device had a fault, and the marker is unusable. The function has nothing more to do, so it is COMPLETED with its fault.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_RESOURCE", "from": "manager", "nth": 3, "what": "PAYLOAD_RESOURCE: EXHAUSTED, with a count of 0.", "why": "The replenishment epoch is the same. Only a new epoch, after a person replaces the marker, makes the resource available.", "lookAt": ["resource_state", "remaining_count", "replenishment_epoch"]}
+  ]
+}

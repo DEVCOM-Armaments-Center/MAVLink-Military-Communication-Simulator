@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Cancel not decided in time",
+  "description": "The winch needs 2 s to decide if it can stop. At the 500 ms limit, the Payload Manager refuses the cancel. Then the winch stops.",
+  "scenario": "cancel-not-decided-in-time",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: EXECUTING, with result CANCEL_REFUSED.", "why": "The winch did not decide within cancelResponseMsec. The Payload Manager must answer at the limit.", "lookAt": ["stage", "result", "cancel_time_usec"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_OPERATION_STATUS: CANCELLED.", "why": "The winch stopped later. The Client applies this status, also after the refusal.", "lookAt": ["stage", "result"]}
+  ]
+}

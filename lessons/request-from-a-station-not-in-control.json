@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Request from a station not in control",
+  "description": "Station B is not in control, and its ACTIVATE is rejected. Its operator requests control, and then sends a new ACTIVATE.",
+  "scenario": "request-from-a-station-not-in-control",
+  "parent": "second-station-and-router",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "what": "PAYLOAD_OPERATION_STATUS: the ACTIVATE of B is REJECTED with NOT_IN_CONTROL.", "why": "The system manager named station A in control. B shows this to its operator and does not send a request automatically.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "nth": 6, "what": "PAYLOAD_OPERATION_STATUS: the DISARM of A is COMPLETED with SUCCESS.", "why": "A is not in control now, but a stop is never rejected for control.", "lookAt": ["stage", "result"]}
+  ]
+}

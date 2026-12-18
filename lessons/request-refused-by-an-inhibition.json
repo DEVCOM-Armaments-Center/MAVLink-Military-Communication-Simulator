@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Request refused by an inhibition",
+  "description": "An open safety cover activates an inhibition. The Payload Manager rejects an ACTIVATE until the inhibition is clear.",
+  "scenario": "request-refused-by-an-inhibition",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_INHIBIT", "from": "manager", "nth": 4, "what": "PAYLOAD_INHIBIT: inhibition 9 is ACTIVE, reason DEVICE_INTERLOCK.", "why": "The safety cover of the winch is open. The catalogue lists activate in the prevents of this inhibition.", "lookAt": ["inhibit_id", "inhibit_state", "inhibit_reason"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "what": "PAYLOAD_OPERATION_STATUS: ACTIVATE is REJECTED with INHIBITED.", "why": "Step 13 rejects the request. The Client does not send it again. The operator sends a new request after the inhibition is CLEAR.", "lookAt": ["stage", "result"]}
+  ]
+}

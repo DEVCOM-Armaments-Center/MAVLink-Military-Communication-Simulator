@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Function that activates without a request",
+  "description": "An armed parachute can release on its own. Crash detection releases it, and no request or status occurs.",
+  "scenario": "function-that-activates-without-a-request",
+  "parent": "stops-and-protective-functions",
+  "messages": [
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 2, "what": "PAYLOAD_STATE: ARMED, with self_activation ENABLED.", "why": "A switch on the vehicle armed the parachute. Now it can release without a request, and the Client shows this.", "lookAt": ["activation_state", "self_activation"]},
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 4, "what": "PAYLOAD_STATE: ACTIVATING, with change_source POLICY.", "why": "Crash detection of the vehicle releases the parachute. The report names the policy as the cause, not a requester.", "lookAt": ["activation_state", "change_source"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Cancellation refused, then accepted",
+  "description": "The gripper cannot stop while its jaws lock. The Payload Manager refuses the first cancel and accepts the second.",
+  "scenario": "cancellation-refused-then-accepted",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: EXECUTING, with result CANCEL_REFUSED.", "why": "The Device cannot stop now. The status names the time of the first cancel.", "lookAt": ["stage", "result", "cancel_time_usec"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_OPERATION_STATUS: CANCELLED.", "why": "The second cancel succeeded. The status names the time of the second cancel.", "lookAt": ["stage", "result", "cancel_time_usec"]}
+  ]
+}

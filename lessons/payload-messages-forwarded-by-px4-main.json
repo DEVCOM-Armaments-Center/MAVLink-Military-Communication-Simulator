@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Payload messages forwarded by PX4 main",
+  "description": "This PX4 version forwards a MAVLink 2 frame without changes when it cannot decode it. The payload messages reach the Client.",
+  "scenario": "payload-messages-forwarded-by-px4-main",
+  "parent": "second-station-and-router",
+  "messages": [
+    {"name": "PAYLOAD_INFO", "from": "router", "what": "The Router forwards PAYLOAD_INFO to the Client.", "why": "PX4 main does not have this message in its build. It forwards the frame as a broadcast, so the Client knows the light.", "lookAt": ["function_label"]}
+  ]
+}

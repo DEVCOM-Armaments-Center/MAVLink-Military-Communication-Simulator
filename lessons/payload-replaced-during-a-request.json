@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Payload replaced during a request",
+  "description": "The Flashlight is replaced while requests are outstanding. Each request ends with STALE_INSTANCE, and the Client does not move a request to the new instance.",
+  "scenario": "payload-replaced-during-a-request",
+  "parent": "restart-and-demate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_OPERATION_STATUS: the ARM is FAILED with STALE_INSTANCE.", "why": "The replacement does not do the requests of the old instance. The status names the new instance 2.", "lookAt": ["stage", "result", "current_instance_epoch"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 7, "what": "PAYLOAD_OPERATION_STATUS: request 4 is REJECTED with STALE_INSTANCE.", "why": "This request came after the replacement and names the old instance. The Payload Manager rejects it before any action.", "lookAt": ["stage", "result"]}
+  ]
+}

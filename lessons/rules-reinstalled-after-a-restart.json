@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Rules reinstalled after a restart",
+  "description": "A restart removes the stream rules. The Client sees the new manager_epoch and installs its rule again.",
+  "scenario": "rules-reinstalled-after-a-restart",
+  "parent": "restart-and-demate",
+  "messages": [
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_CATALOGUE_STATUS with a new manager_epoch.", "why": "The Payload Manager restarted and discarded its rules. The new epoch tells the Client this.", "lookAt": ["manager_epoch"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 6, "what": "MAV_CMD_SET_MESSAGE_INTERVAL: the same rule again.", "why": "The Client installs the rule again for the new instance. The stream starts again.", "lookAt": ["command", "param2"]}
+  ]
+}

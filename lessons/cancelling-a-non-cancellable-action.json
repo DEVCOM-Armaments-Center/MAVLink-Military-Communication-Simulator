@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Cancel a non-cancellable action",
+  "description": "The release of the gripper is not cancellable. The Payload Manager refuses the cancel at once, and the release continues.",
+  "scenario": "cancelling-a-non-cancellable-action",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: EXECUTING, with result UNSUPPORTED.", "why": "The release is not cancellable. The Payload Manager answers without a message to the Device.", "lookAt": ["stage", "result", "cancel_time_usec"]}
+  ]
+}

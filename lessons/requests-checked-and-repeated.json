@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Requests checked and repeated",
+  "description": "The Payload Manager rejects a request in the wrong state, answers a resend from its record, and completes an ARM of an ARMED light.",
+  "scenario": "requests-checked-and-repeated",
+  "parent": "arm-and-activate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "what": "PAYLOAD_OPERATION_STATUS: ACTIVATE is REJECTED with WRONG_STATE.", "why": "The light is DISARMED. No request arms and activates a function in one step.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS answers the resend of request 3 with EXECUTING.", "why": "The resend has the same key, so the Payload Manager answers from its record. It does not arm the light two times.", "lookAt": ["request_id", "stage"]}
+  ]
+}

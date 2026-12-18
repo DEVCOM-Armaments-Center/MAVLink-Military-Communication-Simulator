@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Stop refused after a restart",
+  "description": "After a restart, this Payload Manager does not know the old instance. It refuses a stop that names the old instance.",
+  "scenario": "stop-refused-after-a-restart",
+  "parent": "restart-and-demate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 6, "what": "PAYLOAD_OPERATION_STATUS: the DISARM is REJECTED with STALE_INSTANCE.", "why": "The DISARM names instance 1. The restarted Payload Manager cannot be sure that it is the same equipment, so it does not do the stop.", "lookAt": ["stage", "result", "current_instance_epoch"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 5, "what": "PAYLOAD_OPERATION_REQUEST: a new DISARM, naming instance 2.", "why": "The light is still ARMED. The operator sends a new DISARM for the new instance, and it completes.", "lookAt": ["instance_epoch", "request_id"]}
+  ]
+}

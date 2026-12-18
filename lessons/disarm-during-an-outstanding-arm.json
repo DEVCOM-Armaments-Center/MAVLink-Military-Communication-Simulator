@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Disarm during an outstanding arm",
+  "description": "A second station disarms the light while the ARM of the ground station runs. The DISARM preempts the ARM.",
+  "scenario": "disarm-during-an-outstanding-arm",
+  "parent": "stops-and-protective-functions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the ARM is CANCELLED with PREEMPTED.", "why": "The DISARM of the second station is a stop, and the Payload Manager does not refuse it. The status names the second station as the cause.", "lookAt": ["stage", "result", "preempting_system_id"]},
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 5, "what": "PAYLOAD_STATE: ARMED, from the ARM of the ground station.", "why": "The Device cannot stop an arm that it started. The light is ARMED for a short time before the DISARM.", "lookAt": ["activation_state", "change_requester_system_id"]}
+  ]
+}
