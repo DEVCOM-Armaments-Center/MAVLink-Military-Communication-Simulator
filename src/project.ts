@@ -235,6 +235,16 @@ const changed = (base: any, change: any): any => ({ ...base, ...Object.fromEntri
 /** The Project a Scenario runs on: the Project with the Scenario's Situation applied. Applying it again changes nothing. */
 export const situated = (project: Project, scenario: Scenario): Project => (scenario.situation ? changed(project, scenario.situation) : project);
 
+/**
+ * The Project that "Try it in Build" opens: the Example with the Scenario's Situation applied, and the Scenario
+ * as the Project's own, so that its run stays while the visitor changes the blocks. A copy: Build changes it in place.
+ */
+export function forBuild(example: Project, scenario: Scenario & { example?: string; key?: string }): Project {
+  const { situation, example: _example, key: _key, ...own } = scenario;
+  const project = situated(example, scenario);
+  return structuredClone({ ...project, scenarios: [own, ...(project.scenarios ?? [])] });
+}
+
 /** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
 export type InventoryChange = { atMs: number; manager: string } & (
   | { attach: PayloadDecl }

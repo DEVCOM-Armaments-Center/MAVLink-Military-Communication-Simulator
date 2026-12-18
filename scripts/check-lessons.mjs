@@ -1,16 +1,20 @@
 // CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names built-in
 // Scenarios, every built-in Scenario is in a Lesson, and its text points only at messages its run sends and at fields those messages have.
 // A quiz question's correct choice must name the message that comes next; a main Lesson has one to three.
+// The Project that "Try it in Build" opens must be valid and send the messages of the Lesson's first Scenario.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { run } from '../src/engine.ts';
 import { lessonParts, lessonSteps } from '../src/lesson.ts';
+import { forBuild } from '../src/project.ts';
+import { schemaErrors } from '../src/project-io.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const validate = new Ajv({ allErrors: true }).compile(read('lesson.schema.json'));
 const errors = [];
+const sent = ({ log }) => log.map((e) => `${e.receivedMs} ${e.from} ${e.name}`).join();
 const played = new Set();
 const lessons = readdirSync(new URL('../lessons', import.meta.url)).filter((f) => f.endsWith('.json')).sort();
 for (const f of lessons) {
@@ -29,7 +33,13 @@ for (const f of lessons) {
       failed = true;
       continue;
     }
-    const { steps, problems } = lessonSteps(part, run(project, scenario));
+    const result = run(project, scenario);
+    const { steps, problems } = lessonSteps(part, result);
+    if (part === lesson) {
+      const built = forBuild(project, scenario);
+      for (const e of schemaErrors(built)) problems.push(`the Project for Build${e.path}: ${e.message}`);
+      if (sent(run(built, built.scenarios[0])) !== sent(result)) problems.push('the Project for Build does not send the messages of the Lesson');
+    }
     for (const p of problems) errors.push(`${file} (${part.scenario}): ${p}`);
     count += steps.length;
     failed ||= problems.length > 0;
