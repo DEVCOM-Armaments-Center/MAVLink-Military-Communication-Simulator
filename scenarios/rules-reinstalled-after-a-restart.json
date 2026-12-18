@@ -1,0 +1,20 @@
+{
+  "name": "Rules Reinstalled After a Restart",
+  "description": "The Client streams PAYLOAD_STATE for every function of the laser pointer once a second. The Payload Manager restarts and discards its rules; the Client sees the new manager_epoch and sends the same MAV_CMD_SET_MESSAGE_INTERVAL again, which is ACCEPTED, and the stream resumes for the new instance. The specification's payload 10 and manager_epoch 8 are payload 1 and manager_epoch 2 here.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#rules-reinstalled-after-a-restart",
+  "example": "laser-pointer",
+  "untilMs": 6000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 1000000, "payloadId": 1 } }
+  ],
+  "faults": [{ "atMs": 3000, "fault": "restart", "manager": "manager" }],
+  "checkpoints": [
+    { "label": "Client sets PAYLOAD_STATE at 1 s for payload 1, all functions", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param1": "53101 (PAYLOAD_STATE)", "param2": 1000000, "param3": 1, "param4": 0 } } },
+    { "label": "The rule is ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "The Payload Manager restarts and discards its rules", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "PAYLOAD_CATALOGUE_STATUS carries a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
+    { "label": "New manager_epoch: the Client sends the same MAV_CMD_SET_MESSAGE_INTERVAL again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param1": "53101 (PAYLOAD_STATE)", "param2": 1000000, "param3": 1, "param4": 0 } } },
+    { "label": "The rule is ACCEPTED again", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "The stream resumes for the new instance", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "2" } } }
+  ]
+}

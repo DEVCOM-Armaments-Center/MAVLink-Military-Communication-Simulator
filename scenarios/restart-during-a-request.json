@@ -1,0 +1,23 @@
+{
+  "name": "Restart During a Request",
+  "description": "The pulse's ACTIVATE is on the Device when the Payload Manager's reporting process restarts. It comes back with a new manager_epoch and new instance epochs, and holds no record of the request, so no status ever answers it: the Client stops resending, keeps it until its 10 s timeout, then holds its outcome unknown. The Client adopts the new epoch from a current PAYLOAD_STATE and rediscovers the payload before any new request. The specification's numbers (request 23, epochs 40 and 91, manager_epoch 8) are 2, 1 and 2, and 2 here; its Client probes too, as this one does.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#restart-during-a-request",
+  "example": "laser-pointer",
+  "untilMs": 12000,
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 1, "functionId": 2, "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 3000, "outcome": "succeeds" } } }
+  ],
+  "actions": [{ "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 }],
+  "faults": [{ "atMs": 1500, "fault": "restart", "manager": "manager" }],
+  "checkpoints": [
+    { "label": "Client requests ACTIVATE of the pulse (request 2), naming instance 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "instance_epoch": "1" } } },
+    { "label": "Payload Manager passes the ACTIVATE to the Device", "message": { "name": "Device interface: activate", "from": "manager" } },
+    { "label": "The reporting process restarts", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "No status ever answers request 2, and the Client does not resend it", "message": { "name": "PAYLOAD_OPERATION_STATUS", "fields": { "request_id": 2 }, "absent": true } },
+    { "label": "PAYLOAD_CATALOGUE_STATUS carries a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
+    { "label": "PAYLOAD_INFO announces the pulse with a new instance_epoch", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 2, "instance_epoch": "2" } } },
+    { "label": "PAYLOAD_STATE of the new instance shows the pulse INACTIVE", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 2, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_INACTIVE" } } },
+    { "label": "Client rebuilds its view from instance 2 before any new request, with request 2 still outstanding", "belief": { "client": "gcs", "expect": { "1/25": { "managerEpoch": "2", "functions": { "1/2": { "instanceEpoch": "2", "state": { "activationState": "INACTIVE", "freshness": "current" } } }, "requests": { "2": { "stage": "EXECUTING" } } } } } },
+    { "label": "At its timeout request 2 ends with its outcome unknown", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "TIMED_OUT", "result": "UNKNOWN" } } } } } }
+  ]
+}

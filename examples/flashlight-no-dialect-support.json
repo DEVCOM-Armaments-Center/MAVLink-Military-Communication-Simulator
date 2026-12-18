@@ -1,0 +1,44 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Flashlight, a Client without dialect support",
+  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; UASTool on ATAK does not, so it can only watch the light's activation state and stop it.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 1,
+          "label": "Flashlight",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Light",
+              "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [
+    { "id": "gcs", "name": "Ground station", "systemId": 255, "componentId": 190 },
+    { "id": "atak", "name": "UASTool on ATAK", "systemId": 254, "componentId": 190, "dialectSupport": "none" }
+  ],
+  "connector": { "kind": "direct" },
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 1,
+      "operations": {
+        "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 500, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DEACTIVATE": { "durationMs": 500, "outcome": "succeeds" }
+      }
+    }
+  ]
+}

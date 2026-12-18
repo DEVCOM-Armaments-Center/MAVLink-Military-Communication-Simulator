@@ -1,0 +1,54 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "First-aid dropper",
+  "description": "A Runtime-only Payload Manager presenting a dropper that carries two first-aid kits, armed before each release, and one marker that is dropped once. PAYLOAD_RESOURCE counts what is left.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 1,
+          "label": "First-aid dropper",
+          "category": "PAYLOAD_CATEGORY_DELIVERY",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Marker",
+              "type": "PAYLOAD_FUNCTION_TYPE_CARGO_RELEASE",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_RESOURCE", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"]
+            },
+            {
+              "functionId": 2,
+              "label": "First-aid kits",
+              "type": "PAYLOAD_FUNCTION_TYPE_CARGO_DISPENSING",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_MULTIPLE",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_RESOURCE", "PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
+  "connector": { "kind": "direct" },
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 1,
+      "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 400, "outcome": "succeeds" } }
+    },
+    {
+      "manager": "manager", "payloadId": 1, "functionId": 2,
+      "resource": { "capacity": 2 },
+      "operations": {
+        "PAYLOAD_OPERATION_ARM": { "durationMs": 1000, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_DISARM": { "durationMs": 300, "outcome": "succeeds" },
+        "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 400, "outcome": "succeeds" }
+      }
+    }
+  ]
+}

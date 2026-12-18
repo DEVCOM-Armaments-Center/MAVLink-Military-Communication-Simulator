@@ -10,6 +10,11 @@ export interface Project {
   /** bitsPerSecond: the link speed used for every transfer time (engine.ts DEFAULT_BPS when absent). */
   connector: { kind: 'direct'; bitsPerSecond?: number };
   deviceBehaviours?: DeviceBehaviour[];
+  /**
+   * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
+   * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
+   */
+  landedState?: string;
 }
 
 /** How the Device behind one function answers each operation, and what it does by itself. */
@@ -18,10 +23,14 @@ export interface DeviceBehaviour {
   payloadId: number;
   functionId: number;
   /** Keyed by PAYLOAD_OPERATION entry name. An operation not listed takes 500 ms and succeeds. */
-  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome }>;
+  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome; unit?: UnitFate }>;
   events?: DeviceEvent[];
+  /** The units behind a SINGLE or MULTIPLE function. A SINGLE function always has one; a MULTIPLE function with none declared has one. */
+  resource?: { capacity: number; events?: ResourceEvent[] };
 }
 export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
+/** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
+export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
 /** The function changes state without a request, at a virtual time. */
 export interface DeviceEvent {
@@ -30,15 +39,26 @@ export interface DeviceEvent {
   changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
 }
 
+/** The Device's units change without a request, at a virtual time. */
+export interface ResourceEvent {
+  atMs: number;
+  change: 'unit-spent' | 'replenished';
+  changeSource: DeviceEvent['changeSource'];
+}
+
 /** A Payload Manager described by its runtime declarations; with a catalogue, a Catalogue Payload Manager. */
 export interface PayloadManagerDecl {
   id: string;
   name: string;
   systemId: number;
   componentId: number;
+  /** Trusted UTC, or a monotonic clock only (the default), which Clients estimate with TIMESYNC. */
+  clock?: 'trusted-utc' | 'monotonic';
   payloads: PayloadDecl[];
   /** A document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. */
   catalogue?: Record<string, any>;
+  /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
+  sameEquipmentAcrossRestarts?: boolean;
 }
 
 export interface PayloadDecl {
@@ -61,6 +81,13 @@ export interface ClientDecl {
   name: string;
   systemId: number;
   componentId: number;
+  /**
+   * `none`: the Client does not support the Payload Manager's definition manifest. It still reads the
+   * frozen fields with its own definitions and may send generic stops (PM #versions). Default `full`.
+   */
+  dialectSupport?: 'full' | 'none';
+  /** false: it runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic-only Payload Manager. */
+  timesync?: boolean;
 }
 
 export interface Scenario {
@@ -78,11 +105,27 @@ export interface Scenario {
   linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
   /** Payloads attached to, or functions removed from, a Payload Manager at virtual times. */
   inventoryChanges?: InventoryChange[];
+  /** The vehicle's landed state changes, at virtual times. */
+  landedStates?: { atMs: number; landedState: string }[];
   checkpoints?: Checkpoint[];
+  /** Connector Faults, applied at virtual times. */
+  faults?: ConnectorFault[];
 }
 
 /** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
 export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
+/**
+ * A Connector Fault. Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
+ * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message
+ * and everything its sender sends after it, so nothing is reordered (reordering is out of scope).
+ */
+export type ConnectorFault = { atMs: number } & (
+  | { fault: 'drop' | 'delay' | 'duplicate'; direction?: Direction; message?: string; fields?: Record<string, unknown>; count?: number; delayMs?: number }
+  | { fault: 'link-down' | 'link-up'; direction?: Direction }
+  | { fault: 'restart'; manager: string }
+  | { fault: 'hot-swap'; manager: string; payloadId: number }
+);
+export type Direction = 'uplink' | 'downlink' | 'both';
 
 /** An operator requests a generic operation, or resends an earlier request unchanged. */
 export type ClientAction = { atMs: number; client: string } & (
@@ -105,9 +148,10 @@ export interface ReportCommand {
 /**
  * Checked in order: each one must be met at or after the log entry that met the one before.
  * `message` matches a logged message by name, parties and decoded field values;
- * `belief` matches part of a Client's belief after a log entry.
+ * `belief` matches part of a Client's belief after a log entry. A message checkpoint matches only
+ * delivered messages unless `lost`; with `absent` it is met when no later entry matches.
  */
 export type Checkpoint = { label: string } & (
-  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown>; count?: number; withinMs?: number } }
+  | { message: { name: string; from?: string; to?: string; fields?: Record<string, unknown>; count?: number; withinMs?: number; lost?: boolean; absent?: boolean } }
   | { belief: { client: string; expect: Record<string, unknown> } }
 );

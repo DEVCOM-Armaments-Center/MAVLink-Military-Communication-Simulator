@@ -70,19 +70,19 @@ function payloadEntry(p: PayloadDecl): any {
  * The document a manager publishes for its current payloads: its catalogue section's entries, or
  * ones made from the declarations for payloads it lacks, with the run's runtime values.
  */
-export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number): any {
+export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n): any {
   const section = m.catalogue?.payloads ?? [];
   return {
     schemaVersion: 1,
     definitionManifest: { uri: MANIFEST_URI, sha256: MANIFEST_SHA256 },
-    // shortcut: the manager epoch and every instance epoch and descriptor revision are 1 until ticket 08 brings restarts and hot-swaps.
-    managerEpoch: '1',
+    managerEpoch: String(managerEpoch),
     catalogueRevision: revision,
     payloads: current.map((p) => {
       const entry = section.find((e: any) => e.payloadId === p.payloadId) ?? payloadEntry(p);
       const ids = new Set(p.functions.map((f) => f.functionId));
       return {
-        ...entry, instanceEpoch: '1',
+        ...entry, instanceEpoch: String(instanceEpoch(p.payloadId)),
+        // shortcut: every descriptor revision is 1, as in PAYLOAD_INFO; a descriptor change would raise it.
         functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => ({ ...f, descriptorRevision: 1 })),
       };
     }),

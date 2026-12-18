@@ -35,9 +35,29 @@
       .fresh.current { background: #dcfce7; color: #166534; }
       .fresh.stale, .fresh.unknown-age, .fresh.missing { background: #fee2e2; color: #991b1b; }
       .kept { color: #92400e; font-weight: 600; }
+      .attention { color: #991b1b; font-weight: 600; }
+      .caution { color: #92400e; font-weight: 600; }
       .requests { padding-left: 1.25rem; margin: 0; }
+      .row.lost text:not(.time) { fill: #b91c1c; }
+      .row.lost line { stroke: #b91c1c; }
+      .row.note text:not(.time) { fill: #92400e; font-style: italic; }
+      .heard { fill: #fff; stroke: currentColor; }
       .badge { display: inline-block; padding: 0 0.5rem; border: 1px solid #1d4ed8; border-radius: 4px; color: #1d4ed8; font-size: 14px; font-weight: 600; }
       #refusals li { color: #991b1b; }
+      .edit { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
+      @media (max-width: 60rem) { .edit { grid-template-columns: 1fr; } }
+      fieldset { border: 1px solid #ccc; border-radius: 4px; margin: 0.5rem 0; padding: 0.25rem 0.75rem 0.5rem; }
+      legend { font-weight: 600; }
+      .field { margin: 0.25rem 0; }
+      .field input[type='text'], .field input[type='number'], .field textarea { font: inherit; padding: 0.125rem 0.25rem; }
+      .field input[type='number'] { width: 7rem; }
+      .hint { display: block; color: #555; font-size: 14px; }
+      .error { display: block; color: #991b1b; font-size: 14px; }
+      .error:empty { display: none; }
+      [aria-invalid='true'] { outline: 2px solid #b91c1c; }
+      .flags label, .map .entry > label { display: inline-block; margin-right: 1rem; }
+      .list > fieldset > legend + button { float: right; }
+      #io-status ul { color: #991b1b; }
     </style>
   </head>
   <body>
@@ -60,24 +80,56 @@
         <option value="1200">1200 bit/s</option><option value="2400">2400 bit/s</option><option value="9600">9600 bit/s</option>
         <option value="57600">57600 bit/s</option><option value="115200">115200 bit/s</option>
       </select></label>
+      <label title="A setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives.">Vehicle landed state <select id="landed">
+        <option value="MAV_LANDED_STATE_UNDEFINED">Not reported</option>
+        <option value="MAV_LANDED_STATE_ON_GROUND">On the ground</option>
+        <option value="MAV_LANDED_STATE_TAKEOFF">Takeoff</option>
+        <option value="MAV_LANDED_STATE_IN_AIR">In the air</option>
+        <option value="MAV_LANDED_STATE_LANDING">Landing</option>
+      </select></label>
       <span id="time" aria-live="polite"></span>
+    </div>
+    <div class="controls">
+      <label>Connector Fault <select id="fault"></select></label>
+      <button id="apply-fault" type="button">Apply now</button>
     </div>
     <p id="scenario-about"></p>
     <div class="main">
-      <section aria-label="Sequence diagram"><div id="diagram"></div></section>
+      <section aria-label="Sequence diagram">
+        <p>Every party on the Connector receives every message. An arrow points at the party a message is addressed to, or at the first receiver when it names none; a circle marks each other party that receives it.</p>
+        <div id="diagram"></div>
+      </section>
       <section aria-label="Message detail">
         <section id="checkpoints-section"><h2>Checkpoints</h2><ul id="checkpoints"></ul></section>
         <h2>What each Client believes</h2>
-        <p>Use a function’s buttons to send that request from the Client at the current time; the run is replayed with it.</p>
+        <p>Use a function’s buttons to send that request from the Client at the current time, or apply a Connector Fault above; the run is replayed with it.</p>
         <div id="beliefs"></div>
         <h2>Message</h2>
         <div id="detail">Loading the MAVLink library…</div>
       </section>
     </div>
-    <section aria-labelledby="requirements-heading">
-      <h2 id="requirements-heading">What the payload must implement</h2>
-      <div id="requirements"></div>
-    </section>
+    <div class="edit">
+      <section aria-labelledby="project-heading">
+        <h2 id="project-heading">Project</h2>
+        <p>Describe your Payload Managers, Payloads and Functions here; the simulator and the requirements update as you type. Your Project is kept in this browser.</p>
+        <div class="controls">
+          <button id="export" type="button">Export Project file</button>
+          <label>Import Project file <input id="import" type="file" accept=".json,application/json" /></label>
+          <button id="share" type="button">Copy share link</button>
+        </div>
+        <form id="open-url" class="controls">
+          <label>Open a Project file from a URL <input id="url" type="url" required placeholder="https://raw.githubusercontent.com/…/project.json" size="40" /></label>
+          <button type="submit">Open from URL</button>
+        </form>
+        <input id="share-link" readonly hidden aria-label="Share link" style="width: 100%" />
+        <div id="io-status" role="status"></div>
+        <div id="editor"></div>
+      </section>
+      <section aria-labelledby="requirements-heading">
+        <h2 id="requirements-heading">What the payload must implement</h2>
+        <div id="requirements"></div>
+      </section>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

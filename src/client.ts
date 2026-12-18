@@ -1,15 +1,16 @@
 // The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
-import { type Report, type StateBelief, observe, view } from './beliefs.ts';
+import { type Report, type StateBelief, freshness, observe, observeResource, resourceView, view } from './beliefs.ts';
+import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
 import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
-import { utcUsec } from './clock.ts';
-import { type Fields, display, endpoint, named } from './codec.ts';
+import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { ftpDownload } from './ftp.ts';
-import { traitsOf } from './lifecycle.ts';
+import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { MANIFEST_SHA256 } from './release.ts';
+import { shownWith } from './protective.ts';
 import { RULES } from './rules.ts';
 
 export interface ManagerBelief {
@@ -21,42 +22,129 @@ export interface ManagerBelief {
   catalogueFile?: { revision: number; crc: number; bytes: number };
   /** The catalogue inventory lease (PM #catalogue-status-and-the-inventory-lease). */
   lease: 'none' | 'held' | 'stale' | 'expired';
+  /** The Client's time basis for this manager's reports and for its requests to it. */
+  time: 'trusted UTC' | 'TIMESYNC estimate' | 'no usable basis';
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
   requests: Record<string, { operation: string; function: string; stage: string; result: string; preempting?: string }>;
+  managerEpoch?: string;
+  /** A new instance_epoch seen for a payload, by payload_id, not yet adopted: an instance change is being confirmed. */
+  pendingEpochs?: Record<string, string>;
+  /** Set while nothing comes back from the manager, with the stop the operator may choose for each function last reported not safe. */
+  noReturnPath?: { silentForMs: number; offers: { function: string; operation: 'DISARM' | 'DEACTIVATE'; instanceEpoch: string; descriptorRevision: number }[] };
+  /** The operator's actions the Client did not send, because without a supported manifest it may send only a generic stop. */
+  withheld?: string[];
 }
 export interface FunctionBelief {
   instanceEpoch: string;
-  descriptorRevision: number;
+  // Without a supported manifest, descriptorRevision, type, category and activationPattern are not read and are
+  // absent, and capabilityFlags holds only the frozen flags.
+  descriptorRevision?: number;
   payloadLabel: string;
   functionLabel: string;
-  type: string;
-  category: string;
-  activationPattern: string;
+  type?: string;
+  category?: string;
+  activationPattern?: string;
   capabilityFlags: string;
   /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
-  state?: ReturnType<typeof view>;
+  state?: ReturnType<typeof view | typeof frozen>;
+  /** PAYLOAD_RESOURCE as the Client shows it, for a function that advertises RESOURCE. */
+  resource?: ReturnType<typeof resourceView>;
 }
 
 /** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
 const LEASE_PERIOD_MS = 10000;
+// What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
+// these never change between releases (PM #versions).
+const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
+/** The part of a PAYLOAD_STATE view that comes from the frozen fields: activation_state and what makes it current. */
+function frozen(v: ReturnType<typeof view>) {
+  if (!('activationState' in v)) return v;
+  const { activationState, freshness } = v;
+  return { activationState, freshness, ...('keptInView' in v && { keptInView: v.keptInView }) };
+}
+const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern ?? 'UNKNOWN');
+
 /** How long a request stays valid, from its stamp. */
 const VALID_FOR_MS = 5000;
 const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
+// The docs leave these to the application (GP #lost-replies-and-one-way-links).
+/** Silence after which a Client resends a request that has no final status, identical and under the same key. */
+const RETRY_MS = 2500;
+/** When a request with no final status ends, with its outcome unknown. */
+const TIMEOUT_MS = 2 * VALID_FOR_MS;
+/** The round-trip allowance, and the bounded time that caps the probe backoff (GP #instance-changes gives 60 s as an example). */
+const ROUND_TRIP_MS = 1000;
+const BOUNDED_MS = 60000;
+/** Silence after which the Client tells its operator that nothing comes back: three missed HEARTBEATs. */
+const SILENCE_MS = 3000;
+const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
-export function client(decl: ClientDecl): Party {
+/** `landedState` gives the vehicle's MAV_LANDED_STATE entry name at a virtual time, or undefined while none is reported. */
+export function client(decl: ClientDecl, landedState: (nowMs: number) => string | undefined = () => undefined): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
-  const SESSION = 7; // shortcut: one fixed session per run; restarts and multiple Clients (tickets 08, 11) need fresh ones
+  const resources: Record<string, Fields> = {}; // the newest PAYLOAD_RESOURCE, keyed alike
+  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
-  const sent = new Map<number, { to: string; fields: Fields }>();
+  const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean }>();
+  /** Instance epochs by `manager/payload`: adopted, pending, and those whose order is forgotten after a restart. */
+  const adopted = new Map<string, bigint>();
+  const pending = new Map<string, bigint>();
+  const forgotten = new Set<string>();
+  /** The outstanding probe for each `manager/payload`, by request_id. */
+  const probes = new Map<string, number>();
+  /** Reports of a pending epoch, held aside by `manager/payload/function` until it is adopted. */
+  const held = new Map<string, Report>();
+  /** When each manager was last heard from, by `system/component`. */
+  const heard = new Map<string, number>();
+  /** Managers whose restart the Client has seen since each request was sent: no status will come. */
+  const restartedSince = new Set<number>();
+  /** Whether a request still waits for its outcome: no final stage, no rejection, and not timed out. */
+  const waiting = (id: number) => {
+    const r = sent.get(id) && belief[sent.get(id)!.to]?.requests[id];
+    return !!r && ![...FINAL, 'REJECTED', 'UNKNOWN', 'TIMED_OUT'].includes(r.stage);
+  };
+  /** Resends a request that has had no status for RETRY_MS, until its timeout. */
+  const watch = (io: Io, id: number, ms = RETRY_MS) =>
+    io.after(ms, () => {
+      const s = sent.get(id)!;
+      if (!waiting(id) || restartedSince.has(id)) return; // a restarted manager holds no record: no status comes
+      const silent = io.now - s.heard;
+      if (silent < RETRY_MS) return watch(io, id, RETRY_MS - silent); // heard from since
+      if (io.now - (heard.get(s.to) ?? 0) >= SILENCE_MS) return watch(io, id); // nothing comes back: a resend would get no answer either
+      io.send('PAYLOAD_OPERATION_REQUEST', s.fields, RULES.resend);
+      s.heard = io.now;
+      watch(io, id);
+    });
+  /** The definition manifest digests in this Client's release configuration. */
+  const supported = decl.dialectSupport === 'none' ? [] : [MANIFEST_SHA256];
+  /** What the Client knows of each manager's clock, keyed like `belief`. */
+  const clocks: Record<string, { basis?: string; probes: number; sent?: { ts1: bigint; ms: number }; estimate?: Estimate }> = {};
+  /** One TIMESYNC probe to a manager whose reports use the INSTANCE_MONOTONIC basis, repeated until a newer probe replaces it. */
+  const probe = (io: Io, key: string) => {
+    const c = clocks[key];
+    const n = ++c.probes;
+    const [system, component] = key.split('/').map(Number);
+    c.sent = { ts1: utcUsec(io.now) * 1000n, ms: io.now };
+    io.send('TIMESYNC', { tc1: 0n, ts1: c.sent.ts1, target_system: system, target_component: component }, RULES.timesyncProbe);
+    io.after(PROBE_MS, () => { if (c.probes === n) probe(io, key); });
+  };
+  /**
+   * The time now on a manager's clock of the given basis, for one payload instance: the Client's own
+   * UTC, or its TIMESYNC estimate. Undefined when the Client has no usable time basis.
+   */
+  const timeOn = (key: string, basis: unknown, nowMs: number, payloadId: unknown, epoch: unknown): Reading | undefined =>
+    basis === 'UNIX_UTC' ? { usec: utcUsec(nowMs), uncertaintyUsec: 0 }
+      : basis === 'INSTANCE_MONOTONIC' ? estimated(clocks[key]?.estimate, nowMs, payloadId, epoch) : undefined;
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
+    if (!supported.length) return; // it could interpret no answer, so it only listens to the announcements (RULES.stopOnly's reading)
     const [param2 = 0, param3 = 0, param4 = 0, param5 = 0] = params;
     io.send('COMMAND_LONG', {
       target_system: to.srcSystem, target_component: to.srcComponent, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
@@ -64,24 +152,133 @@ export function client(decl: ClientDecl): Party {
     }, RULES.discover);
   };
 
+  /**
+   * Whether a report or announcement of `m.instance_epoch` is used, held aside while its epoch is pending, or discarded
+   * (GP #instance-changes). `current`: the report can be shown current.
+   */
+  const epoch = (io: Io, key: string, from: any, m: any, current: boolean): 'use' | 'hold' | 'discard' => {
+    const k = `${key}/${m.payload_id}`;
+    const e = named(m).instance_epoch as bigint; // raw uint64 fields are not bigints
+    const a = adopted.get(k);
+    // shortcut: the first epoch seen is used at once, since discovery's PAYLOAD_STATE query follows; the docs ask for evidence even then.
+    if (a === undefined) return adopted.set(k, e), clockProbe(io, key), 'use';
+    if (e === a) return 'use';
+    if (e === 0n || (e < a && !forgotten.has(k))) return 'discard'; // the later instance is the one adopted most recently
+    // shortcut: observation times never order two epochs; ticket 06 brings clocks that can.
+    if (current) return adopt(io, key, from, m.payload_id, e), 'use';
+    pending.set(k, e);
+    probeEpoch(io, key, from, m.payload_id);
+    return 'hold';
+  };
+
+  /** Adopts a new instance: ends the old view, then rediscovers the payload, building the new view from what arrived meanwhile. */
+  const adopt = (io: Io, key: string, from: any, payloadId: number, e: bigint) => {
+    const k = `${key}/${payloadId}`;
+    adopted.set(k, e);
+    pending.delete(k);
+    forgotten.delete(k);
+    clockProbe(io, key); // the estimate ages only reports of the epoch adopted when it was made
+    const b = belief[key];
+    for (const fk of Object.keys(b.functions)) {
+      if (!fk.startsWith(`${payloadId}/`)) continue;
+      const f = b.functions[fk];
+      const report = held.get(`${key}/${fk}`);
+      held.delete(`${key}/${fk}`);
+      delete resources[`${key}/${fk}`]; // the new instance's units are rediscovered with it
+      // A report kept in view outlasts the change; the newest held report of the new instance starts the new view.
+      if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traits(f));
+      delete b.functions[fk];
+    }
+    request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO, [payloadId]);
+  };
+
+  /** Probes a pending epoch with operation NONE: one outstanding per payload, each retry under a new request_id, backing off. */
+  const probeEpoch = (io: Io, key: string, from: any, payloadId: number, wait = ROUND_TRIP_MS) => {
+    const k = `${key}/${payloadId}`;
+    const fk = Object.keys(belief[key].functions).find((f) => f.startsWith(`${payloadId}/`));
+    // Without a supported manifest it sends only generic stops, so no NONE probe: a current report adopts the epoch instead.
+    if (probes.has(k) || !fk || !supported.length) return;
+    const f = belief[key].functions[fk];
+    const id = ++requestId;
+    const fields = operationFields(io, key, f, id, payloadId, Number(fk.split('/')[1]), 'NONE');
+    sent.set(id, { to: key, fields, heard: io.now, first: io.now, probe: true });
+    probes.set(k, id);
+    io.send('PAYLOAD_OPERATION_REQUEST', fields, RULES.probe);
+    io.after(ROUND_TRIP_MS + wait, () => {
+      if (probes.get(k) !== id || !pending.has(k)) return;
+      probes.delete(k);
+      probeEpoch(io, key, from, payloadId, Math.min(2 * wait, BOUNDED_MS));
+    });
+  };
+
+  const operationFields = (io: Io, key: string, f: FunctionBelief | undefined, id: number, payloadId: number, functionId: number, operation: string): Fields => {
+    const [system, component] = key.split('/').map(Number);
+    // Stamped at the estimate less its uncertainty, so that an error makes it look older, never newer, than it is.
+    const basis = clocks[key].basis;
+    const at = timeOn(key, basis, io.now, payloadId, f?.instanceEpoch);
+    return {
+      request_time_usec: at ? at.usec - BigInt(at.uncertaintyUsec) : 0n, time_basis: at ? basis : 'UNKNOWN', valid_for_msec: VALID_FOR_MS,
+      // A function not yet described still gets a request: a generic stop needs neither its instance nor its description.
+      instance_epoch: BigInt(f?.instanceEpoch ?? 0), descriptor_revision: f?.descriptorRevision ?? 0,
+      request_id: id, session_id: SESSION, payload_id: payloadId, function_id: functionId,
+      target_system: system, target_component: component, requester_system_id: decl.systemId, requester_component_id: decl.componentId,
+      operation, profile_version: 0, action_id: 0, property_id: 0, binding_id: 0, input_len: 0, // a generic operation
+    };
+  };
+
+  const clockProbe = (io: Io, key: string) => {
+    if (clocks[key].basis === 'INSTANCE_MONOTONIC' && decl.timesync !== false) probe(io, key);
+  };
+
+  const pendingOf = (key: string): Pick<ManagerBelief, 'pendingEpochs'> => {
+    const of = [...pending].filter(([k]) => k.startsWith(`${key}/`)).map(([k, e]) => [k.slice(key.length + 1), String(e)]);
+    return of.length ? { pendingEpochs: Object.fromEntries(of) } : {};
+  };
+
+  /** While nothing comes back, the operator is told and offered each stop; the Client never sends one by itself (GP #lost-replies-and-one-way-links). */
+  const noReturnPath = (key: string, b: ManagerBelief, nowMs: number): Pick<ManagerBelief, 'noReturnPath'> => {
+    const silentForMs = nowMs - (heard.get(key) ?? nowMs);
+    if (silentForMs < SILENCE_MS) return {};
+    const offers = Object.entries(b.functions).flatMap(([fk, f]) => {
+      const last = states[`${key}/${fk}`]?.latest;
+      const t = traits(f);
+      // A disarm for a function that can be armed, else a deactivate; never either for a protective function, where it is no stop.
+      const stop = stopOf(canReportArmed(t) ? 'DISARM' : 'DEACTIVATE', t);
+      if (!last || !NOT_SAFE.includes(last.activation_state) || !stop) return [];
+      if (b.manifest !== 'supported' && !t.flags.has(stop)) return []; // it may send only a stop that PAYLOAD_INFO advertises
+      return [{ function: fk, operation: stop, instanceEpoch: String(last.instance_epoch), descriptorRevision: f.descriptorRevision ?? 0 }];
+    });
+    return { noReturnPath: { silentForMs, offers } };
+  };
+
   /** Managers whose COMPONENT_METADATA request is still unanswered. */
   const awaitingMetadata = new Set<string>();
   /** request_ids of the operator's own catalogue-status queries, which do not restart discovery. */
   const operatorQueries = new Set<number>();
+  /** The stream rules the Client installed, by `manager/message/selectors`, to reinstall after a restart. */
+  const installed = new Map<string, Fields>();
   /** The operator's query or stream command, to the first manager discovered. */
   const command = (io: Io, c: ReportCommand) => {
     const key = Object.keys(belief)[0];
     if (!key) return;
+    // Without a supported manifest it could interpret no answer, so it sends no query (RULES.stopOnly's reading).
+    if (belief[key].manifest !== 'supported') return void (belief[key].withheld ??= []).push(`${c.name} for ${c.message}`);
     const [system, component] = key.split('/').map(Number);
     const id = mavlink20[`MAVLINK_MSG_ID_${c.message}`];
     const selectors = [c.payloadId ?? 0, c.functionId ?? 0, c.recordId ?? 0];
     // A catalogue-status query carries the Client's request and session instead of selectors.
     const params = c.name === 'MAV_CMD_SET_MESSAGE_INTERVAL' ? [c.intervalUs ?? 0, ...selectors]
       : c.message === 'PAYLOAD_CATALOGUE_STATUS' ? [0, 0, operatorQueries.add(++requestId) && requestId, SESSION] : selectors;
-    io.send('COMMAND_LONG', {
+    const fields = {
       target_system: system, target_component: component, command: mavlink20[c.name], param1: id,
       ...Object.fromEntries(params.map((v, i) => [`param${i + 2}`, v])),
-    }, RULES.operatorCommand);
+    };
+    if (c.name === 'MAV_CMD_SET_MESSAGE_INTERVAL') {
+      const rule = `${key}/${c.message}/${selectors.join('/')}`;
+      if ((c.intervalUs ?? 0) > 0) installed.set(rule, fields);
+      else installed.delete(rule); // removed, or back to the default, which needs no reinstalling
+    }
+    io.send('COMMAND_LONG', fields, RULES.operatorCommand);
   };
 
   /** Managers whose COMPONENT_METADATA is awaited after an ACCEPTED ack. */
@@ -125,8 +322,20 @@ export function client(decl: ClientDecl): Party {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
+      time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
+        : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
       lease: b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease,
-      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => [fk, { ...f, state: view(states[`${key}/${fk}`] ?? {}, nowMs) }])),
+      functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
+        const now = (r: Report) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch);
+        const state = view(states[`${key}/${fk}`] ?? {}, now);
+        if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
+        return [fk, {
+          ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
+        }];
+      })),
+      ...noReturnPath(key, b, nowMs),
+      ...pendingOf(key),
     }])),
     start() {},
     act(action: ClientAction, io) {
@@ -134,33 +343,39 @@ export function client(decl: ClientDecl): Party {
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
+        if (earlier) earlier.heard = io.now;
         return;
       }
-      // shortcut: the operator addresses the first manager the Client discovered; tickets 11 and 12 bring several.
+      // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
       const [key, b] = Object.entries(belief)[0] ?? [];
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
       const f = b.functions[fk];
-      const [system, component] = key.split('/').map(Number);
-      const fields: Fields = {
-        request_time_usec: utcUsec(io.now), time_basis: 'UNIX_UTC', valid_for_msec: VALID_FOR_MS,
-        // A function not yet described still gets a request: a generic stop needs neither its instance nor its description.
-        instance_epoch: BigInt(f?.instanceEpoch ?? 0), descriptor_revision: f?.descriptorRevision ?? 0,
-        request_id: ++requestId, session_id: SESSION, payload_id: action.payloadId, function_id: action.functionId,
-        target_system: system, target_component: component, requester_system_id: decl.systemId, requester_component_id: decl.componentId,
-        operation: action.operation.replace('PAYLOAD_OPERATION_', ''),
-        profile_version: 0, action_id: 0, property_id: 0, binding_id: 0, input_len: 0, // a generic operation
-      };
-      sent.set(requestId, { to: key, fields });
-      b.requests[requestId] = { operation: fields.operation as string, function: fk, stage: 'SENT', result: 'UNKNOWN' };
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, RULES.request);
+      const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
+      // Without a supported manifest: only a generic stop that the PAYLOAD_INFO of a function without PROTECTIVE advertises.
+      if (b.manifest !== 'supported' && !(f && stopOf(operation, traits(f)) && traits(f).flags.has(operation))) {
+        (b.withheld ??= []).push(`${operation} of function ${fk}`);
+        return;
+      }
+      const id = ++requestId;
+      const fields = operationFields(io, key, f, id, action.payloadId, action.functionId, operation);
+      sent.set(id, { to: key, fields, heard: io.now, first: io.now });
+      b.requests[id] = { operation, function: fk, stage: 'SENT', result: 'UNKNOWN' };
+      const stop = stopOf(operation, f && traits(f));
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
+      watch(io, id);
+      io.after(TIMEOUT_MS, () => {
+        if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
+      });
     },
     receive(m, io) {
       const from = m._header;
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
+      heard.set(key, io.now);
       if (m._name === 'HEARTBEAT' && !known) {
-        belief[key] = { manifest: 'unknown', lease: 'none', functions: {}, requests: {} };
+        belief[key] = { manifest: 'unknown', time: 'no usable basis', lease: 'none', functions: {}, requests: {} };
+        clocks[key] = { probes: 0 };
         catalogues[key] = { polls: new Map() };
         awaitingMetadata.add(key);
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
@@ -168,7 +383,16 @@ export function client(decl: ClientDecl): Party {
       if (!known) return;
       if (catalogues[key].ftp?.(m)) return;
       const f = display(m);
-      if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
+      const c = clocks[key];
+      if (f.time_basis) c.basis = String(f.time_basis).replace('PAYLOAD_TIME_BASIS_', '');
+      if (m._name === 'TIMESYNC') {
+        // An estimate is taken only from the reporting component's own answer, addressed to this Client, to its latest probe.
+        const { tc1, ts1 } = values(m) as { tc1: bigint; ts1: bigint };
+        if (!forMe(m) || !tc1 || ts1 !== c.sent?.ts1) return;
+        const epochs = Object.fromEntries([...adopted].filter(([k]) => k.startsWith(`${key}/`)).map(([k, e]) => [k.slice(key.length + 1), String(e)]));
+        c.estimate = estimate(c.sent.ms, io.now, tc1, epochs);
+        c.sent = undefined;
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
         // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one.
         if (m.result === mavlink20.MAV_RESULT_ACCEPTED) awaitingGeneral.add(key);
         // No general metadata: catalogue support is unknown, but the status still names the release.
@@ -183,49 +407,70 @@ export function client(decl: ClientDecl): Party {
           request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
         });
       } else if (m._name === 'PAYLOAD_CATALOGUE_STATUS' && (forMe(m) || m.target_system === 0)) {
-        known.manifest = f.definition_manifest_sha256 === MANIFEST_SHA256 ? 'supported' : 'unsupported';
-        known.catalogue = f.catalogue_state as string;
-        const c = catalogues[key];
-        const mine = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId && m.session_id === SESSION;
-        const pollSentMs = mine ? c.polls.get(m.request_id) : undefined;
-        const answersMe = mine && m.request_id === requestId && !operatorQueries.has(requestId) && pollSentMs === undefined;
+        known.manifest = supported.includes(f.definition_manifest_sha256 as string) ? 'supported' : 'unsupported';
+        if (known.manifest === 'supported') known.catalogue = f.catalogue_state as string;
+        if (known.managerEpoch !== undefined && known.managerEpoch !== f.manager_epoch) {
+          // The manager restarted: it holds no records, so no outstanding request will be answered, and the epoch order is forgotten.
+          for (const [id, s] of sent) if (s.to === key && waiting(id)) restartedSince.add(id);
+          for (const k of adopted.keys()) if (k.startsWith(`${key}/`)) forgotten.add(k);
+          for (const [rule, fields] of installed) if (rule.startsWith(`${key}/`)) io.send('COMMAND_LONG', fields, RULES.reinstall);
+        }
+        known.managerEpoch = f.manager_epoch as string;
+        const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
+          && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId) && !catalogues[key].polls.has(m.request_id);
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
+        const cat = catalogues[key];
+        const mine = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId && m.session_id === SESSION;
+        const pollSentMs = mine ? cat.polls.get(m.request_id) : undefined;
         // The catalogue and its lease (PM #catalogue-status-and-the-inventory-lease).
         const s = named(m);
         const available = s.catalogue_state === 'AVAILABLE';
-        if (available) c.status = s;
+        if (available) cat.status = s;
         const file = known.catalogueFile;
-        const validated = available && file && c.status && fileKey(s) === fileKey(c.status) && file.revision === s.catalogue_revision && file.crc === s.catalogue_file_crc;
+        const validated = available && file && cat.status && fileKey(s) === fileKey(cat.status) && file.revision === s.catalogue_revision && file.crc === s.catalogue_file_crc;
         if (!validated && known.lease === 'held') known.lease = 'stale';
         if (pollSentMs !== undefined) {
-          c.polls.delete(m.request_id);
+          cat.polls.delete(m.request_id);
           if (validated && io.now - pollSentMs <= LEASE_PERIOD_MS) {
             known.lease = 'held';
-            c.leaseFromMs = pollSentMs;
+            cat.leaseFromMs = pollSentMs;
             io.after(pollSentMs + LEASE_PERIOD_MS - io.now, () => poll(io, from));
           }
         }
-        if (available && !validated && known.catalogueUri && known.manifest === 'supported' && c.downloading !== fileKey(s)) {
-          if (!c.downloading) download(io, from, known);
+        if (available && !validated && known.catalogueUri && known.manifest === 'supported' && cat.downloading !== fileKey(s)) {
+          if (!cat.downloading) download(io, from, known);
         }
-      } else if (known.manifest !== 'supported') {
-        // Without a supported manifest digest the payload reports cannot be interpreted.
+      } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
+        // Without a supported manifest digest no other payload message is interpreted.
       } else if (m._name === 'PAYLOAD_INFO') {
+        if (epoch(io, key, from, m, false) !== 'use') return;
         const fk = `${m.payload_id}/${m.function_id}`;
-        const isNew = !known.functions[fk];
-        known.functions[fk] = {
+        const limited = known.manifest !== 'supported';
+        const isNew = !limited && known.functions[fk]?.descriptorRevision === undefined; // not yet read in full
+        // Without a supported manifest it is read for its frozen fields only: identity, labels, and the stop flags.
+        known.functions[fk] = limited ? {
+          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
+          capabilityFlags: (f.capability_flags as string).split(' | ').filter((flag) => FROZEN_FLAGS.includes(flag)).join(' | ') || '0',
+        } : {
           instanceEpoch: f.instance_epoch as string, descriptorRevision: m.descriptor_revision,
           payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
           type: f.function_type as string, category: f.payload_category as string, activationPattern: f.activation_pattern as string,
           capabilityFlags: f.capability_flags as string,
         };
         if (isNew) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE, [m.payload_id, m.function_id]);
+        if (isNew && m.capability_flags & mavlink20.PAYLOAD_CAPABILITY_FLAGS_RESOURCE) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_RESOURCE, [m.payload_id, m.function_id]);
+      } else if (m._name === 'PAYLOAD_RESOURCE') {
+        const k = `${key}/${m.payload_id}/${m.function_id}`;
+        if (known.functions[`${m.payload_id}/${m.function_id}`] && epoch(io, key, from, m, false) === 'use') resources[k] = observeResource(resources[k], named(m));
       } else if (m._name === 'PAYLOAD_STATE') {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];
-        if (!fn) return; // shortcut: a report for a function not yet described is dropped; ticket 08 brings epoch adoption
-        const flags = fn.capabilityFlags === '0' ? [] : fn.capabilityFlags.split(' | ');
-        observe((states[`${key}/${fk}`] ??= {}), named(m) as Report, traitsOf(flags, fn.activationPattern));
+        const report = named(m) as Report;
+        if (!fn) return; // a report for a function not yet described is dropped; discovery queries it once described
+        const current = freshness(report, (r) => timeOn(key, r.time_basis, io.now, r.payload_id, r.instance_epoch)) === 'current';
+        const use = epoch(io, key, from, m, current);
+        if (use === 'hold') held.set(`${key}/${fk}`, report);
+        if (use === 'use') observe((states[`${key}/${fk}`] ??= {}), report, traits(fn));
       } else if (m._name === 'PAYLOAD_OPERATION_STATUS') {
         const s = named(m);
         const mine = sent.get(m.request_id);
@@ -233,10 +478,17 @@ export function client(decl: ClientDecl): Party {
         if (!mine || mine.to !== key || s.requester_system_id !== decl.systemId || s.requester_component_id !== decl.componentId) return;
         if (s.responder_system_id !== from.srcSystem || s.responder_component_id !== from.srcComponent) return;
         if (STATUS_KEY.some((k) => s[k] !== mine.fields[k]) || s.requested_instance_epoch !== mine.fields.instance_epoch) return;
+        mine.heard = io.now;
+        // A status of the Client's own request, within the round trip, names the live instance.
+        const current = s.current_instance_epoch as bigint;
+        const k = `${key}/${m.payload_id}`;
+        if (mine.probe && probes.get(k) === m.request_id) probes.delete(k);
+        if (current && current !== adopted.get(k) && io.now - mine.first <= ROUND_TRIP_MS) adopt(io, key, from, m.payload_id, current);
+        if (mine.probe) return; // a probe's answer is never shown to the operator
         const r = known.requests[m.request_id];
         if (FINAL.includes(r.stage)) return;
         Object.assign(r, { stage: s.stage, result: s.result });
-        if (s.result === 'PREEMPTED') {
+        if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
         }
       }

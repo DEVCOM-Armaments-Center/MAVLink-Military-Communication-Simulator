@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, one Client, and a direct Connector.",
+  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, Clients, and a direct Connector.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
@@ -11,17 +11,18 @@
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
     "payloadManagers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/payloadManager" } },
-    "clients": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/client" } },
+    "clients": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity: two Clients with the same system and component ID cannot be told apart, and the Project is then refused.", "items": { "$ref": "#/$defs/client" } },
     "connector": {
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "const": "direct", "description": "The Client and the Payload Manager on the two ends of one Connector." },
+        "kind": { "const": "direct", "description": "One shared Connector: every party receives every frame the others send, whoever it is addressed to." },
         "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" }
       }
     },
-    "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } }
+    "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
@@ -31,6 +32,7 @@
     "selector": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "0 selects every current entry; 65535 is reserved and refused." },
     "logicalId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "0 is the wildcard selector and 65535 is reserved." },
     "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
+    "landedState": { "enum": ["MAV_LANDED_STATE_UNDEFINED", "MAV_LANDED_STATE_ON_GROUND", "MAV_LANDED_STATE_IN_AIR", "MAV_LANDED_STATE_TAKEOFF", "MAV_LANDED_STATE_LANDING"] },
     "payloadManager": {
       "type": "object",
       "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them: with a catalogue, a Catalogue Payload Manager; without one, a Runtime-only Payload Manager.",
@@ -41,7 +43,13 @@
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
         "componentId": { "$ref": "#/$defs/componentId" },
+        "clock": {
+          "enum": ["trusted-utc", "monotonic"],
+          "default": "monotonic",
+          "description": "trusted-utc: it has UTC that it and its Clients trust, reports on UNIX_UTC and evaluates requests on it. monotonic: it has a monotonic clock only, reports on INSTANCE_MONOTONIC, and answers TIMESYNC so that Clients can estimate that clock."
+        },
         "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+        "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
           "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own."
@@ -91,7 +99,17 @@
         "id": { "$ref": "#/$defs/id" },
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
-        "componentId": { "$ref": "#/$defs/componentId" }
+        "componentId": { "$ref": "#/$defs/componentId" },
+        "dialectSupport": {
+          "enum": ["full", "none"],
+          "default": "full",
+          "description": "full: the Client supports the Payload Manager's definition manifest. none: it supports no manifest digest the Payload Manager reports, so it interprets no payload values and sends no payload requests. With its own definitions it still reads the fields that never change between releases (a function's identity, labels and stop flags, and its activation state with the fields that make it current), and may send a generic DISARM or DEACTIVATE of a function without PROTECTIVE."
+        },
+        "timesync": {
+          "type": "boolean",
+          "default": true,
+          "description": "false: this Client runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic Payload Manager."
+        }
       }
     },
     "genericOperation": {
@@ -116,7 +134,31 @@
             "additionalProperties": false,
             "properties": {
               "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
-              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." }
+              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." },
+              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." }
+            }
+          }
+        },
+        "resource": {
+          "type": "object",
+          "description": "The units behind a SINGLE or MULTIPLE function. One unit is one future activation.",
+          "required": ["capacity"],
+          "additionalProperties": false,
+          "properties": {
+            "capacity": { "type": "integer", "minimum": 1, "maximum": 4294967294, "description": "Units loaded at the start and after each replenishment, for a MULTIPLE function. A SINGLE function always has one, and a MULTIPLE function with no resource declared has one." },
+            "events": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "The Device's units change without a request.",
+                "required": ["atMs", "change", "changeSource"],
+                "additionalProperties": false,
+                "properties": {
+                  "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
+                  "change": { "enum": ["unit-spent", "replenished"], "description": "unit-spent: one unit is gone, which also settles a unit whose fate was unknown. replenished: the resource is loaded to its capacity under a new replenishment epoch, and a fault of the Device is cleared with it." },
+                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when the change moves the function's state." }
+                }
+              }
             }
           }
         },
@@ -201,8 +243,42 @@
             }
           }
         },
-        "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }
+        "landedStates": {
+          "type": "array",
+          "description": "The vehicle's landed state changes, at virtual times.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "landedState"],
+            "additionalProperties": false,
+            "properties": { "atMs": { "type": "integer", "minimum": 0 }, "landedState": { "$ref": "#/$defs/landedState" } }
+          }
+        },
+        "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } },
+        "faults": { "type": "array", "description": "Connector Faults, applied at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } }
       }
+    },
+    "direction": { "enum": ["uplink", "downlink", "both"], "description": "uplink: from a Client to the Payload Manager. downlink: the reverse. Default both." },
+    "connectorFault": {
+      "type": "object",
+      "description": "A Connector Fault at a virtual time. drop, delay and duplicate act on the next count messages that match; a delay holds the message and everything its sender sends after it, so nothing is reordered.",
+      "required": ["atMs", "fault"],
+      "additionalProperties": false,
+      "properties": {
+        "atMs": { "type": "integer", "minimum": 0 },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap"] },
+        "direction": { "$ref": "#/$defs/direction" },
+        "message": { "type": "string", "description": "Message name to match; any message when absent." },
+        "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
+        "count": { "type": "integer", "minimum": 1, "description": "How many matching messages; default 1." },
+        "delayMs": { "type": "integer", "minimum": 1, "description": "How long a delay holds the message; default 1000." },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, or whose payload is replaced." },
+        "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
+      },
+      "allOf": [
+        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap"] } } }, "then": { "required": ["manager"] } },
+        { "if": { "properties": { "fault": { "const": "hot-swap" } } }, "then": { "required": ["payloadId"] } },
+        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
+      ]
     },
     "builtInScenario": {
       "description": "A Scenario shipped in the scenarios folder, run against one Example.",
@@ -230,7 +306,9 @@
             "to": { "$ref": "#/$defs/id" },
             "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." },
             "count": { "type": "integer", "minimum": 1, "description": "With withinMs: exactly this many matching messages are received in the withinMs from the first one." },
-            "withinMs": { "type": "integer", "minimum": 1 }
+            "withinMs": { "type": "integer", "minimum": 1 },
+            "lost": { "type": "boolean", "description": "Match a message the Connector lost; otherwise only delivered ones match." },
+            "absent": { "type": "boolean", "description": "Met when no matching message comes after the checkpoint before, to the end of the run." }
           },
           "dependentRequired": { "count": ["withinMs"], "withinMs": ["count"] }
         },

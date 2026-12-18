@@ -1,0 +1,22 @@
+{
+  "name": "Lost Final Status",
+  "description": "The beam arms, but the Connector drops its final status. Hearing nothing for 2.5 s, the Client resends the identical request under the same key; the Payload Manager replays COMPLETED with SUCCESS from its record and does not contact the Device again. The specification draws a gripper's profile action with an output, session 9 and request 150; a Runtime-only Payload Manager has only generic operations, so this run uses the beam's ARM.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#lost-final-status",
+  "example": "laser-pointer",
+  "untilMs": 6000,
+  "actions": [{ "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 }],
+  "faults": [
+    { "atMs": 900, "fault": "drop", "direction": "downlink", "message": "PAYLOAD_OPERATION_STATUS", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } }
+  ],
+  "checkpoints": [
+    { "label": "Client requests ARM (request 2, session 7)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "session_id": 7, "operation": "PAYLOAD_OPERATION_ARM" } } },
+    { "label": "Payload Manager passes the ARM to the Device", "message": { "name": "Device interface: arm", "from": "manager", "to": "manager-device" } },
+    { "label": "Request 2 is EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "The Device answers: armed", "message": { "name": "Device interface: arm succeeds", "from": "manager-device" } },
+    { "label": "The final status, COMPLETED with SUCCESS, is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "No final status within the retry time: the Client resends the identical request, same session and request ID", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "session_id": 7, "operation": "PAYLOAD_OPERATION_ARM" } } },
+    { "label": "Payload Manager replays COMPLETED with SUCCESS from the record", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client holds request 2 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "The Device is not contacted again", "message": { "name": "Device interface: arm", "absent": true } }
+  ]
+}

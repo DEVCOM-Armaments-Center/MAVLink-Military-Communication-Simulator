@@ -1,0 +1,36 @@
+{
+  "name": "Multiple-Use Operation",
+  "description": "The kits are armed and then released twice. PAYLOAD_STATE reads ARMED before and after each release, so only the count in PAYLOAD_RESOURCE shows that a kit has gone. After the last kit the function stays ARMED until it is disarmed, and then reports COMPLETED. The specification's diagram draws different intermediate stages for each request; the Payload Manager here always sends ACCEPTED and EXECUTING.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#multiple-use-operation",
+  "example": "first-aid-dropper",
+  "untilMs": 9000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 2 },
+    { "atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 },
+    { "atMs": 4500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 },
+    { "atMs": 6000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 2 }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager describes the kits (function 2): MULTIPLE, with RESOURCE, ARM, DISARM and ACTIVATE", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 2, "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_MULTIPLE", "capability_flags": "PAYLOAD_CAPABILITY_FLAGS_RESOURCE | PAYLOAD_CAPABILITY_FLAGS_ARM | PAYLOAD_CAPABILITY_FLAGS_ACTIVATE | PAYLOAD_CAPABILITY_FLAGS_DISARM" } } },
+    { "label": "PAYLOAD_RESOURCE shows two kits AVAILABLE, in replenishment epoch 1", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 2, "resource_id": 2, "resource_state": "PAYLOAD_RESOURCE_STATE_AVAILABLE", "remaining_count": 2, "capacity": 2, "replenishment_epoch": 1 } } },
+    { "label": "Client requests ARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "function_id": 2, "request_id": 2 } } },
+    { "label": "Payload Manager answers ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_STATE shows ARMING", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 2, "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMING" } } },
+    { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the kits ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "Client requests ACTIVATE: release one kit", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "function_id": 2, "request_id": 3 } } },
+    { "label": "Payload Manager answers ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "Payload Manager answers EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "PAYLOAD_STATE shows ACTIVATING", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 2, "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING" } } },
+    { "label": "The first release completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the kits ARMED, as before the release", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "PAYLOAD_RESOURCE shows one kit left, in the same replenishment epoch", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 2, "resource_id": 2, "resource_state": "PAYLOAD_RESOURCE_STATE_AVAILABLE", "remaining_count": 1, "replenishment_epoch": 1 } } },
+    { "label": "Client requests ACTIVATE again, under a new request ID", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "function_id": 2, "request_id": 4 } } },
+    { "label": "The second release completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "PAYLOAD_RESOURCE shows EXHAUSTED with a count of 0", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 2, "resource_id": 2, "resource_state": "PAYLOAD_RESOURCE_STATE_EXHAUSTED", "remaining_count": 0, "replenishment_epoch": 1 } } },
+    { "label": "Client believes no kit is left, but the function still ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "ARMED", "freshness": "current" }, "resource": { "resourceState": "EXHAUSTED", "remaining": 0, "available": false } } } } } } },
+    { "label": "Client requests DISARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "function_id": 2, "request_id": 5 } } },
+    { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the kits COMPLETED, not DISARMED: nothing is left to do", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/2": { "state": { "activationState": "COMPLETED" }, "resource": { "resourceState": "EXHAUSTED" } } } } } } }
+  ]
+}

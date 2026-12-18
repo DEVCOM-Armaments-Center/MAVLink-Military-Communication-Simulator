@@ -2,12 +2,13 @@
 // virtual time. Parties exchange real MAVLink 2 frames over a Connector; the UI only
 // renders the result.
 import { catalogueDocument, catalogueReasons, fileBytes, withCatalogues } from './catalogue.ts';
+import { matches } from './checkpoints.ts';
 import { type Fields, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
-import { payloadManager } from './manager.ts';
 import { type Transfer, transfers } from './ftp.ts';
-import type { ClientAction, InventoryChange, Project, Scenario } from './project.ts';
-import type { Rule } from './rules.ts';
+import { payloadManager } from './manager.ts';
+import type { ClientAction, ConnectorFault, InventoryChange, Project, Scenario } from './project.ts';
+import { type Rule, RULES } from './rules.ts';
 import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
 export interface Result {
@@ -21,7 +22,7 @@ export interface Result {
   catalogues: Record<string, { json: string; bytes: number; reasons: string[] }>;
   /** MAVLink FTP sessions, each shown as one collapsible group; log entries name theirs by index. */
   transfers: Transfer[];
-  parties: { id: string; name: string; role: Party['role'] }[];
+  parties: { id: string; name: string; role: Party['role'] | 'Device' }[];
   log: LogEntry[];
   endMs: number;
 }
@@ -30,6 +31,7 @@ export interface LogEntry {
   sentMs: number;
   receivedMs: number;
   from: string;
+  /** Every party the frame reached, the one it is addressed to first. */
   to: string[];
   name: string;
   /** Decoded as the receiver parsed them, with enum names. */
@@ -40,6 +42,8 @@ export interface LogEntry {
   beliefs: Record<string, unknown>;
   /** Index of the MAVLink FTP transfer this frame belongs to. */
   transfer?: number;
+  /** Why the Connector lost it, when it did. */
+  lost?: string;
 }
 
 /** One simulated MAVLink component. It sees only frames, and acts only through `io`. */
@@ -55,6 +59,8 @@ export interface Party {
   act?(action: ClientAction, io: Io): void;
   /** What it believes at virtual time `nowMs` (Clients only). */
   belief?(nowMs: number): unknown;
+  /** Undergoes a restart or a payload hot-swap (Payload Managers only). */
+  fault?(fault: ConnectorFault): void;
   /** The Connector's link speed changed (`io.bitsPerSecond`). */
   linkChanged?(io: Io): void;
   /** A payload is attached or a function removed (Payload Managers only). */
@@ -67,12 +73,21 @@ export interface Io {
   bitsPerSecond: number;
   send(name: string, fields: Fields, rule: Rule): void;
   after(ms: number, action: () => void): void;
+  /** Logs a Device interface exchange between a Payload Manager and its Device; no frame crosses the Connector. */
+  device(name: string, fields: Fields, rule: Rule, fromDevice?: boolean): void;
 }
 
 /** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
 export const DEFAULT_BPS = 57600;
 /** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
 export const BITS_PER_BYTE = 10;
+
+/**
+ * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
+ * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
+ */
+export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
+  (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
 export function run(declared: Project, scenario: Scenario): Result {
   const project = withCatalogues(declared); // a feature that needs a catalogue adds one (catalogue.ts)
@@ -83,7 +98,10 @@ export function run(declared: Project, scenario: Scenario): Result {
   const refused = refusals(project);
   if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), catalogues, transfers: [], parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
-  const parties: Party[] = [...project.payloadManagers.map((m) => payloadManager(m, behaviours)), ...project.clients.map(client)];
+  const parties: Party[] = [
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+  ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
   let now = 0;
@@ -96,6 +114,20 @@ export function run(declared: Project, scenario: Scenario): Result {
   const busyUntil = new Map<string, number>();
   const beliefs = () =>
     Object.fromEntries(parties.filter((p) => p.belief).map((p) => [p.id, structuredClone(p.belief!(now))]));
+  const note = (from: string, to: string[], name: string, fields: Fields, rule: Rule) =>
+    log.push({ sentMs: now, receivedMs: now, from, to, name, fields, frame: [], rule, beliefs: beliefs() });
+
+  // Connector Faults: which directions are down, and the drops, delays and duplicates still to apply.
+  const down = { uplink: false, downlink: false };
+  const armed: { fault: ConnectorFault & { fault: 'drop' | 'delay' | 'duplicate' }; left: number }[] = [];
+  const directions = (d = 'both') => (d === 'both' ? ['uplink', 'downlink'] as const : [d as 'uplink' | 'downlink']);
+  const apply = (f: ConnectorFault) => {
+    const { atMs, fault, ...about } = f;
+    note('manager' in f ? f.manager : 'connector', [], `Connector Fault: ${fault}`, about as Fields, fault === 'restart' || fault === 'hot-swap' ? RULES.instanceChanges : RULES.lostReplies);
+    if (f.fault === 'drop' || f.fault === 'delay' || f.fault === 'duplicate') armed.push({ fault: f, left: f.count ?? 1 });
+    else if (f.fault === 'link-down' || f.fault === 'link-up') for (const d of directions(f.direction)) down[d] = f.fault === 'link-down';
+    else if ('manager' in f) parties.find((p) => p.id === f.manager)?.fault?.(f);
+  };
 
   const io = (party: Party): Io => ({
     get now() {
@@ -105,23 +137,43 @@ export function run(declared: Project, scenario: Scenario): Result {
       return bitsPerSecond;
     },
     after: (ms, action) => at(now + ms, action),
+    device(name, fields, rule, fromDevice = false) {
+      const device = `${party.id}-device`;
+      note(fromDevice ? device : party.id, [fromDevice ? party.id : device], name, fields, rule);
+    },
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
-      // A direct Connector: every other party is on the far end.
-      const receivers = parties.filter((p) => p !== party);
-      const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond;
-      busyUntil.set(party.id, receivedMs);
-      const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
-      log.push(entry);
-      at(receivedMs, () => {
-        const message = parse(frame);
-        entry.fields = display(message);
-        for (const r of receivers) r.receive(message, io(r));
-        entry.beliefs = beliefs();
-      });
+      // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
+      const addressed = (p: Party) => +(p.tx.srcSystem === fields.target_system && p.tx.srcComponent === fields.target_component);
+      const receivers = parties.filter((p) => p !== party).sort((a, b) => addressed(b) - addressed(a));
+      const direction = party.role === 'Client' ? 'uplink' : 'downlink';
+      const sent = display(parse(frame));
+      const hit = armed.find(({ fault: f, left }) => left > 0 && directions(f.direction).includes(direction)
+        && (!f.message || f.message === name) && matches(sent, f.fields ?? {}));
+      if (hit) hit.left--;
+      const delay = hit?.fault.fault === 'delay' ? hit.fault.delayMs ?? 1000 : 0;
+      const copies = hit?.fault.fault === 'duplicate' ? 2 : 1;
+      const lost = down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : undefined;
+      for (let copy = 0; copy < copies; copy++) {
+        const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
+        busyUntil.set(party.id, receivedMs);
+        const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
+        log.push(entry);
+        if (lost) {
+          Object.assign(entry, { fields: sent, beliefs: beliefs(), lost });
+          continue;
+        }
+        at(receivedMs, () => {
+          const message = parse(frame);
+          entry.fields = display(message);
+          for (const r of receivers) r.receive(message, io(r));
+          entry.beliefs = beliefs();
+        });
+      }
     },
   });
 
+  for (const f of scenario.faults ?? []) at(f.atMs, () => apply(f));
   for (const p of parties) p.start(io(p));
   for (const a of scenario.actions ?? []) {
     const party = parties.find((p) => p.id === a.client);
@@ -148,9 +200,12 @@ export function run(declared: Project, scenario: Scenario): Result {
     tiers: tiers(project),
     catalogues,
     transfers: transfers(shown, speedAt),
-    parties: parties.map(({ id, name, role }) => ({ id, name, role })),
+    // One column per party: each Client, then each Payload Manager beside its Device.
+    parties: [
+      ...parties.filter((p) => p.role === 'Client').map(({ id, name, role }) => ({ id, name, role })),
+      ...parties.filter((p) => p.role !== 'Client').flatMap(({ id, name, role }) => [{ id, name, role }, { id: `${id}-device`, name: 'Device', role: 'Device' as const }]),
+    ],
     log: shown,
     endMs: scenario.untilMs,
   };
 }
-

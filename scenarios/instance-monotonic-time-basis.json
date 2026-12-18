@@ -1,0 +1,36 @@
+{
+  "name": "Instance-Monotonic Time Basis",
+  "description": "The Payload Manager has a monotonic clock only. The Client estimates that clock from a TIMESYNC exchange before its first request, and stamps the operator's ARM from the estimate. The manager then restarts: the new instance_epoch first comes in PAYLOAD_INFO, which cannot be shown current, so the Client probes with operation NONE, adopts the epoch from the answer, and its estimate ends with the old instance. The next TIMESYNC answer is lost, so the operator's DISARM can only be stamped on the UNKNOWN basis, which a stop may carry; once a later exchange succeeds, the next ARM is stamped from the fresh estimate again. The specification's requests 26 to 29 and epochs 40 and 91 are numbered by this run.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#instance-monotonic-time-basis",
+  "example": "laser-pointer",
+  "untilMs": 16000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 5000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 15000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The manager's reports are on its monotonic clock", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "Client sends a TIMESYNC probe addressed to the Payload Manager, 1/25", "message": { "name": "TIMESYNC", "from": "gcs", "fields": { "tc1": "0", "target_system": 1, "target_component": 25 } } },
+    { "label": "The Payload Manager answers from its monotonic clock, addressed to the Client, 255/190", "message": { "name": "TIMESYNC", "from": "manager", "fields": { "target_system": 255, "target_component": 190 } } },
+    { "label": "From 1/25 and addressed to 255/190: the Client makes its estimate, and ages the beam's report from it", "belief": { "client": "gcs", "expect": { "1/25": { "time": "TIMESYNC estimate", "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
+    { "label": "The ARM (request 2) names epoch 1 and is stamped on INSTANCE_MONOTONIC, at the estimate less its uncertainty", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ARM", "instance_epoch": "1", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "Request 2 completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the beam ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "The reporting process restarts", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "PAYLOAD_INFO announces instance 2, which cannot be shown current: the epoch is pending", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "instance_epoch": "2" } } },
+    { "label": "Client probes with operation NONE, still naming the adopted epoch 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_NONE", "instance_epoch": "1" } } },
+    { "label": "Step 6 rejects the probe with UNSUPPORTED, naming the current epoch 2", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_NONE", "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_UNSUPPORTED", "current_instance_epoch": "2" } } },
+    { "label": "Epoch 2 adopted, and the estimate ends with the old instance: a new TIMESYNC probe", "message": { "name": "TIMESYNC", "from": "gcs", "fields": { "tc1": "0", "target_system": 1, "target_component": 25 } } },
+    { "label": "Its answer is lost", "message": { "name": "TIMESYNC", "from": "manager", "lost": true, "fields": { "target_system": 255, "target_component": 190 } } },
+    { "label": "No estimate: the operator's DISARM names epoch 2 and is stamped on the UNKNOWN basis with request_time_usec 0", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "instance_epoch": "2", "time_basis": "PAYLOAD_TIME_BASIS_UNKNOWN", "request_time_usec": "0" } } },
+    { "label": "The DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "A later TIMESYNC exchange succeeds", "message": { "name": "TIMESYNC", "from": "manager", "fields": { "target_system": 255, "target_component": 190 } } },
+    { "label": "Fresh estimate: the next ARM names epoch 2 and is stamped on INSTANCE_MONOTONIC again", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "instance_epoch": "2", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "It is ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } }
+  ],
+  "faults": [
+    { "atMs": 4000, "fault": "restart", "manager": "manager" },
+    { "atMs": 4001, "fault": "drop", "direction": "downlink", "message": "TIMESYNC" }
+  ]
+}
