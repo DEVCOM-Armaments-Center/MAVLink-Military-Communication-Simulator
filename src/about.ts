@@ -2,9 +2,13 @@
 // presets with their pinned sources. Each comes from the data the simulator runs on, so it cannot drift.
 import presets from '../presets.json';
 import { CATALOGUE_RULES } from './catalogue.ts';
+import { DRIFT_PPM, ESTIMATE_LIFETIME_MS, PROBE_MS, REPORT_UNCERTAINTY_USEC, TOLERANCE_MS } from './clock.ts';
+import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
+import { CURRENT_SEQUENCE_MS } from './events.ts';
+import { RENEW_MS, VALID_MS } from './manager.ts';
 import { EVENT_RULES } from './events.ts';
 import { FTP_RULES } from './ftp.ts';
-import { INHIBIT_RULES } from './inhibitions.ts';
+import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, REPLY_WAIT_MS } from './inhibitions.ts';
 import { OBLIGATIONS, type Party, type Topic } from './obligations.ts';
 import type { Presets } from './project.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -29,8 +33,9 @@ $('responsibilities').replaceChildren(
 
 const rules: Rule[] = [RULES, VALIDATION_RULES, STREAM_RULES, INHIBIT_RULES, CATALOGUE_RULES, EVENT_RULES, FTP_RULES].flatMap((set) => Object.values(set));
 const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.reading!, r])).values()];
-// Each reading folded under the rule it qualifies, so the list stays one line an item.
-$('readings').replaceChildren(...readings.map((r) => el('li', {}, el('details', {}, el('summary', { textContent: r.text }), r.reading!, ' ', el('a', { href: r.href, textContent: 'Read the rule' })))));
+// Each reading folded under the rule it qualifies, so the list stays one line an item; the heading says it is a reading.
+const unprefixed = (t: string) => t.replace(/^The simulator’s (reading|choice)[^:]*: (.)/, (_, _k, c: string) => c.toUpperCase());
+$('readings').replaceChildren(...readings.map((r) => el('li', {}, el('details', {}, el('summary', { textContent: r.text }), unprefixed(r.reading!), ' ', el('a', { href: r.href, textContent: 'Read the rule' })))));
 
 // Each preset: one short line, and its pinned source folded in a details element.
 /** A permalink's short text: file:lines, and the short SHA when it is pinned in another repository than the firmware's. */
@@ -48,3 +53,21 @@ $('presets').replaceChildren(...(presets as Presets).routers.flatMap((p) => [
     ...p.source.references.map((r) => el('li', {}, el('a', { href: r.url, textContent: where(r.url, p.source!.repository) }), `: ${r.what}`)),
   ))] : [])),
 ]));
+
+// The values every run uses, where the specification gives an example or none.
+const NUMBERS: [string, string][] = [
+  ['PAYLOAD_STATE validity', `${VALID_MS} ms`],
+  ['PAYLOAD_STATE renewal interval', `${RENEW_MS} ms`],
+  ['Renewals after a function leaves a kept-current state', `${3 * VALID_MS} ms (three validity periods)`],
+  ['PAYLOAD_INHIBIT validity and renewal', `${INHIBIT_VALID_MS} ms, renewed every ${INHIBIT_RENEW_MS} ms`],
+  ['PAYLOAD_MEASUREMENT validity', `${MEASUREMENT_VALID_MS} ms`],
+  ['Reply window for a query', `${REPLY_WAIT_MS} ms`],
+  ['Periodic budget and reserve', 'half the link each'],
+  ['Link speed when the Project sets none', `${DEFAULT_BPS} bit/s, ${BITS_PER_BYTE} bits a byte`],
+  ['Clock error a Payload Manager tolerates', `${TOLERANCE_MS} ms`],
+  ['time_uncertainty_usec on reports', `${REPORT_UNCERTAINTY_USEC} µs`],
+  ['TIMESYNC exchange interval, estimate lifetime, drift', `${PROBE_MS} ms, ${ESTIMATE_LIFETIME_MS} ms, ${DRIFT_PPM} ppm`],
+  ['CURRENT_EVENT_SEQUENCE interval', `${CURRENT_SEQUENCE_MS} ms`],
+  ['HEARTBEAT interval', '1000 ms'],
+];
+$('numbers').replaceChildren(el('tbody', {}, ...NUMBERS.map(([what, value]) => el('tr', {}, el('th', { scope: 'row', textContent: what }), el('td', { textContent: value })))));
