@@ -4,7 +4,6 @@
 // Connector are their own top-level blocks, and each Scenario is a sequence of steps. A key a block
 // does not show is kept on it (its data) and edited in its settings panel, so the blocks carry
 // the whole Project: fromBlocks needs nothing else.
-import { catalogueDocument } from './catalogue.ts';
 import schema from '../project.schema.json' with { type: 'json' };
 import type { ClientAction, ClientDecl, ConnectorFault, DeviceBehaviour, Direction, FunctionDecl, PayloadDecl, PayloadManagerDecl, Project, Scenario } from './project.ts';
 
@@ -55,7 +54,7 @@ const DEVICE = 260;
 const OPERATOR = 210;
 const FAULT = 10;
 const SCENARIO = 60;
-/** Blockly block definitions (JSON), registered by the page and the dev test. */
+/** Blockly block definitions (JSON), registered by the block editor. */
 export const BLOCKS = [
   {
     type: 'project', colour: PROJECT, tooltip: 'The Project. Put its Payload Managers inside; its description is in this block\'s settings.',
@@ -63,10 +62,10 @@ export const BLOCKS = [
     message1: 'Payload Managers %1', args1: [{ type: 'input_statement', name: 'MANAGERS', check: 'manager' }],
   },
   {
-    type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager: the MAVLink component that presents payloads. A Catalogue Payload Manager publishes a catalogue; a Runtime-only one does not.',
+    type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager: the MAVLink component that presents payloads. It publishes a catalogue only when a feature you choose needs one, such as INHIBIT, MEASUREMENT, a profile or a cancellable operation.',
     message0: 'Payload Manager %1 id %2', args0: [text('NAME', 'Payload Manager'), text('ID', 'manager')],
     message1: 'MAVLink system %1 component %2', args1: identity,
-    message2: '%1 clock %2', args2: [dropdown('TIER', [['Runtime-only', 'runtime'], ['Catalogue', 'catalogue']]), dropdown('CLOCK', [['monotonic (default)', 'default'], ['monotonic', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
+    message2: 'clock %1', args2: [dropdown('CLOCK', [['monotonic (default)', 'default'], ['monotonic', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
     message3: 'Payloads %1', args3: [{ type: 'input_statement', name: 'PAYLOADS', check: 'payload' }],
     previousStatement: 'manager', nextStatement: 'manager',
   },
@@ -428,7 +427,7 @@ export function toBlocks(p: Project): WorkspaceState {
   };
   const managers = chain(p.payloadManagers.map((m) => ({
     type: 'manager', ...rest(m, SHOWN.manager),
-    fields: { NAME: m.name, ID: m.id, SYSTEM: m.systemId, COMPONENT: m.componentId, TIER: m.catalogue ? 'catalogue' : 'runtime', CLOCK: m.clock ?? 'default' },
+    fields: { NAME: m.name, ID: m.id, SYSTEM: m.systemId, COMPONENT: m.componentId, CLOCK: m.clock ?? 'default' },
     ...inputs({ PAYLOADS: chain(m.payloads.map((pl) => ({
       type: 'payload', fields: { ID: pl.payloadId, LABEL: pl.label, CATEGORY: pl.category },
       ...inputs({ FUNCTIONS: chain(pl.functions.map((f) => functionBlock(m, pl, f))) }),
@@ -482,9 +481,7 @@ export function fromBlocks(state: WorkspaceState, where: Record<string, string> 
         }),
       };
     });
-    // A Catalogue Payload Manager keeps the catalogue it had; one made a Catalogue Payload Manager here gets one for its payloads.
-    if (f.TIER === 'runtime') delete m.catalogue;
-    else m.catalogue ??= catalogueDocument(m, m.payloads, 1);
+    // A Catalogue Payload Manager keeps the catalogue it had; any other gets one only when a feature needs it (catalogue.ts withCatalogues).
     return m;
   });
   for (const b of of('device')) {

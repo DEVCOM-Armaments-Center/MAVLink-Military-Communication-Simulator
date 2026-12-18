@@ -15,6 +15,7 @@ import { projectForm } from './editor.ts';
 import type { Selection } from './block-editor.ts';
 import { profileKey } from './profiles.ts';
 import { type Row, row, rowText } from './view.ts';
+import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
 import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
 import schema from '../project.schema.json';
@@ -90,7 +91,7 @@ function refresh() {
 // The editor: four steps along one path, each editing its part of the Project with blocks. The
 // full form is an advanced view, folded, and rendered only while it is open.
 const STEPS = [
-  { name: 'Payload Manager', lead: 'Start from an Example under Run, or start a new Project. Put a Payload Manager in the Project block, and set its MAVLink identity, tier and clock.' },
+  { name: 'Payload Manager', lead: 'Start from an Example under Run, or start a new Project. Put a Payload Manager in the Project block, and set its MAVLink identity and clock. A catalogue is added only when a feature needs one.' },
   { name: 'Payloads and Functions', lead: 'Inside a Payload Manager, add its Payloads; inside a Payload, its Functions with their type, pattern and flags. Give a Function its Device to script how it answers.' },
   { name: 'Clients and Connector', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed; its settings hold a Router, the vehicle\u2019s landed state and operator control.' },
   { name: 'Run and watch', lead: 'Choose a Scenario under Run and press Play: the messages appear under Messages on the Connector. Script your own Scenarios here, if you like; yours come first under Run.' },
@@ -247,12 +248,13 @@ function renderRequirements() {
       el('ul', { className: 'items', id: 'refusals' }, ...result.refusals.map((r, i) => ruleItem(`refusal ${i}`, r.text, r.rule))),
     );
   }
-  $('requirements').replaceChildren(...Object.entries(result.tiers).map(([id, tier]) => {
+  const aircraft = result.requirements.filter((r) => r.manager === AIRCRAFT);
+  $('requirements').replaceChildren(el('p', { className: 'small muted', textContent: 'The Payload Manager is on the payload side of the Connector, as the parent connector specification requires: demating the payload takes it and its link down.' }), ...Object.entries(result.tiers).map(([id, tier]) => {
     const own = result.requirements.filter((r) => r.manager === id);
     const groups = [...new Set(own.map((r) => r.group))];
     const catalogue = result.catalogues[id];
     return el('details', { className: 'manager' },
-      el('summary', {}, el('h3', { textContent: result.parties.find((p) => p.id === id)?.name ?? id }), ' ', el('span', { className: 'chip tier', textContent: tier }), ' ', el('span', { className: 'muted small', textContent: `${own.length} requirements` })),
+      el('summary', {}, el('h3', { textContent: result.parties.find((p) => p.id === id)?.name ?? id }), ' ', (tier === 'Runtime-only Payload Manager' ? el('a', { className: 'chip tier', href: 'docs/notes/runtime-only-payload-manager.html', title: 'The simulator’s reading: the dialect defines no such tier', textContent: `${tier} (reading)` }) : el('span', { className: 'chip tier', textContent: tier })), ' ', el('span', { className: 'muted small', textContent: `${own.length} requirements` })),
       // Only a Catalogue Payload Manager offers its catalogue; why it is needed, and its export, open in the detail area.
       ...(catalogue ? [el('ul', { className: 'items' }, item(`catalogue ${id}`, [`Catalogue: ${catalogue.bytes} bytes`], () => [
         el('h3', { textContent: `Catalogue: ${catalogue.bytes} bytes` }),
@@ -262,7 +264,13 @@ function renderRequirements() {
       ...groups.flatMap((g) => [el('h4', { className: 'small muted', textContent: g }),
         el('ul', { className: 'items' }, ...own.filter((r) => r.group === g).map((r) => ruleItem(`requirement ${own.indexOf(r)} ${id}`, r.text, r.rule)))]),
     );
-  }));
+  }), el('details', { className: 'manager' }, el('summary', {}, el('h3', { textContent: 'Aircraft side' }), ' ', el('span', { className: 'muted small', textContent: `${aircraft.length} requirements` })),
+    el('ul', { className: 'items' }, ...aircraft.map((r, i) => ruleItem(`requirement ${i} ${AIRCRAFT}`, r.text, r.rule)))),
+  el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export requirements (Markdown)', onclick: () => download(`${project.name}-requirements.md`, requirementsMarkdown(project, result), 'text/markdown') })));
+}
+
+function download(name: string, text: string, type: string) {
+  el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }).click();
 }
 
 /** Downloads a manager's catalogue as published at startup: valid against the dialect's catalogue schema. */
