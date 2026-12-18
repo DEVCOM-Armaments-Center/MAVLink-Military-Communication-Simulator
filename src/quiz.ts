@@ -13,6 +13,10 @@ export const quizScore = (answers: Record<string, Outcome>) => {
   return { right: all.filter((a) => a === 'right').length, answered: all.length };
 };
 
+/** The index of the first step whose question (by `lesson:question` key) has no answer and was not passed; -1 if none. */
+export const nextQuestion = (keys: (string | undefined)[], answers: Record<string, Outcome>, passed: Set<number>) =>
+  keys.findIndex((k, i) => k !== undefined && !answers[k] && !passed.has(i));
+
 /**
  * The card for `q`: choices, Check answer, Show answer and Continue without an answer. `answered` gets the
  * outcome once (none without an answer); `next` shows the message, after Continue or at once without an answer.

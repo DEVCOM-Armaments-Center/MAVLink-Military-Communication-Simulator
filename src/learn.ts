@@ -10,7 +10,7 @@ import { showBubble } from './bubble.ts';
 import { type Playback, playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { lessonAddress, parseAddress, readProgress, startAt } from './progress.ts';
-import { quizCard, quizScore } from './quiz.ts';
+import { nextQuestion, quizCard, quizScore } from './quiz.ts';
 
 type Keyed = Lesson & { key: string };
 const files = import.meta.glob<{ default: Lesson }>('../lessons/*.json', { eager: true });
@@ -37,9 +37,25 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
   // Quiz mode: off by default; the score counts the answered questions of every Lesson.
   const total = MAIN.flatMap((l) => lessonParts(l).flatMap((p) => p.messages)).filter((m) => m.quiz).length;
   const score = el('span', { className: 'count' });
+  let keys: (string | undefined)[] = []; // the question key of each step of the open Lesson
+  const passed = new Set<number>(); // questions answered or skipped while this Lesson is open
+  const reset = () => {
+    if (!confirm('CAUTION: This removes all your answers and your score. Select OK to continue.')) return;
+    progress.answers = {};
+    passed.clear();
+    save();
+    player ? player.go(player.index) : showScore(); // a question on this step shows again
+  };
   const showScore = () => {
+    if (!progress.quiz) return score.replaceChildren();
     const { right, answered } = quizScore(progress.answers);
-    score.textContent = progress.quiz ? `Correct: ${right} of ${answered} answered, ${total} questions` : '';
+    const n = nextQuestion(keys, progress.answers, passed);
+    // A question at or before the step on show that is not on show: offer to go back to it.
+    const back = player && n >= 0 && (n < player.index || (n === player.index && !player.held));
+    const next = n >= 0 ? `Next question: step ${n + 1}.` : keys.some((k) => k) ? 'No more questions in this Lesson.' : 'This Lesson has no questions.';
+    score.replaceChildren(`Correct: ${right} of ${answered} answered, ${total} questions. ${next} `,
+      ...(back ? [el('button', { type: 'button', className: 'link', textContent: 'Go to the question', onclick: () => player!.go(n) }), ' '] : []),
+      el('button', { type: 'button', className: 'link', textContent: 'Reset answers', onclick: reset }));
   };
   const quiz = el('input', { type: 'checkbox', checked: progress.quiz, onchange: () => {
     progress.quiz = quiz.checked;
@@ -91,7 +107,8 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     // "Try it in Build" opens the Scenario on show (it shows on the last step): one Project holds one Example.
     $('try-in-build').onclick = () => { const { project, scenario } = steps[player!.index]; tryInBuild(forBuild(project, scenario)); };
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
-    const passed = new Set<number>(); // questions answered or skipped while this Lesson is open
+    passed.clear();
+    keys = steps.map((s) => s.quiz && `${lesson.key}:${s.quiz.question}`);
     /** Step i, or with `ask`, the arrows before it and its question. */
     draw = (i, ask) => {
       const step = steps[i];
@@ -123,7 +140,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     };
     player = playback(steps, (i) => {
       const q = steps[i].quiz;
-      const key = q && `${lesson.key}:${q.question}`;
+      const key = keys[i];
       if (progress.quiz && q && key && !progress.answers[key] && !passed.has(i)) {
         player!.held = true;
         draw(i, quizCard(q, (o) => {
@@ -138,6 +155,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
         }));
       } else draw(i);
       controls.update();
+      showScore();
       $('try-in-build').hidden = i < steps.length - 1; // the Lesson ends with it
       progress.lesson = lesson.key;
       progress.step = i + 1;
