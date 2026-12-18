@@ -5,7 +5,7 @@
   "scenario": "takeover-refused",
   "parent": "second-station-and-router",
   "messages": [
-    {"name": "COMMAND_ACK", "from": "router", "to": "second", "nth": 5, "what": "COMMAND_ACK: FAILED for the control request of the second station.", "why": "The ground station has control and does not permit takeover.", "lookAt": ["command", "result"]},
+    {"name": "COMMAND_ACK", "from": "router", "to": "second", "nth": 5, "what": "COMMAND_ACK: FAILED for the control request of the station that requests control.", "why": "The ground station has control and does not permit takeover.", "lookAt": ["command", "result"]},
     {"name": "COMMAND_LONG", "from": "router", "to": "gcs", "what": "The Payload Manager sends the same command to the ground station.", "why": "This tells the station in control about the request. Its operator decides to permit takeover.", "lookAt": ["command"]}
   ]
 }
