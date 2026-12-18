@@ -117,6 +117,18 @@ const BOUNDED_MS = 60000;
 /** Silence after which the Client tells its operator that nothing comes back: three missed HEARTBEATs. */
 const SILENCE_MS = 3000;
 const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
+/** The stage and result pairs PAYLOAD_OPERATION_STAGE allows; a cancel's answer may also carry a refusal with a non-final stage. */
+const PAIRS: Record<string, string[]> = {
+  RECEIVED: ['UNKNOWN'], ACCEPTED: ['UNKNOWN'], EXECUTING: ['UNKNOWN'], CANCELLING: ['UNKNOWN'],
+  COMPLETED: ['SUCCESS', 'OUTPUT_TOO_LARGE', 'FAILED'],
+  FAILED: ['UNKNOWN', 'FAULT', 'FAILED', 'UNAVAILABLE', 'INHIBITED', 'STALE_INSTANCE'],
+  REJECTED: ['UNSUPPORTED', 'INVALID_TARGET', 'STALE_INSTANCE', 'EXPIRED', 'INHIBITED', 'UNAVAILABLE', 'FAULT', 'DENIED', 'INVALID_INPUT', 'UNKNOWN_ACTION', 'PROFILE_MISMATCH', 'WRONG_STATE', 'NOT_IN_CONTROL', 'TEMPORARILY_REJECTED'],
+  CANCELLED: ['CANCELLED', 'PREEMPTED'], UNKNOWN: ['UNKNOWN', 'DUPLICATE'],
+};
+const CANCEL_REFUSALS = ['DENIED', 'EXPIRED', 'UNSUPPORTED', 'CANCEL_REFUSED'];
+/** Whether a status carries a pair PAYLOAD_OPERATION_STAGE allows; any other is discarded and leaves the outcome unknown. */
+export const validPair = (stage: string, result: string, answersCancel: boolean) =>
+  !!PAIRS[stage]?.includes(result) || (answersCancel && ['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(stage) && CANCEL_REFUSALS.includes(result));
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
@@ -792,6 +804,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (!mine || mine.to !== key || s.requester_system_id !== decl.systemId || s.requester_component_id !== decl.componentId) return;
         if (s.responder_system_id !== from.srcSystem || s.responder_component_id !== from.srcComponent) return;
         if (STATUS_KEY.some((k) => s[k] !== mine.fields[k]) || s.requested_instance_epoch !== mine.fields.instance_epoch) return;
+        if (!validPair(s.stage as string, s.result as string, !!s.cancel_time_usec)) return; // discarded: the outcome stays unknown
         mine.heard = io.now;
         // A status of the Client's own request, within the round trip, names the live instance.
         const current = s.current_instance_epoch as bigint;
