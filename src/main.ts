@@ -78,7 +78,7 @@ const STORE = 'payload-connector-sim:project';
 const steps = stepsEditor({
   project: () => project,
   edited: (p) => {
-    if (canonical(p) === canonical(project)) return; // a block moved, nothing changed: keep the run
+    if (canonical(p) === canonical(project)) return steps.setProblems(blockers); // nothing changed: keep the run, mark loose blocks again
     project = p;
     steps.renderForm();
     load();
