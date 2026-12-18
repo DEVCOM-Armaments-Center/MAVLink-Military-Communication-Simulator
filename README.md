@@ -33,6 +33,7 @@ CI runs these checks before it builds the site:
 | `npm run check:scenarios` | Each Example runs, and each built-in Scenario meets its checkpoints. |
 | `npm run check:obligations` | Each implementation item of the specification has a requirement in the simulator. |
 | `npm run check:blocks` | Each Example and Scenario goes through the blocks with no change. |
+| `npm run check:lessons` | Each Lesson matches `lesson.schema.json`, and its text points only at messages that its run sends and at fields that those messages have. |
 | `npm run build` | The TypeScript compiles and the site builds. |
 
 ## Layout
@@ -43,6 +44,7 @@ CI runs these checks before it builds the site:
 | `src/` | The engine (parties, request processing, streams, faults) and the page (diagram, detail, blocks). |
 | `examples/` | Example Projects, one JSON file each. |
 | `scenarios/` | Built-in Scenarios with their checkpoints. |
+| `lessons/` | Lessons, one JSON file each, valid against `lesson.schema.json`. |
 | `presets.json` | Router and firmware presets. |
 | `project.schema.json` | The schema of a Project. |
 | `mavlink/` | The generated MAVLink library. See [mavlink/README.md](mavlink/README.md). |

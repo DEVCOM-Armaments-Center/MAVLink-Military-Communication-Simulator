@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lesson",
+  "description": "A guided run of one built-in Scenario in Learn. Text for a message is matched by the order of messages with that name and sender in the run.",
+  "type": "object",
+  "required": ["title", "scenario", "messages"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "title": { "type": "string", "minLength": 1 },
+    "scenario": { "type": "string", "description": "The file name of a built-in Scenario, without .json.", "minLength": 1 },
+    "order": { "type": "integer", "minimum": 1, "description": "The place of a main Lesson in the path." },
+    "parent": { "type": "string", "description": "For a More cases Lesson: the file name of its main Lesson." },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "from", "what"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "description": "The MAVLink message name, as in the run's log." },
+          "from": { "type": "string", "description": "The id of the sender." },
+          "to": { "type": "string", "description": "The id of the addressee, when the sender sends to more than one." },
+          "nth": { "type": "integer", "minimum": 1, "default": 1, "description": "Which message of this name, sender and addressee, from 1." },
+          "what": { "type": "string", "minLength": 1, "description": "What the message is. ASD-STE100." },
+          "why": { "type": "string", "minLength": 1, "description": "Why it is sent now. ASD-STE100. Without it, a repeated message is a brief renewal, else the rule text shows." },
+          "lookAt": { "type": "array", "items": { "type": "string" }, "description": "Decoded fields to highlight in the details." }
+        }
+      }
+    }
+  },
+  "oneOf": [{ "required": ["order"] }, { "required": ["parent"] }]
+}
