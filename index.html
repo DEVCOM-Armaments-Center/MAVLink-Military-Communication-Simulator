@@ -35,7 +35,7 @@
       .top .about { margin-left: auto; font-size: var(--small); }
       /* Tabs: Learn | Build, always visible; the current one is underlined and bold, not only coloured. */
       .tabs { display: flex; gap: var(--s1); }
-      .tabs [role='tab'] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: 15px; padding: 0 var(--s3); }
+      .tabs [role='tab'] { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); font-size: inherit; padding: 0 var(--s3); }
       .tabs [role='tab']:hover { color: var(--text); background: var(--soft); }
       .tabs [role='tab'][aria-selected='true'] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
 
@@ -74,7 +74,7 @@
       .quiz-mode .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; }
       .quiz { margin: var(--s3) var(--s2); max-width: 40rem; padding: var(--s4); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--page); font-size: var(--small); }
       .quiz fieldset { border: 0; margin: 0; padding: 0; }
-      .quiz legend { font-size: 16px; font-weight: 600; margin-bottom: var(--s3); padding: 0; }
+      .quiz legend { font-weight: 600; margin-bottom: var(--s3); padding: 0; }
       .quiz .choice { display: flex; align-items: start; gap: var(--s2); padding: var(--s2) var(--s3); margin-top: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
       .quiz .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
       .quiz .choice:has(input:disabled) { cursor: default; }
@@ -255,7 +255,7 @@
       #show-tour { color: var(--accent); }
       #tour { position: fixed; inset: auto; margin: 0; width: 22rem; padding: var(--s3); background: var(--page); color: var(--text); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--small); }
       #tour::backdrop { background: color-mix(in srgb, var(--text) 20%, transparent); }
-      #tour h2 { margin: 0; font-size: 15px; }
+      #tour h2 { margin: 0; }
       #tour .actions { margin: var(--s3) 0 0; align-items: center; }
       #tour-count { margin-right: auto; }
       .tour-target { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius); }
@@ -395,7 +395,7 @@
           <div id="requirements"></div>
         </section>
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading" tabindex="-1">
-          <h2 id="detail-heading" class="muted small">Detail</h2>
+          <h2 id="detail-heading" class="muted small">Details</h2>
           <div id="detail" class="detail">The MAVLink library loads…</div>
         </section>
         <details class="pane" id="beliefs-pane">

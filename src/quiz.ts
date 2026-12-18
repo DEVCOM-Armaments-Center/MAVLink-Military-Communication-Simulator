@@ -1,4 +1,4 @@
-// Quiz mode: the answer to one choice, and the score kept in the browser.
+// Quiz mode: the question card, the result of one choice, and the score from the answers that progress.ts keeps.
 import type { Question } from './lesson.ts';
 import { el } from './dom.ts';
 
@@ -14,16 +14,16 @@ export const quizScore = (answers: Record<string, Outcome>) => {
 };
 
 /**
- * The card for `q`: choices, Check answer, Show answer and Skip. `answered` gets the outcome once
- * (none on Skip); `next` shows the message, after Continue or at once on Skip.
+ * The card for `q`: choices, Check answer, Show answer and Continue without an answer. `answered` gets the
+ * outcome once (none without an answer); `next` shows the message, after Continue or at once without an answer.
  */
 export function quizCard(q: Question, answered: (o?: Outcome) => void, next: () => void) {
   let wrong = 0;
   const choices = q.choices.map((c, n) => el('label', { className: 'choice' }, el('input', { type: 'radio', name: 'quiz', value: String(n) }), el('span', { textContent: c })));
   const feedback = el('p', { className: 'feedback', role: 'status' });
-  const check = el('button', { type: 'submit', className: 'primary', textContent: 'Check answer' });
+  const check = el('button', { type: 'submit', textContent: 'Check answer' }); // not primary: Try it in Build is the one
   const reveal = el('button', { type: 'button', textContent: 'Show answer', onclick: () => end('wrong') });
-  const skip = el('button', { type: 'button', textContent: 'Skip', onclick: () => { answered(); next(); } });
+  const skip = el('button', { type: 'button', textContent: 'Continue without an answer', onclick: () => { answered(); next(); } });
   const actions = el('div', { className: 'actions' }, check, reveal, skip);
   const form = el('form', { className: 'quiz', ariaLabel: 'Quiz question', onsubmit: (ev: Event) => {
     ev.preventDefault();
@@ -38,7 +38,7 @@ export function quizCard(q: Question, answered: (o?: Outcome) => void, next: () 
     answered(o);
     choices.forEach((c, n) => { c.querySelector('input')!.disabled = true; c.classList.toggle('right', n === q.answer); });
     say(o, `${o === 'right' ? 'Correct.' : `The answer is: ${q.choices[q.answer]}.`} ${q.reason}`);
-    const go = el('button', { type: 'button', className: 'primary', textContent: 'Continue', onclick: next });
+    const go = el('button', { type: 'button', textContent: 'Continue', onclick: next });
     actions.replaceChildren(go);
     go.focus();
   }
