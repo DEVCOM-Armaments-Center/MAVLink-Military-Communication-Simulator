@@ -92,16 +92,16 @@ export const RULES = {
     reading: 'In the simulator, the autopilot sends EXTENDED_SYS_STATE one time each second, and immediately after each change.',
   },
   systemControl: { text: 'The system manager of the vehicle publishes its controlling GCS in CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER. A Payload Manager applies this operator control when it receives it. It keeps the latest one until a newer one replaces it.', href: `${GP}#operator-control` },
-  notInControl: { text: 'At step 5, the Payload Manager rejects a request with NOT_IN_CONTROL if the request comes from another system that the operator control protocol does not let control the Payload Manager. It never rejects these for control: requests from components of its own system, stops, cancels and property reads.', href: `${GP}#operator-control` },
+  notInControl: { text: 'At step 5, the Payload Manager rejects a request from another system with NOT_IN_CONTROL if operator control does not give that system control of the Payload Manager. It never rejects these for control: requests from components of its own system, stops, cancels and property reads.', href: `${GP}#operator-control` },
   requestControl: {
-    text: 'A Client that receives NOT_IN_CONTROL shows it to its operator, and never requests control automatically. The Client sends MAV_CMD_REQUEST_OPERATOR_CONTROL only when the operator selects it. It sends the command to the Payload Manager, not to the system manager. A request to the system manager would give control of the full vehicle.',
+    text: 'A Client that receives NOT_IN_CONTROL shows it to its operator, and never requests control automatically. The Client sends MAV_CMD_REQUEST_OPERATOR_CONTROL only when the operator selects it. It sends the command to the Payload Manager, not to the system manager. A request to the system manager gives control of the full vehicle.',
     href: `${GP}#operator-control`,
     reading: 'The simulator uses these parameters: param2 1 (allow later takeover), param3 10 s, param4 the system ID of the Client.',
   },
   controlGranted: {
     text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or no GCS has control. It acknowledges the request. It publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag. It publishes CONTROL_STATUS on each change, and at approximately 1 Hz while that GCS has control. Otherwise, it uses the control of the system manager.',
     href: `${GP}#operator-control`,
-    reading: 'The simulator uses these parameters: param2 1 (allow later takeover) if the operator does not select a different value, param3 10 s, param4 the system ID of the Client. param4 is one GCS, not a range.',
+    reading: 'The simulator uses these parameters: param2 1 (allow later takeover) by default, param3 10 s, param4 the system ID of the Client. param4 is one GCS, not a range.',
   },
   takeoverRefused: {
     text: 'If the GCS in control does not allow takeover, the Payload Manager answers the request for control with FAILED. The same command goes to the GCS in control to tell it about the request. That GCS acknowledges the command. Its operator can release control, or request control again with takeover allowed.',
@@ -120,7 +120,7 @@ export const RULES = {
   routerDrop: {
     text: 'This Router drops a frame if it cannot decode the message ID. HEARTBEAT and the other upstream messages continue to pass. For this reason, a command can receive an acknowledgement, but the requested report never arrives.',
     href: `${GP}#several-payload-managers-and-several-payloads`,
-    reading: 'This is not a rule of the specification. The specification tells a router that cannot decode this dialect to forward on all links. The source code of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows that they drop the frame. This result comes from the source code, not from tests in SITL. See the Router presets on the About page.',
+    reading: 'This is not a rule of the specification. The specification tells a router that cannot decode this dialect to forward on all links. The source code of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows that they drop the frame. This result is from the source code, not from tests in SITL. See the Router presets on the About page.',
   },
 } satisfies Record<string, Rule>;
 

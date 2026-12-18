@@ -72,7 +72,7 @@ export const OBLIGATIONS: Obligation[] = [
   client('Discovery', 'GP: A new instance_epoch in PAYLOAD_INFO', 'Keep a new instance_epoch pending until there is evidence that it is live. Never combine two epochs.'),
   client('Reports', 'GP: PAYLOAD_STATE, PAYLOAD_RESOURCE, PAYLOAD_INHIBIT, and PAYLOAD_MEASUREMENT, each shown', 'Show each report with its own freshness. Never show a stale report as current.'),
   client('Reports', 'GP: A REMAINING_UNTIL_CLEAR measurement', 'Show REMAINING_UNTIL_CLEAR as a countdown, and the inhibition active until CLEAR.'),
-  client('Reports', 'GP: The most recent report of an armed or active state', 'Continue to show the last armed, active or protective report, marked not current, until a newer report comes.'),
+  client('Reports', 'GP: The most recent report of an armed or active state', 'Continue to show the last armed, active or protective report, marked not current, until a newer report arrives.'),
   client('Operations and stops', 'GP: PAYLOAD_OPERATION_STATUS, accepted only', 'Accept a status only on its full key. Never replace a final stage.'),
   client('Cancellation', 'GP: A status answering a cancel', 'Apply a cancel refusal only for the latest cancel.'),
   client('Operations and stops', 'GP: PAYLOAD_STATE and PAYLOAD_OPERATION_STATUS as separate', 'Treat state and status as separate observations.'),

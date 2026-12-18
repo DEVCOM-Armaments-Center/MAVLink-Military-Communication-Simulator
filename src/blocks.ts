@@ -198,7 +198,7 @@ export const BLOCKS = [
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_delay', colour: FAULT, tooltip: 'This fault holds the message and all the messages that its sender sends after it. Thus the message sequence does not change.',
+    type: 'fault_delay', colour: FAULT, tooltip: 'This fault keeps the message and all the messages that its sender sends after it. Thus the message sequence does not change.',
     message0: 'at %1 s, delay the next %2 %3 sent %4 by %5 s', args0: [seconds('SECONDS'), count, message, direction, { ...seconds('HOLD'), value: 1, min: 0.001 }],
     previousStatement: 'fault', nextStatement: 'fault',
   },
