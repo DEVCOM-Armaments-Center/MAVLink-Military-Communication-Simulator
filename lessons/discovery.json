@@ -66,7 +66,7 @@
           "PAYLOAD_INFO: the Client waits for the next broadcast",
           "COMMAND_LONG: MAV_CMD_REQUEST_MESSAGE asks for PAYLOAD_INFO of all functions"],
         "answer": 2, "hint": "A broadcast can be lost on the link. How does the Client know that it has each function?",
-        "reason": "A broadcast does not show that the Client has all functions. The Client asks for PAYLOAD_INFO with 0 for payload and function. The Client asks for PAYLOAD_INFO with 0 for payload and function. Each function sends one PAYLOAD_INFO. A reply can be lost, and no message shows the last reply." } },
+        "reason": "A broadcast does not show that the Client has all functions. The Client asks for PAYLOAD_INFO with 0 for payload and function. Each function sends one PAYLOAD_INFO. A reply can be lost, and no message shows the last reply." } },
     { "name": "COMMAND_ACK", "from": "manager", "nth": 4,
       "what": "COMMAND_ACK gives the result of a command.",
       "why": "It answers the request from step 14. ACCEPTED means that one PAYLOAD_INFO for each function will come next.",
