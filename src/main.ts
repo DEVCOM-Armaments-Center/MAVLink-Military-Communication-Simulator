@@ -88,7 +88,9 @@ async function showBlocks(on: boolean) {
   if (!on) return editProject(); // the form shows what the blocks wrote
   if (!blocks) {
     $('blocks').textContent = 'Loading blocks…';
-    const { blockEditor } = await import('./block-editor.ts');
+    const loaded = await import('./block-editor.ts').catch(() => null);
+    if (!loaded) return void ($('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the forms still edit everything.');
+    const { blockEditor } = loaded;
     $('blocks').textContent = '';
     blocks = blockEditor($('blocks'), (p) => { project = p; editProject(); });
   }

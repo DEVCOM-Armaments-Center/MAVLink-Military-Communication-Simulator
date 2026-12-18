@@ -88,6 +88,17 @@ export const BLOCKS = [
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
+    type: 'operator_cancel', colour: OPERATOR, tooltip: 'The operator chooses to stop an earlier request by cancelling it.',
+    message0: 'at %1 s, %2 cancels request %3', args0: [seconds('SECONDS'), client, { type: 'field_number', name: 'REQUEST', value: 1, min: 1, precision: 1 }],
+    previousStatement: 'operator', nextStatement: 'operator',
+  },
+  {
+    type: 'operator_profile', colour: OPERATOR, tooltip: 'A request under the function\'s capability profile. Its input, if any, is edited in the form.',
+    message0: 'at %1 s, %2 %3 %4 of payload %5 function %6',
+    args0: [seconds('SECONDS'), client, dropdown('KIND', [['invokes action', 'action'], ['reads property', 'read'], ['writes property', 'write']]), id('ID', 1), id('PAYLOAD', 1), id('FUNCTION', 1)],
+    previousStatement: 'operator', nextStatement: 'operator',
+  },
+  {
     type: 'operator_query', colour: OPERATOR, tooltip: 'MAV_CMD_REQUEST_MESSAGE: reports once. A selector of 0 selects every entry.',
     message0: 'at %1 s, %2 asks once for %3 payload %4 function %5 record %6', args0: [seconds('SECONDS'), client, message, ...selectors],
     previousStatement: 'operator', nextStatement: 'operator',
@@ -191,18 +202,25 @@ function deviceOf(b: Block): DeviceBehaviour {
 const at = (o: { atMs: number }) => ({ SECONDS: o.atMs / 1000 });
 const omit = (o: Record<string, unknown>, defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && v !== defaults[k]));
 
-const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'payloadId', 'functionId', 'resend', 'command']) });
+const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command']) });
 function actionFields(a: ClientAction): Block {
   const base = { ...at(a), CLIENT: a.client };
   if ('operation' in a) return { type: 'operator_request', fields: { ...base, OPERATION: a.operation, PAYLOAD: a.payloadId, FUNCTION: a.functionId } };
   if ('resend' in a) return { type: 'operator_resend', fields: { ...base, REQUEST: a.resend } };
+  if ('cancel' in a) return { type: 'operator_cancel', fields: { ...base, REQUEST: a.cancel } };
+  if ('profile' in a) {
+    const kind = (['action', 'read', 'write'] as const).find((k) => k in a.profile)!;
+    const { [kind]: idOf, ...input } = a.profile as Record<string, unknown>; // the input is kept on the block
+    return { type: 'operator_profile', ...(Object.keys(input).length ? { data: JSON.stringify({ profile: input }) } : {}), fields: { ...base, KIND: kind, ID: idOf, PAYLOAD: a.payloadId, FUNCTION: a.functionId } };
+  }
   const c = a.command;
   const sel = { MESSAGE: c.message, PAYLOAD: c.payloadId ?? 0, FUNCTION: c.functionId ?? 0, RECORD: c.recordId ?? 0 };
   return c.name === 'MAV_CMD_REQUEST_MESSAGE' ? { type: 'operator_query', fields: { ...base, ...sel } } : { type: 'operator_interval', fields: { ...base, ...sel, INTERVAL: c.intervalUs ?? 0 } };
 }
 const actionOf = (b: Block): ClientAction | undefined => {
   const a = actionFrom(b);
-  return a && { ...a, ...restOf(b) };
+  const { profile: _, ...kept } = restOf(b);
+  return a && { ...a, ...kept };
 };
 function actionFrom(b: Block): ClientAction | undefined {
   const f = b.fields!;
@@ -210,6 +228,8 @@ function actionFrom(b: Block): ClientAction | undefined {
   const sel = () => omit({ payloadId: f.PAYLOAD, functionId: f.FUNCTION, recordId: f.RECORD }, { payloadId: 0, functionId: 0, recordId: 0 });
   if (b.type === 'operator_request') return { ...base, operation: String(f.OPERATION), payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   if (b.type === 'operator_resend') return { ...base, resend: Number(f.REQUEST) };
+  if (b.type === 'operator_cancel') return { ...base, cancel: Number(f.REQUEST) };
+  if (b.type === 'operator_profile') return { ...base, profile: { [String(f.KIND)]: Number(f.ID), ...restOf(b).profile } as any, payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   if (b.type === 'operator_query') return { ...base, command: { name: 'MAV_CMD_REQUEST_MESSAGE', message: String(f.MESSAGE), ...sel() } };
   if (b.type === 'operator_interval') return { ...base, command: { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: String(f.MESSAGE), intervalUs: Number(f.INTERVAL), ...sel() } };
 }
