@@ -247,10 +247,9 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const operatorQueries = new Set<number>();
   /** The stream rules the Client installed, by `manager/message/selectors`, to reinstall after a restart. */
   const installed = new Map<string, Fields>();
-  /** The operator's query or stream command, to the first manager discovered. */
-  const command = (io: Io, c: ReportCommand) => {
-    const key = Object.keys(belief)[0];
-    if (!key) return;
+  /** The operator's query or stream command, to the manager at `key`. */
+  const command = (io: Io, c: ReportCommand, key: string) => {
+    if (!belief[key]) return;
     // Without a supported manifest it could interpret no answer, so it sends no query (RULES.stopOnly's reading).
     if (belief[key].manifest !== 'supported') return void (belief[key].withheld ??= []).push(`${c.name} for ${c.message}`);
     const [system, component] = key.split('/').map(Number);
@@ -290,16 +289,15 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       ...pendingOf(key),
     }])),
     start() {},
-    act(action: ClientAction, io) {
-      if ('command' in action) return command(io, action.command);
+    act(action: ClientAction, io, manager = Object.keys(belief)[0]) {
+      if ('command' in action) return command(io, action.command, manager);
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
         if (earlier) earlier.heard = io.now;
         return;
       }
-      // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
-      const [key, b] = Object.entries(belief)[0] ?? [];
+      const [key, b] = [manager, belief[manager]];
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
       const f = b.functions[fk];
