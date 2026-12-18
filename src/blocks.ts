@@ -16,7 +16,7 @@ const id = (name: string, value: number) => ({ type: 'field_number', name, value
 const dropdown = (name: string, options: string[][]) => ({ type: 'field_dropdown', name, options });
 
 const STATES = ['DISARMED', 'ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'INACTIVE', 'DEACTIVATING', 'COMPLETED', 'UNKNOWN'].map((v) => [v, `PAYLOAD_ACTIVATION_STATE_${v}`]);
-const SOURCES = [['the function', 'PAYLOAD_CHANGE_SOURCE_FUNCTION'], ['external input', 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT'], ['policy', 'PAYLOAD_CHANGE_SOURCE_POLICY']];
+const SOURCES = [['the function', 'PAYLOAD_CHANGE_SOURCE_FUNCTION'], ['a bound service', 'PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE'], ['external input', 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT'], ['policy', 'PAYLOAD_CHANGE_SOURCE_POLICY']];
 const client = { type: 'field_input', name: 'CLIENT', text: 'gcs' };
 const message = { type: 'field_input', name: 'MESSAGE', text: '' };
 const count = { type: 'field_number', name: 'COUNT', value: 1, min: 1, precision: 1 };

@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Store safe-and-arm device",
-  "description": "A Runtime-only Payload Manager presents payload 50, a store behind an electronic safe-and-arm device (ESAD). The Clients control it only with generic operations. Its Function is ELECTRONIC_SAFE_AND_ARM, SINGLE, in a SAFETY_SYSTEM payload. The Function advertises ARM and DISARM. Thus a Client can make the store safe from PAYLOAD_INFO alone. This Example does not include: the esad binding, ESAD_ARMING, ESAD_STATE, ESAD_CONFIG, MAV_CMD_MAVLINK_M_STORE_SAFE and all other store messages. In a real store, the Payload Manager does the generic DISARM with ESAD_ARMING. The store is armed only through ESAD_ARMING. Simulator interpretation: The Device receives the generic ARM and DISARM directly. This shows the generic path.",
+  "description": "A Runtime-only Payload Manager presents payload 50, a store behind an electronic safe-and-arm device (ESAD). Its Function is ELECTRONIC_SAFE_AND_ARM, SINGLE, in a SAFETY_SYSTEM payload. The store is armed when the run starts: ESAD_ARMING, through the esad binding, arms it. That arming is out of the scope of this simulator. The Function advertises only the generic DISARM. Thus a Client can make the store safe from PAYLOAD_INFO alone. This Example does not include: the esad binding, ESAD_ARMING, ESAD_STATE, ESAD_CONFIG, MAV_CMD_MAVLINK_M_STORE_SAFE and all other store messages. In a real store, the Payload Manager does the generic DISARM with ESAD_ARMING. Simulator interpretation: the Device receives the generic DISARM directly. This shows the generic path.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -20,7 +20,7 @@
               "label": "Safe and arm",
               "type": "PAYLOAD_FUNCTION_TYPE_ELECTRONIC_SAFE_AND_ARM",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE",
-              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_DISARM"]
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_DISARM"]
             }
           ]
         }
@@ -33,9 +33,11 @@
     {
       "manager": "manager", "payloadId": 50, "functionId": 1,
       "operations": {
-        "PAYLOAD_OPERATION_ARM": { "durationMs": 1500, "outcome": "succeeds" },
         "PAYLOAD_OPERATION_DISARM": { "durationMs": 500, "outcome": "succeeds" }
-      }
+      },
+      "events": [
+        { "atMs": 0, "activationState": "PAYLOAD_ACTIVATION_STATE_ARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE" }
+      ]
     }
   ]
 }

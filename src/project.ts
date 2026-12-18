@@ -118,7 +118,7 @@ export type UnitFate = 'spent' | 'reusable' | 'unknown';
 export interface DeviceEvent {
   atMs: number;
   activationState?: string; // PAYLOAD_ACTIVATION_STATE entry name
-  changeSource?: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+  changeSource?: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
   health?: string; // PAYLOAD_HEALTH entry name
   /** A profile event the Device triggers, after any change above; its data by dataSchema property name. */
   profileEvent?: { eventId: string; data?: Record<string, number> };

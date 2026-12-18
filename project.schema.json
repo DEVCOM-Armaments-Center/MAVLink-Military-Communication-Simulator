@@ -477,7 +477,7 @@
                 "properties": {
                   "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
                   "change": { "enum": ["unit-spent", "replenished"], "description": "unit-spent: one unit is gone. If a unit had an unknown condition, this event also sets it as spent. replenished: the resource is loaded to its capacity with a new replenishment epoch. This also clears a fault of the Device." },
-                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when this event changes the state of the Function." }
+                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when this event changes the state of the Function." }
                 }
               }
             }
@@ -531,7 +531,7 @@
               "activationState": {
                 "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
               },
-              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
+              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_BOUND_SERVICE", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
               "health": { "$ref": "#/$defs/health", "description": "The health of the Function from this time, reported in PAYLOAD_STATE." },
               "profileEvent": {
                 "type": "object",
