@@ -26,18 +26,20 @@ const covered = (o) => bullets.filter((b) => bulletOf(o, b));
 for (const o of OBLIGATIONS.filter((o) => o.implements)) {
   if (covered(o).length !== 1) errors.push(`src/obligations.ts: "${o.implements}" matches ${covered(o).length} bullets, 1 expected`);
 }
-// Every Payload Manager obligation appears in the requirements of at least one Example, unless not simulated.
+// Every Payload Manager obligation appears in the requirements of at least one Example, or of a Scenario's Situation, unless not simulated.
 const listed = new Set();
-const examples = readdirSync(new URL('../examples', import.meta.url)).filter((f) => f.endsWith('.json'));
-for (const f of examples) {
-  const project = JSON.parse(readFileSync(new URL(`../examples/${f}`, import.meta.url)));
-  for (const r of run(project, { name: 'free run', untilMs: 0 }).requirements) for (const k of r.implements ?? []) listed.add(k);
+const read = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url)).filter((f) => f.endsWith('.json'))
+  .map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(`../${dir}/${f}`, import.meta.url)))]);
+const examples = new Map(read('examples'));
+const runs = [...[...examples.values()].map((p) => [p, {}]), ...read('scenarios').map(([, s]) => [examples.get(s.example), s])];
+for (const [project, s] of runs) {
+  for (const r of run(project, { ...s, name: 'free run', untilMs: 0 }).requirements) for (const k of r.implements ?? []) listed.add(k);
 }
 for (const b of bullets) {
   const own = OBLIGATIONS.filter((o) => o.implements && bulletOf(o, b));
   if (!own.length) { errors.push(`${b.doc} ${b.party}: no obligation for "${b.text.slice(0, 80)}…"`); continue; }
   if (b.party !== 'Payload Manager') continue;
-  if (!own.some((o) => o.notSimulated || listed.has(o.implements))) errors.push(`${b.doc}: no Example's requirements list "${own[0].implements}"`);
+  if (!own.some((o) => o.notSimulated || listed.has(o.implements))) errors.push(`${b.doc}: no Example's or Scenario's requirements list "${own[0].implements}"`);
 }
 for (const k of listed) if (!OBLIGATIONS.some((o) => o.implements === k)) errors.push(`src/validation.ts: requirement implements "${k}", which is no obligation`);
 
@@ -45,4 +47,4 @@ if (errors.length) {
   console.error(errors.join('\n'));
   process.exit(1);
 }
-console.log(`ok: ${bullets.length} How to Implement bullets, each an obligation; every Payload Manager one in an Example's requirements or marked not simulated`);
+console.log(`ok: ${bullets.length} How to Implement bullets, each an obligation; every Payload Manager one in an Example's or Scenario's requirements, or marked not simulated`);

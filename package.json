@@ -9,7 +9,8 @@
     "check:library": "node scripts/check-library.mjs",
     "check:scenarios": "node scripts/check-scenarios.mjs",
     "check:obligations": "node scripts/check-obligations.mjs",
-    "check:blocks": "node scripts/check-blocks.mjs"
+    "check:blocks": "node scripts/check-blocks.mjs",
+    "check:lessons": "node scripts/check-lessons.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",

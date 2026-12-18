@@ -27,9 +27,9 @@ export const part = (title: string, ...body: Node[]) => {
   return d;
 };
 
-const fieldTable = (head: [string, string], rows: [string, string][]) => el('table', { className: 'fields' },
+const fieldTable = (head: [string, string], rows: [string, string][], look: string[] = []) => el('table', { className: 'fields' },
   el('tr', {}, el('th', { textContent: head[0] }), el('th', { textContent: head[1] })),
-  ...rows.map(([k, v]) => el('tr', {}, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', { textContent: v })))));
+  ...rows.map(([k, v]) => el('tr', { className: look.includes(k) ? 'look' : '' }, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', { textContent: v })))));
 
 export interface MessageContext {
   project: Project;
@@ -37,10 +37,12 @@ export interface MessageContext {
   name(id: string): string;
   /** The firmware preset the run's Router was taken from, if any. */
   routerPreset?: { name: string; provenance: string };
+  /** A Lesson's "Look at" fields, highlighted. */
+  lookAt?: string[];
 }
 
 /** The detail area for a message: everything a diagram row leaves out. */
-export function messageDetail(e: LogEntry, { project, name, routerPreset }: MessageContext) {
+export function messageDetail(e: LogEntry, { project, name, routerPreset, lookAt = [] }: MessageContext) {
   const fields = Object.entries(e.fields).flatMap(([k, v]): [string, string][] =>
     e.name === 'FILE_TRANSFER_PROTOCOL' && k === 'payload' ? decode(String(v)).map(([f, x]) => [`payload.${f}`, x]) : [[k, String(v)]]);
   return [
@@ -52,7 +54,10 @@ export function messageDetail(e: LogEntry, { project, name, routerPreset }: Mess
       ...(e.lost ? [el('dt', { textContent: e.from === ROUTER ? 'Not forwarded' : 'Lost' }), el('dd', { className: 'attention', textContent: e.lost })]
         : [el('dt', { textContent: 'Received' }), el('dd', { textContent: secs(e.receivedMs) })]),
     ),
-    el('h4', { textContent: 'Decoded fields' }), fieldTable(['Field', 'Value'], fields),
+    el('h4', { textContent: 'Decoded fields' }),
+    ...(lookAt.length ? [el('p', { className: 'small' }, el('strong', { textContent: 'Look at: ' }), lookAt.join(', '))] : []),
+    // The "Look at" fields first, so that they are never below the fold.
+    fieldTable(['Field', 'Value'], [...fields.filter(([k]) => lookAt.includes(k)), ...fields.filter(([k]) => !lookAt.includes(k))], lookAt),
     ...eventArguments(e, project),
     part('Why: the rule', ...ruleBlock(e.rule),
       // How a firmware preset's behaviour is known, beside each message its Router forwards or drops.

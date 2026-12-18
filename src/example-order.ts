@@ -1,8 +1,6 @@
 // The Example list, simple to complex: a first visit opens the first. An Example not listed goes last.
 const ORDER = [
-  'flashlight', 'light-bar',
-  'first-aid-dropper', 'recovery-parachute', 'esad-store', 'searchlight', 'cargo-winch', 'gripper', 'gripper-two-clients', 'winch',
-  'linear-actuator', 'survey-recorder', 'fiber-port', 'two-managers-router', 'linear-actuator-operator-control',
+  'flashlight', 'first-aid-dropper', 'recovery-parachute', 'esad-store', 'gripper', 'fiber-port',
 ];
 const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 

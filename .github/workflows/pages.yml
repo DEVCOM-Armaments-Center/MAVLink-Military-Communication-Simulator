@@ -32,6 +32,8 @@ jobs:
         run: npm run check:obligations
       - name: Every Example and built-in Scenario comes back unchanged from the blocks
         run: npm run check:blocks
+      - name: Every Lesson matches its schema and points only at messages and fields of its run
+        run: npm run check:lessons
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:

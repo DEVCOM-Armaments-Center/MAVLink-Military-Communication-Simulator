@@ -1,8 +1,117 @@
 {
   "name": "Removing a Rule After Its Target Is Gone",
-  "description": "The Client streams the Strobe, function 2 of payload 10, every 100 ms. Then the function is removed. The Payload Manager reports it NOT_PRESENT. It publishes revision 2 of its catalogue without the function (revision 5 in the diagram) and stops its schedule. But it keeps the rule. A removal with -1 is successful after the function is removed. It is also successful when the Client sends it again.",
+  "description": "The Payload Manager of the Gripper also has payload 10, a searchlight. Function 1 is the lamp and function 2 is the strobe. The Client streams the Strobe, function 2 of payload 10, every 100 ms. Then the function is removed. The Payload Manager reports it NOT_PRESENT. It publishes revision 2 of its catalogue without the function (revision 5 in the diagram) and stops its schedule. But it keeps the rule. A removal with -1 is successful after the function is removed. It is also successful when the Client sends it again.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#removing-a-rule-after-its-target-is-gone",
-  "example": "searchlight",
+  "example": "gripper",
+  "situation": {
+    "payloadManagers": [
+      {
+        "id": "manager",
+        "payloads": [
+          {
+            "payloadId": 10,
+            "label": "Searchlight",
+            "category": "PAYLOAD_CATEGORY_EFFECTOR",
+            "functions": [
+              {
+                "functionId": 1,
+                "label": "Lamp",
+                "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+                "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+                "capabilityFlags": [
+                  "PAYLOAD_CAPABILITY_FLAGS_INHIBIT",
+                  "PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT",
+                  "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE",
+                  "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"
+                ]
+              },
+              {
+                "functionId": 2,
+                "label": "Strobe",
+                "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+                "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+                "capabilityFlags": [
+                  "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE",
+                  "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"
+                ]
+              }
+            ]
+          }
+        ],
+        "catalogue": {
+          "schemaVersion": 1,
+          "definitionManifest": {
+            "uri": "https://github.com/Dronecode/mavlink-military/releases/download/v0.0.0/mavlink-m-0.0.0-manifest.json",
+            "sha256": "7ba195ef2d92d26d5f095de342a1911dcc02099f77bf90485ac5ff8bf8f49d30"
+          },
+          "managerEpoch": "1",
+          "catalogueRevision": 1,
+          "payloads": [
+            {
+              "payloadId": 30,
+              "instanceEpoch": "1",
+              "label": "Gripper",
+              "description": "Gripper",
+              "functions": [
+                {
+                  "functionId": 1,
+                  "descriptorRevision": 1,
+                  "label": "Jaws",
+                  "description": "Jaws"
+                }
+              ]
+            },
+            {
+              "payloadId": 10,
+              "instanceEpoch": "1",
+              "label": "Searchlight",
+              "description": "A white-light searchlight with a separate strobe, on the payload connector.",
+              "functions": [
+                {
+                  "functionId": 1,
+                  "descriptorRevision": 1,
+                  "label": "Lamp",
+                  "description": "The main beam, switched on and off.",
+                  "serviceBindings": [
+                    {
+                      "service": "payload-inhibit"
+                    },
+                    {
+                      "service": "payload-measurement"
+                    }
+                  ],
+                  "inhibitions": [
+                    {
+                      "inhibitId": 1,
+                      "label": "Over-temperature",
+                      "description": "The lamp housing is too hot to switch the beam on; it clears once the housing cools.",
+                      "prevents": [
+                        "activate"
+                      ]
+                    }
+                  ],
+                  "measurements": [
+                    {
+                      "measurementId": 1,
+                      "measurementKind": 1,
+                      "label": "Lamp housing temperature",
+                      "description": "Temperature of the lamp housing, at the sensor behind the reflector."
+                    }
+                  ]
+                },
+                {
+                  "functionId": 2,
+                  "descriptorRevision": 1,
+                  "label": "Strobe",
+                  "description": "A flashing strobe beside the main beam, switched on and off."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
   "untilMs": 3500,
   "actions": [
     { "atMs": 1000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 100000, "payloadId": 10, "functionId": 2 } },
@@ -15,7 +124,7 @@
     { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "Function 2 at 10 Hz", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 10, "function_id": 2 }, "count": 10, "withinMs": 1000 } },
     { "label": "Function 2 removed: the Payload Manager first reports it NOT_PRESENT", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 10, "function_id": 2, "availability": "PAYLOAD_AVAILABILITY_NOT_PRESENT" } } },
-    { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS with revision 2, which no longer lists function 2", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_revision": 2, "catalogue_file_crc": 1790304138, "function_count": 1, "request_id": 0 } } },
+    { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS with revision 2, which no longer lists function 2", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_revision": 2, "catalogue_file_crc": 1797138373, "function_count": 2, "request_id": 0 } } },
     { "label": "Client removes the rule with interval -1", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param2": -1, "param3": 10, "param4": 2 } } },
     { "label": "Selectors match no current function, but the rule is still installed: COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "Client sends the same removal again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param2": -1, "param3": 10, "param4": 2 } } },
