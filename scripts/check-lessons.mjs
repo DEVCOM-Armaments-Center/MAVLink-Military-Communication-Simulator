@@ -1,7 +1,7 @@
 // CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names built-in
 // Scenarios, every built-in Scenario is in a Lesson, and its text points only at messages its run sends and at fields those messages have.
 // A quiz question's correct choice must name the message that comes next; a main Lesson has one to three.
-// The Project that "Try it in Build" opens must be valid and send the messages of the Lesson's first Scenario.
+// The Project that "Try it in Build" opens must be valid and send the messages of the Lesson's last Scenario, the one on show at its end.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -35,7 +35,7 @@ for (const f of lessons) {
     }
     const result = run(project, scenario);
     const { steps, problems } = lessonSteps(part, result);
-    if (part === lesson) {
+    if (part === lessonParts(lesson).at(-1)) {
       const built = forBuild(project, scenario);
       for (const e of schemaErrors(built)) problems.push(`the Project for Build${e.path}: ${e.message}`);
       if (sent(run(built, built.scenarios[0])) !== sent(result)) problems.push('the Project for Build does not send the messages of the Lesson');

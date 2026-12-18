@@ -92,9 +92,8 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     });
     $('lesson-heading').textContent = lesson.order ? label(lesson) : `More cases: ${lesson.title}`;
     $('lesson-description').textContent = lesson.description ?? '';
-    // "Try it in Build" opens the first Scenario of the Lesson: one Project holds one Example.
-    const first = scenarios.find((s) => s.key === lesson.scenario)!;
-    $('try-in-build').onclick = () => tryInBuild(lesson.title, forBuild(examples.get(first.example)!, first));
+    // "Try it in Build" opens the Scenario on show (it shows on the last step): one Project holds one Example.
+    $('try-in-build').onclick = () => { const { project, scenario } = steps[player!.index]; tryInBuild(lesson.title, forBuild(project, scenario)); };
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
     const passed = new Set<number>(); // questions answered or skipped while this Lesson is open
     /** Step i, or with `ask`, the arrows before it and its question. */
