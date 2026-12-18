@@ -30,13 +30,15 @@ export interface DeviceEvent {
   changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
 }
 
-/** A Payload Manager described by its runtime declarations: a Runtime-only Payload Manager. */
+/** A Payload Manager described by its runtime declarations; with a catalogue, a Catalogue Payload Manager. */
 export interface PayloadManagerDecl {
   id: string;
   name: string;
   systemId: number;
   componentId: number;
   payloads: PayloadDecl[];
+  /** A document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. */
+  catalogue?: Record<string, any>;
 }
 
 export interface PayloadDecl {
@@ -74,8 +76,13 @@ export interface Scenario {
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
   linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
+  /** Payloads attached to, or functions removed from, a Payload Manager at virtual times. */
+  inventoryChanges?: InventoryChange[];
   checkpoints?: Checkpoint[];
 }
+
+/** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
+export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
 
 /** An operator requests a generic operation, or resends an earlier request unchanged. */
 export type ClientAction = { atMs: number; client: string } & (

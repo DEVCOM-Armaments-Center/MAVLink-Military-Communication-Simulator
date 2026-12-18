@@ -1,15 +1,18 @@
 // The Payload Manager's fixed protocol behaviour. A Project only declares what it presents;
-// every manager here is a Runtime-only Payload Manager. The rules live in their own modules:
+// a manager with a catalogue section is a Catalogue Payload Manager (catalogue.ts, ftp.ts),
+// any other a Runtime-only Payload Manager. The rules live in their own modules:
 // processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
+import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, generalMetadata } from './catalogue.ts';
 import { REPORT_UNCERTAINTY_USEC, utcUsec } from './clock.ts';
 import { type Fields, endpoint, enumValue, named } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type State, keptCurrent, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import { type Ending, type Op, functionOperations } from './operations.ts';
+import { ftpServer } from './ftp.ts';
 import { processRequest } from './processing.ts';
-import type { DeviceBehaviour, PayloadManagerDecl } from './project.ts';
+import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -39,27 +42,49 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     io.after(1000, heartbeat);
   };
 
+  // The current inventory, and its catalogue: republished as a complete file, under a new revision, at each change.
+  const payloads: PayloadDecl[] = structuredClone(decl.payloads);
+  let revision = 1;
+  let catalogue = new Uint8Array();
+  const publish = () => { if (decl.catalogue) catalogue = fileBytes(catalogueDocument(decl, payloads, revision)); };
+  publish();
+  const general = generalMetadata();
+  const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({ [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue }));
+
   /** Unsolicited when `answer` is absent: then broadcast with zero correlation fields. */
   const catalogueStatus = (rule: Rule, answer: Record<string, number> = {}) =>
     io.send('PAYLOAD_CATALOGUE_STATUS', {
-      ...clock(), manager_epoch: managerEpoch, report_sequence: ++reportSequence,
-      catalogue_state: mavlink20.PAYLOAD_CATALOGUE_STATE_UNAVAILABLE, definition_manifest_sha256: hexBytes(MANIFEST_SHA256),
-      catalogue_revision: 0, catalogue_file_crc: 0, payload_count: UNKNOWN_COUNT, function_count: UNKNOWN_COUNT,
+      ...clock(), manager_epoch: managerEpoch, report_sequence: ++reportSequence, definition_manifest_sha256: hexBytes(MANIFEST_SHA256),
+      ...(decl.catalogue ? {
+        catalogue_state: mavlink20.PAYLOAD_CATALOGUE_STATE_AVAILABLE, catalogue_revision: revision, catalogue_file_crc: crc32(catalogue),
+        payload_count: payloads.length, function_count: payloads.reduce((n, p) => n + p.functions.length, 0),
+      } : {
+        catalogue_state: mavlink20.PAYLOAD_CATALOGUE_STATE_UNAVAILABLE, catalogue_revision: 0, catalogue_file_crc: 0, payload_count: UNKNOWN_COUNT, function_count: UNKNOWN_COUNT,
+      }),
       ...ids, ...answer,
-    }, rule);
+    }, decl.catalogue && (rule === RULES.announce || rule === RULES.catalogueStatus) ? CATALOGUE_RULES.status : rule);
 
   const instanceEpoch = 1n; // first instance of every payload; a hot-swap (ticket 08) takes a new one
   const descriptorRevision = 1;
   const records = recordStore();
 
   // Each function: its declaration, its operations (from start()), and its PAYLOAD_STATE renewal.
-  const functions = decl.payloads.flatMap((p) => p.functions.map((f) => ({
+  const track = (p: PayloadDecl) => p.functions.map((f) => ({
     p, f, traits: traitsOf(f.capabilityFlags, f.activationPattern),
     behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
     ops: undefined as unknown as ReturnType<typeof functionOperations>,
     seq: 0, generation: 0, renewUntil: -1, kept: false,
-  })));
+  }));
+  const functions = payloads.flatMap(track);
   type Fn = (typeof functions)[number];
+  const setUp = (fn: Fn) => {
+    fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn) });
+    fn.kept = keptCurrent(fn.ops.fn.state, fn.traits);
+    fn.renewUntil = fn.kept ? Infinity : -1;
+    for (const ev of fn.behaviour?.events ?? []) {
+      io.after(ev.atMs, () => fn.ops.event(short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
+    }
+  };
   const find = (payloadId: number, functionId: number) => functions.find(({ p, f }) => p.payloadId === payloadId && f.functionId === functionId);
 
   const payloadInfo = ({ p, f }: Fn, rule: Rule) =>
@@ -148,16 +173,17 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   /** The COMMAND_LONG being answered. */
   let asked: any;
+  const ack = (result: number, rule: Rule) => {
+    const { srcSystem, srcComponent } = asked._header;
+    io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
+  };
   // shortcut: one output path, the Connector; a Router (ticket 12) adds paths of its own.
   const queries = streams({
     now: () => io.now,
     bitsPerSecond: () => io.bitsPerSecond,
     functions: () => functions.map(({ p, f }) => ({ payloadId: p.payloadId, functionId: f.functionId })),
     after: (ms, action) => io.after(ms, action),
-    ack: (result, rule) => {
-      const { srcSystem, srcComponent } = asked._header;
-      io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
-    },
+    ack,
     report(message, target, rule, correlation) {
       const fn = target && find(target.payloadId, target.functionId)!;
       if (message === 'PAYLOAD_STATE') return reportState(fn!, rule);
@@ -174,14 +200,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
     start(own) {
       io = own;
-      for (const fn of functions) {
-        fn.ops = functionOperations(fn.traits, fn.behaviour, io.after, { status: (op, e) => status(fn, op, e), changed: () => changed(fn) });
-        fn.kept = keptCurrent(fn.ops.fn.state, fn.traits);
-        fn.renewUntil = fn.kept ? Infinity : -1;
-        for (const ev of fn.behaviour?.events ?? []) {
-          io.after(ev.atMs, () => fn.ops.event(short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource)));
-        }
-      }
+      functions.forEach(setUp);
       io.after(STARTUP_MS, () => {
         heartbeat();
         catalogueStatus(RULES.announce);
@@ -189,10 +208,43 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       });
     },
     linkChanged: () => queries.capacityChanged(),
+    change(c: InventoryChange) {
+      if ('attach' in c) {
+        // shortcut: an attached payload's instance epoch is 1, like every other; ticket 08 brings instance epochs that grow.
+        const attached = structuredClone(c.attach);
+        payloads.push(attached);
+        const added = track(attached);
+        functions.push(...added);
+        added.forEach(setUp);
+        revision++;
+        publish();
+        catalogueStatus(decl.catalogue ? CATALOGUE_RULES.change : RULES.announce);
+        for (const fn of added) payloadInfo(fn, RULES.announce);
+        return queries.capacityChanged();
+      }
+      const gone = functions.filter(({ p, f }) => p.payloadId === c.remove.payloadId && (c.remove.functionId === undefined || f.functionId === c.remove.functionId));
+      for (const fn of gone) {
+        fn.ops.fn.availability = 'NOT_PRESENT';
+        fn.renewUntil = -1;
+        reportState(fn, CATALOGUE_RULES.removal);
+        functions.splice(functions.indexOf(fn), 1);
+        fn.p.functions = fn.p.functions.filter((f) => f !== fn.f);
+      }
+      for (const p of payloads.filter((p) => !p.functions.length)) payloads.splice(payloads.indexOf(p), 1);
+      revision++;
+      publish();
+      catalogueStatus(decl.catalogue ? CATALOGUE_RULES.change : RULES.announce);
+      queries.capacityChanged(); // stops the schedules of removed functions; their rules stay installed
+    },
     receive(m) {
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
+      if (ftp(m, io)) return;
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
       asked = m;
+      if (decl.catalogue && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA) {
+        ack(mavlink20.MAV_RESULT_ACCEPTED, CATALOGUE_RULES.metadata);
+        return io.send('COMPONENT_METADATA', { time_boot_ms: io.now, file_crc: crc32(general), uri: `mftp://${GENERAL_PATH}` }, CATALOGUE_RULES.metadata);
+      }
       queries.command(m);
     },
   };

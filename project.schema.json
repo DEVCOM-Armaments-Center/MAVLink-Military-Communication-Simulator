@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 2 holds Runtime-only Payload Managers described by their runtime declarations, their Device Behaviours, one Client, and a direct Connector.",
+  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, one Client, and a direct Connector.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
@@ -33,7 +33,7 @@
     "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
     "payloadManager": {
       "type": "object",
-      "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them.",
+      "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them: with a catalogue, a Catalogue Payload Manager; without one, a Runtime-only Payload Manager.",
       "required": ["id", "name", "systemId", "componentId", "payloads"],
       "additionalProperties": false,
       "properties": {
@@ -41,7 +41,11 @@
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
         "componentId": { "$ref": "#/$defs/componentId" },
-        "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } }
+        "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+        "catalogue": {
+          "type": "object",
+          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own."
+        }
       }
     },
     "payload": {
@@ -179,6 +183,22 @@
           "items": {
             "type": "object", "required": ["atMs", "bitsPerSecond"], "additionalProperties": false,
             "properties": { "atMs": { "type": "integer", "minimum": 0 }, "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" } }
+          }
+        },
+        "inventoryChanges": {
+          "type": "array",
+          "description": "A payload attached to a Payload Manager, or a function removed from it (every function of the payload when functionId is absent), at virtual times.",
+          "items": {
+            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }], "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0 },
+              "manager": { "$ref": "#/$defs/id" },
+              "attach": { "$ref": "#/$defs/payload" },
+              "remove": {
+                "type": "object", "required": ["payloadId"], "additionalProperties": false,
+                "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" } }
+              }
+            }
           }
         },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } }

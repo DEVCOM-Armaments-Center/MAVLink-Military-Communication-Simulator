@@ -1,0 +1,32 @@
+{
+  "name": "Catalogue Change",
+  "description": "The specification's Catalogue Change sequence. Payload 16, a beacon, is attached at 2 s: the Payload Manager publishes a complete revision 2 (revision 4 in the diagram, which starts from 3) and announces it unsolicited. The new revision makes the Client's lease stale at once; the Client downloads and validates revision 2 over MAVLink FTP, and a solicited confirmation renews the lease.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-change",
+  "example": "searchlight",
+  "untilMs": 4000,
+  "inventoryChanges": [
+    {
+      "atMs": 2000, "manager": "manager",
+      "attach": {
+        "payloadId": 16, "label": "Beacon", "category": "PAYLOAD_CATEGORY_EFFECTOR",
+        "functions": [
+          { "functionId": 1, "label": "Beacon light", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ]
+      }
+    }
+  ],
+  "checkpoints": [
+    { "label": "Client holds the lease on revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "catalogueFile": { "revision": 1 } } } } },
+    {
+      "label": "Payload 16 attached: the Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 2, unsolicited (request 0)",
+      "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "catalogue_file_crc": 2746357071, "payload_count": 2, "function_count": 3, "request_id": 0 } }
+    },
+    { "label": "Different revision: the lease is stale at once", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "stale", "catalogueFile": { "revision": 1 } } } } },
+    { "label": "Client reads the catalogue again over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
+    { "label": "Client validates the 1315-byte revision 2", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "stale", "catalogueFile": { "revision": 2, "crc": 2746357071, "bytes": 1315 } } } } },
+    { "label": "Client requests PAYLOAD_CATALOGUE_STATUS with request 3, session 7", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 3, "param5": 7 } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED (the diagram leaves it out; every command gets one)", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 2, session 7, request 3", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "session_id": 7, "request_id": 3 } } },
+    { "label": "Solicited confirmation of the new file renews the lease", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "catalogueFile": { "revision": 2 } } } } }
+  ]
+}
