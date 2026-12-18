@@ -1,0 +1,39 @@
+{
+  "name": "Parachute Released, Then Made Safe",
+  "description": "This is the simulator's own Scenario. In flight, a switch on the vehicle arms the parachute. PAYLOAD_STATE then reports self_activation ENABLED: the parachute can release without a request. The crash detection of the autopilot releases it, and no request occurs. After the landing, the crew sends DISARM. The parachute is PROTECTIVE, so this DISARM removes a protection and is not a stop. A spent parachute can still hold its arming, so the DISARM does not complete on arrival. It completes only from the answer of the Device. A real parachute is armed and released through the parachute bound service. The simulator does not have it, so Device events arm and release the parachute here.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#lifecycle-preconditions",
+  "example": "recovery-parachute",
+  "untilMs": 7100,
+  "landedStates": [
+    { "atMs": 0, "landedState": "MAV_LANDED_STATE_IN_AIR" },
+    { "atMs": 4500, "landedState": "MAV_LANDED_STATE_ON_GROUND" }
+  ],
+  "actions": [
+    { "atMs": 6000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 1,
+      "functionId": 1,
+      "events": [
+        { "atMs": 1000, "activationState": "PAYLOAD_ACTIVATION_STATE_ARMED", "changeSource": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" },
+        { "atMs": 3000, "activationState": "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" },
+        { "atMs": 3400, "activationState": "PAYLOAD_ACTIVATION_STATE_COMPLETED", "changeSource": "PAYLOAD_CHANGE_SOURCE_POLICY" }
+      ]
+    }
+  ],
+  "checkpoints": [
+    { "label": "PAYLOAD_INFO declares a SINGLE function that is SELF_ACTIVATING and PROTECTIVE", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE", "capability_flags": "PAYLOAD_CAPABILITY_FLAGS_ARM | PAYLOAD_CAPABILITY_FLAGS_DISARM | PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING | PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE" } } },
+    { "label": "A switch arms it: PAYLOAD_STATE(ARMED, self_activation=ENABLED, change_source=EXTERNAL_INPUT)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "self_activation": "PAYLOAD_SELF_ACTIVATION_ENABLED", "change_source": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" } } },
+    { "label": "Crash detection releases it: PAYLOAD_STATE(ACTIVATING, change_source=POLICY), with no requester", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "change_source": "PAYLOAD_CHANGE_SOURCE_POLICY", "change_requester_system_id": 0 } } },
+    { "label": "PAYLOAD_STATE(COMPLETED): the release spent the parachute", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_COMPLETED" } } },
+    { "label": "Client believes it COMPLETED by POLICY, needing attention in flight", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "COMPLETED", "changeSource": "POLICY", "attention": "COMPLETED while airborne" } } } } } } },
+    { "label": "After landing: caution, COMPLETED on the ground", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "none", "caution": "COMPLETED on the ground" } } } } } } },
+    { "label": "The crew's DISARM is sent as an ordinary request", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM" } } },
+    { "label": "It does not complete on arrival, as a stop would while COMPLETED: ACCEPTED first", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_STATE(DISARMED, change_source=REQUEST, requester=Client)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
+    { "label": "The DISARM completes with SUCCESS from the device's answer", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Caution cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "attention": "none", "caution": "none" } } } } } } }
+  ]
+}

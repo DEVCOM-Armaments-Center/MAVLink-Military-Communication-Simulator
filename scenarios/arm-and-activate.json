@@ -1,0 +1,37 @@
+{
+  "name": "Arm and Activate",
+  "description": "This is the simulator's own Scenario. The light must be armed before it can be switched on. The operator tries to switch on the light before it is armed. The Payload Manager checks the request in the processing order and rejects it at step 13 with WRONG_STATE. Then the operator arms the light, switches it on and switches it off. Each request gets PAYLOAD_OPERATION_STATUS, and PAYLOAD_STATE shows each change. After the DEACTIVATE, the light stays ARMED.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#processing-order",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
+  "untilMs": 5100,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
+    { "atMs": 4500, "client": "gcs", "operation": "PAYLOAD_OPERATION_DEACTIVATE", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "TIMESYNC answers before the first request", "message": { "name": "TIMESYNC", "from": "manager" } },
+    { "label": "PAYLOAD_STATE shows the light DISARMED", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
+    { "label": "Client requests ACTIVATE (request 2), stamped from its TIMESYNC estimate", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC", "instance_epoch": "1", "descriptor_revision": 1 } } },
+    { "label": "Step 13: the light is not ARMED, so ACTIVATE is REJECTED with WRONG_STATE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_WRONG_STATE" } } },
+    { "label": "Client requests ARM (request 3)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_ARM" } } },
+    { "label": "ARM is ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_STATE shows ARMED, changed by the Client's request", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
+    { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "PAYLOAD_STATE shows the light ACTIVE", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVE" } } },
+    { "label": "ACTIVATE (request 4) completes with SUCCESS once the light is on", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "After the DEACTIVATE the light stays ARMED", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "DEACTIVATE (request 5) completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the light ARMED, holds request 2 REJECTED and the others COMPLETED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } }, "requests": { "2": { "stage": "REJECTED", "result": "WRONG_STATE" }, "3": { "stage": "COMPLETED" }, "4": { "stage": "COMPLETED" }, "5": { "stage": "COMPLETED" } } } } } }
+  ]
+}
