@@ -297,18 +297,25 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if ((!p || p === pid) && (!flag || fn.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`))) q.next.push({ message: asked.message, selectors: [pid, fid, 0], rule: INHIBIT_RULES.narrowed });
       }
     }
-    if (result === mavlink20.MAV_RESULT_ACCEPTED && (flag === 'INHIBIT' || flag === 'MEASUREMENT') && !r) {
-      io.after(REPLY_WAIT_MS, () => {
+    const sendNext = () => {
+      const next = q.next.shift();
+      if (next) query(io, key, next.message, next.selectors, next.rule);
+    };
+    if (result !== mavlink20.MAV_RESULT_ACCEPTED) return sendNext();
+    // The next query waits for this one's replies, so that their reply windows do not add up.
+    io.after(REPLY_WAIT_MS, () => {
+      const missing: typeof q.next = [];
+      if ((flag === 'INHIBIT' || flag === 'MEASUREMENT') && !r) {
         for (const [fk, inv] of Object.entries(inventories[key] ?? {})) {
           const [pid, fid] = fk.split('/').map(Number);
           if ((p && p !== pid) || (f && f !== fid)) continue;
           const ids = flag === 'INHIBIT' ? inv.inhibitions.map((i) => i.inhibitId) : inv.measurements.map((m) => m.measurementId);
-          for (const id of ids) if (!(arrived[`${key}/${fk}/${asked.message}/${id}`] >= asked.sentMs)) query(io, key, asked.message, [pid, fid, id], INHIBIT_RULES.missing);
+          for (const id of ids) if (!(arrived[`${key}/${fk}/${asked.message}/${id}`] >= asked.sentMs)) missing.push({ message: asked.message, selectors: [pid, fid, id], rule: INHIBIT_RULES.missing });
         }
-      });
-    }
-    const next = q.next.shift();
-    if (next) query(io, key, next.message, next.selectors, next.rule);
+      }
+      q.next.unshift(...missing);
+      if (!q.now) sendNext();
+    });
   };
 
   /** The operator's query or stream command, to the first manager discovered. */

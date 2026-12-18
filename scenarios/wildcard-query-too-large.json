@@ -1,0 +1,106 @@
+{
+  "name": "Wildcard Query Too Large",
+  "description": "The specification's Wildcard Query Too Large sequence. On a 1200 bit/s link, a query for every PAYLOAD_INHIBIT would not fit in the spare budget within the 2 s reply window, so the Payload Manager answers TEMPORARILY_REJECTED and sends nothing. The Client narrows the query to one function at a time, each sent once the previous one's replies are in: the motor's two inhibitions, then the hook release's one, the diagram's function 2.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#wildcard-query-too-large",
+  "example": "cargo-winch",
+  "untilMs": 9000,
+  "linkSpeeds": [
+    {
+      "atMs": 2000,
+      "bitsPerSecond": 1200
+    }
+  ],
+  "actions": [
+    {
+      "atMs": 3000,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_REQUEST_MESSAGE",
+        "message": "PAYLOAD_INHIBIT"
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "label": "MAV_CMD_REQUEST_MESSAGE(PAYLOAD_INHIBIT, all payloads, all functions, all records)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53103 (PAYLOAD_INHIBIT)",
+          "param2": 0,
+          "param3": 0,
+          "param4": 0
+        }
+      }
+    },
+    {
+      "label": "The replies would take longer than the reply window: COMMAND_ACK(TEMPORARILY_REJECTED), and nothing is sent",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_TEMPORARILY_REJECTED"
+        }
+      }
+    },
+    {
+      "label": "Narrowed: MAV_CMD_REQUEST_MESSAGE(PAYLOAD_INHIBIT, payload 10, function 1, all records)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53103 (PAYLOAD_INHIBIT)",
+          "param2": 10,
+          "param3": 1,
+          "param4": 0
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "Narrowed: MAV_CMD_REQUEST_MESSAGE(PAYLOAD_INHIBIT, payload 10, function 2, all records)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53103 (PAYLOAD_INHIBIT)",
+          "param2": 10,
+          "param3": 2,
+          "param4": 0
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "Each listed inhibition of function 2, within the window: PAYLOAD_INHIBIT(payload_id=10, function_id=2)",
+      "message": {
+        "name": "PAYLOAD_INHIBIT",
+        "from": "manager",
+        "fields": {
+          "payload_id": 10,
+          "function_id": 2,
+          "inhibit_id": 5
+        }
+      }
+    }
+  ]
+}

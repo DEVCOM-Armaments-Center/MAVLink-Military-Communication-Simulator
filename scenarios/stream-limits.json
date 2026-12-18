@@ -1,0 +1,126 @@
+{
+  "name": "Stream Limits",
+  "description": "The specification's Stream Limits sequence. A 1 s PAYLOAD_STATE stream for every function fits the budget; a 50 ms PAYLOAD_MEASUREMENT stream for every measurement would not, so it is answered TEMPORARILY_REJECTED and the existing rule stays. When the link falls to 2000 bit/s the PAYLOAD_STATE rule no longer fits and is suspended with a STATUSTEXT; when the link recovers it resumes, with another.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stream-limits",
+  "example": "cargo-winch",
+  "untilMs": 8000,
+  "linkSpeeds": [
+    {
+      "atMs": 3000,
+      "bitsPerSecond": 2000
+    },
+    {
+      "atMs": 6000,
+      "bitsPerSecond": 57600
+    }
+  ],
+  "actions": [
+    {
+      "atMs": 1000,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_SET_MESSAGE_INTERVAL",
+        "message": "PAYLOAD_STATE",
+        "intervalUs": 1000000
+      }
+    },
+    {
+      "atMs": 1500,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_SET_MESSAGE_INTERVAL",
+        "message": "PAYLOAD_MEASUREMENT",
+        "intervalUs": 50000
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "label": "MAV_CMD_SET_MESSAGE_INTERVAL(PAYLOAD_STATE, 1 s, all payloads, all functions)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53101 (PAYLOAD_STATE)",
+          "param2": 1000000,
+          "param3": 0,
+          "param4": 0
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "MAV_CMD_SET_MESSAGE_INTERVAL(PAYLOAD_MEASUREMENT, 50 ms, all payloads, all functions, all records)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53104 (PAYLOAD_MEASUREMENT)",
+          "param2": 50000,
+          "param3": 0,
+          "param4": 0,
+          "param5": 0
+        }
+      }
+    },
+    {
+      "label": "Worst-case load exceeds the budget: COMMAND_ACK(TEMPORARILY_REJECTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_TEMPORARILY_REJECTED"
+        }
+      }
+    },
+    {
+      "label": "Existing rules unchanged: PAYLOAD_STATE still streams every second",
+      "message": {
+        "name": "PAYLOAD_STATE",
+        "from": "manager",
+        "fields": {
+          "function_id": 1
+        },
+        "count": 1,
+        "withinMs": 1000
+      }
+    },
+    {
+      "label": "Link capacity falls and the PAYLOAD_STATE rule no longer fits: STATUSTEXT(PAYLOAD_STATE rule suspended)",
+      "message": {
+        "name": "STATUSTEXT",
+        "from": "manager",
+        "fields": {
+          "text": "STATE */* 1000ms suspended"
+        }
+      }
+    },
+    {
+      "label": "Link capacity recovers: STATUSTEXT(PAYLOAD_STATE rule resumed)",
+      "message": {
+        "name": "STATUSTEXT",
+        "from": "manager",
+        "fields": {
+          "text": "STATE */* 1000ms resumed"
+        }
+      }
+    },
+    {
+      "label": "No PAYLOAD_MEASUREMENT stream was ever installed",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "absent": true
+      }
+    }
+  ]
+}
