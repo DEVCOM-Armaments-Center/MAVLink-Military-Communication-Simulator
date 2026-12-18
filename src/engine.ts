@@ -25,7 +25,8 @@ export interface Result {
   catalogues: Record<string, { json: string; bytes: number; reasons: string[] }>;
   /** MAVLink FTP sessions, each shown as one collapsible group; log entries name theirs by index. */
   transfers: Transfer[];
-  parties: { id: string; name: string; role: Party['role'] | 'Router' | 'Device' }[];
+  /** `address` is the MAVLink system/component; the Router and a Device have none. */
+  parties: { id: string; name: string; role: Party['role'] | 'Router' | 'Device'; address?: string }[];
   log: LogEntry[];
   endMs: number;
 }
@@ -100,6 +101,8 @@ export const landedStateAt = (project: Project, scenario: Scenario, nowMs: numbe
 
 /** The Router settings of a run: the Scenario's, else the Project's; undefined on a direct Connector. */
 export const routerOf = (project: Project, scenario: Scenario) => scenario.router ?? project.router;
+
+const column = ({ id, name, role, tx }: Party) => ({ id, name, role, address: `${tx.srcSystem}/${tx.srcComponent}` });
 
 export function run(declared: Project, scenario: Scenario): Result {
   // The Scenario's Situation is applied first. A feature that needs a catalogue adds one (catalogue.ts); the Scenario's operator control replaces the Project's.
@@ -269,10 +272,10 @@ export function run(declared: Project, scenario: Scenario): Result {
     transfers: transfers(shown, speedAt),
     // One column per party: each Client, the Router, the system manager, then each Payload Manager beside its Device.
     parties: [
-      ...parties.filter((p) => p.role === 'Client').map(({ id, name, role }) => ({ id, name, role })),
+      ...parties.filter((p) => p.role === 'Client').map(column),
       ...(drone ? [{ id: ROUTER, name: 'Router', role: 'Router' as const }] : []),
-      ...parties.filter((p) => p.role === 'System Manager').map(({ id, name, role }) => ({ id, name, role })),
-      ...parties.filter((p) => p.role === 'Payload Manager').flatMap(({ id, name, role }) => [{ id, name, role }, { id: `${id}-device`, name: 'Device', role: 'Device' as const }]),
+      ...parties.filter((p) => p.role === 'System Manager').map(column),
+      ...parties.filter((p) => p.role === 'Payload Manager').flatMap((p) => [column(p), { id: `${p.id}-device`, name: 'Device', role: 'Device' as const }]),
     ],
     log: shown,
     endMs: scenario.untilMs,

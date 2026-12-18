@@ -8,7 +8,7 @@ import { type Row, row, rowText } from './view.ts';
 
 const ROW = 30;
 const TOP = 6;
-const HEAD = 28;
+const LINE = 14; // one line of the header
 const PAD = 6;
 
 /** Where each lane sits in a diagram `width` wide with `n` parties: equal cells after the time column. */
@@ -30,6 +30,19 @@ export function fit(text: string, max: number, measure: (t: string) => number): 
   return lo ? `${text.slice(0, lo).trimEnd()}…` : '';
 }
 
+/** `text` on one line of `max` pixels, else on two, broken between words; a line that still does not fit is cut. */
+export function wrap(text: string, max: number, measure: (t: string) => number): string[] {
+  const words = text.split(' ');
+  if (measure(text) <= max || words.length < 2) return [fit(text, max, measure)];
+  let n = words.length - 1;
+  while (n > 1 && measure(words.slice(0, n).join(' ')) > max) n--;
+  return [fit(words.slice(0, n).join(' '), max, measure), fit(words.slice(n).join(' '), max, measure)];
+}
+
+/** The side each party is on: the Clients, the vehicle, or one Payload Manager with its own Device (keyed by the manager's id). */
+export const side = ({ id, role }: Result['parties'][number]) =>
+  role === 'Client' ? 'Clients' : role === 'Router' || role === 'System Manager' ? 'Vehicle' : role === 'Device' ? id.slice(0, -'-device'.length) : id;
+
 let canvas: CanvasRenderingContext2D | null = null;
 const width = (font: string) => (t: string) => {
   canvas ??= document.createElement('canvas').getContext('2d')!;
@@ -37,7 +50,8 @@ const width = (font: string) => (t: string) => {
   return canvas.measureText(t).width;
 };
 const plain = width('13px system-ui, sans-serif');
-const bold = width('bold 13px system-ui, sans-serif');
+const strong = width('600 12px system-ui, sans-serif');
+const small = width('11px system-ui, sans-serif');
 
 export interface DiagramInput {
   shown: LogEntry[];
@@ -81,14 +95,31 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
   const { time, cell, x: xs } = lanes(w, result.parties.length);
   const x = new Map(result.parties.map((p, i) => [p.id, xs[i]]));
   const height = TOP + lines.length * ROW + 10;
-  // The party names stay in view as the rows scroll.
-  const head = svg('svg', { width: w, height: HEAD, class: 'parties', 'aria-hidden': 'true' });
+  // The header stays in view as the rows scroll: the sides, then each party's name and MAVLink address.
+  const names = result.parties.map((p) => wrap(p.name, cell - 8, strong));
+  const lines2 = Math.max(1, ...names.map((n) => n.length));
+  const tall = LINE * (2 + lines2) + PAD;
+  const head = svg('svg', { width: w, height: tall, class: 'parties', 'aria-hidden': 'true' });
   const diagram = svg('svg', { width: w, height, role: 'list', 'aria-label': 'Messages, in order of receipt' });
+  box.style.setProperty('--head', `${tall}px`);
+  // The parties of a side are next to each other (engine.ts orders them), so a side spans its first to its last lane.
+  const sides = new Map<string, number[]>();
+  result.parties.forEach((p, n) => sides.set(side(p), [...(sides.get(side(p)) ?? []), n]));
+  for (const [key, members] of sides) {
+    const [a, b] = [members[0], members.at(-1)!];
+    const [left, right] = [xs[a] - cell / 2 + 4, xs[b] + cell / 2 - 4];
+    const label = key === 'Clients' ? (a === b ? 'Client' : 'Clients') : key === 'Vehicle' ? 'Vehicle' : 'Payload side';
+    head.append(
+      svg('text', { x: (left + right) / 2, y: LINE - 3, 'text-anchor': 'middle', class: 'side' }, fit(label, right - left, small)),
+      svg('line', { x1: left, y1: LINE + 1, x2: right, y2: LINE + 1, class: 'side' }),
+    );
+  }
   result.parties.forEach((p, n) => {
-    const full = p.name === p.role ? p.name : `${p.name} (${p.role})`;
-    const t = svg('text', { x: xs[n], y: 19, 'text-anchor': 'middle', 'font-weight': 'bold' }, fit(full, cell - 8, bold));
-    t.append(svg('title', {}, full));
+    const t = svg('text', { x: xs[n], y: 2 * LINE + 2, 'text-anchor': 'middle', class: 'name' });
+    names[n].forEach((line, i) => t.append(svg('tspan', { x: xs[n], dy: i ? LINE : 0 }, line)));
+    t.append(svg('title', {}, p.name === p.role ? p.name : `${p.name} (${p.role})`));
     head.append(t);
+    if (p.address) head.append(svg('text', { x: xs[n], y: (1 + lines2) * LINE + 15, 'text-anchor': 'middle', class: 'address' }, p.address));
     diagram.append(svg('line', { x1: xs[n], y1: 0, x2: xs[n], y2: height, class: 'lane' }));
   });
   // One tab stop for the list: the selected row, else the newest; arrows move between rows.
@@ -103,6 +134,8 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
     // A fault with no single party is a note across the diagram; one that has a party is a note over its lane.
     const isNote = !e.to.length;
     const [x1, x2] = isNote ? [x.get(e.from), x.get(e.from)] : [x.get(e.from)!, x.get(e.to[0])!];
+    // A frame on a shared link reaches every receiver: one arrow to each, so no lane on the way reads as a relay.
+    const ends = e.lost ? [(x1! + x2!) / 2] : e.to.map((id) => x.get(id)!);
     const indent = framed ? 12 : 0;
     const start = (isNote ? (x1 === undefined ? time : x1 - cell / 2) : Math.min(x1!, x2!)) + PAD + indent;
     const full = rowText(r);
@@ -118,14 +151,12 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
       svg('rect', { x: 0, y: y - ROW / 2, width: '100%', height: ROW, class: 'hit' }),
       ...(framed ? [svg('rect', { x: time - 6, y: y - ROW / 2, width: 3, height: ROW, class: 'frame-mark' })] : []),
       svg('text', { x: 4, y: y + 4, class: 'time' }, (e.receivedMs / 1000).toFixed(3)),
-      ...(isNote ? [] : [svg('line', {
-        x1: x1!, y1: y + 6, x2: e.lost ? (x1! + x2!) / 2 : x2! + (x2! > x1! ? -6 : 6), y2: y + 6, stroke: 'currentColor',
+      ...(isNote ? [] : ends.map((end) => svg('line', {
+        x1: x1!, y1: y + 6, x2: e.lost ? end : end + (end > x1! ? -6 : 6), y2: y + 6, stroke: 'currentColor',
         ...(e.frame.length ? {} : { 'stroke-dasharray': '2 3' }), // no frame: the Device interface
         ...(e.lost ? {} : { 'marker-end': 'url(#arrow)' }),
-      })]),
+      }))),
       label,
-      // The arrow points at the first receiver; every other party on the shared Connector receives the frame too.
-      ...(e.lost ? [] : e.to.slice(1)).map((id) => svg('circle', { cx: x.get(id)!, cy: y + 6, r: 3.5, class: 'heard' })),
     );
     if (cut !== full) g.append(svg('title', {}, full));
     g.addEventListener('click', () => choose(i, group));

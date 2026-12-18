@@ -153,8 +153,12 @@
       .diagram { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overflow-x: hidden; margin-top: var(--s2); }
       .diagram svg { font: 13px system-ui, sans-serif; display: block; }
       .diagram .parties { position: sticky; top: 0; z-index: 1; background: var(--page); border-bottom: 1px solid var(--line); }
+      .parties .side { fill: var(--muted); font-size: 11px; }
+      .parties line.side { stroke: var(--line-strong); }
+      .parties .name { font-size: 12px; font-weight: 600; fill: var(--text); }
+      .parties .address { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
       .lane { stroke: var(--line-strong); stroke-dasharray: 4 4; }
-      .row { cursor: pointer; scroll-margin-top: 32px; }
+      .row { cursor: pointer; scroll-margin-top: calc(var(--head, 48px) + 4px); }
       .row .hit { fill: transparent; }
       /* A halo keeps a label readable where it crosses a lane. */
       .row text { paint-order: stroke; stroke: var(--page); stroke-width: 4px; stroke-linejoin: round; }
@@ -170,7 +174,6 @@
       .row.bad .cue { fill: var(--bad); font-weight: 600; }
       .row.lost line { stroke: var(--bad); }
       .row.note text:not(.time) { fill: var(--warn); font-style: italic; }
-      .heard { fill: var(--page); stroke: currentColor; }
       .empty { color: var(--muted); padding: var(--s4) 0; }
       .empty p { margin-top: 0; }
 
@@ -394,7 +397,7 @@
           </nav>
           <span id="link-state" class="chip bad" role="status" hidden></span>
           <details class="menu" id="checkpoints-section"><summary>Checkpoints <span id="checkpoints-count" class="chip"></span></summary><div class="menu-body"><ul id="checkpoints"></ul></div></details>
-          <details class="info"><summary>How to read</summary><p>Each column shows one party, and each row shows one message at its time of receipt. On a direct Connector, all parties receive all messages. With a Router, the Router receives each message and forwards it. The arrow points to the addressee, or to the first receiver if the message has no addressee. A circle shows each other party that receives the message. A dotted arrow shows an event outside the Connector, with no MAVLink frame.</p></details>
+          <details class="info"><summary>How to read</summary><p>Each column shows one party, and each row shows one message at its time of receipt. On a direct Connector, all parties receive all messages. With a Router, the Router receives each message and forwards it. An arrowhead points to each party that receives the message. The labels above the columns show the sides: the Clients, the vehicle, and each Payload Manager with its Device. The number under a name is the MAVLink address of the party (system/component). Compare it with target_system and target_component in the fields. A dotted arrow shows an event outside the Connector, with no MAVLink frame.</p></details>
         </div>
         <section id="diagram-panel" class="pane messages" role="tabpanel" aria-labelledby="tab-diagram">
           <div id="diagram" class="diagram"></div>
