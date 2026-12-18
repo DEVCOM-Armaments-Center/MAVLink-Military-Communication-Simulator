@@ -1,0 +1,14 @@
+{
+  "name": "Invalid Action Input",
+  "description": "The specification's Invalid Action Input: the recorder's start recording is sent a duration above the schema's maximum of 3600 s. It is rejected at step 12 with no side effect: the Device is never contacted and no recording starts. The request ID is the Client's own.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#invalid-action-input",
+  "example": "survey-recorder",
+  "untilMs": 7000,
+  "actions": [{ "atMs": 5000, "client": "gcs", "payloadId": 12, "functionId": 2, "profile": { "action": 1, "input": { "duration_s": 7200, "channel": 2 } } }],
+  "checkpoints": [
+    { "label": "Client requests start recording on function 2 with 31 bytes of canonical input", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "function_id": 2, "operation": "PAYLOAD_OPERATION_PROFILE", "action_id": 1, "binding_id": 1, "input_len": 31, "input": "{\"channel\":2,\"duration_s\":7200}" } } },
+    { "label": "Payload Manager rejects it INVALID_INPUT", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_INVALID_INPUT" } } },
+    { "label": "The Device is never contacted", "message": { "name": "Device interface: Start recording {\"channel\":2,\"duration_s\":7200}", "absent": true } },
+    { "label": "No recording starts: the function stays INACTIVE", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "12/2": { "state": { "activationState": "INACTIVE" } } } } } } }
+  ]
+}

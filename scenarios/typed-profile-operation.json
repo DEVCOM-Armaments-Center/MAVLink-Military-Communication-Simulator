@@ -1,0 +1,22 @@
+{
+  "name": "Typed Profile Operation",
+  "description": "The specification's Typed Profile Operation: the gripper's grip action carries the grip force as canonical JSON input and returns the force achieved. The simulator's descriptor revision is 1 where the diagram shows 4, and its request ID is the Client's own.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#typed-profile-operation",
+  "example": "gripper",
+  "untilMs": 8000,
+  "actions": [{ "atMs": 5000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } }],
+  "checkpoints": [
+    {
+      "label": "Client requests PROFILE, profile version 2, action 1, binding 2, with 19 bytes of input",
+      "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "profile_version": 2, "descriptor_revision": 1, "action_id": 1, "binding_id": 2, "input_len": 19, "input": "{\"grip_force_n\":80}" } }
+    },
+    { "label": "Payload Manager passes the grip to the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":80}", "from": "manager" } },
+    { "label": "Payload Manager reports EXECUTING with progress 40", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING", "action_id": 1, "progress_pct": 40 } } },
+    { "label": "Payload Manager reports PAYLOAD_STATE ACTIVATING", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING" } } },
+    {
+      "label": "Payload Manager reports COMPLETED, SUCCESS with the 37-byte result",
+      "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "output_len": 37, "output": "{\"achieved_force_n\":79,\"closed\":true}" } }
+    },
+    { "label": "Payload Manager reports PAYLOAD_STATE INACTIVE", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_INACTIVE" } } }
+  ]
+}

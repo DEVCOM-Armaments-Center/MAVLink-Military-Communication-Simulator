@@ -1,0 +1,135 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Winch",
+  "description": "A Catalogue Payload Manager presenting payload 40, a cargo winch whose pay out action is declared cancellable within 500 ms, although its controller can take longer to decide whether the brake can hold the load.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 40,
+          "label": "Winch",
+          "category": "PAYLOAD_CATEGORY_DELIVERY",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Drum",
+              "type": "PAYLOAD_FUNCTION_TYPE_CARGO_WINCH",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
+              "capabilityFlags": [],
+              "profiles": [
+                {
+                  "profileSchemaVersion": 1,
+                  "profileId": "com.example.winch",
+                  "profileVersion": 1,
+                  "name": "Cargo winch",
+                  "description": "Pays out or reels in the cargo line by a given length.",
+                  "actions": [
+                    {
+                      "actionId": 1,
+                      "actionKey": "pay_out",
+                      "name": "Pay out",
+                      "description": "Pays out the line by length_m. It can be cancelled, but the winch controller decides whether its brake can hold the load before it stops.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "length_m": {
+                            "type": "number",
+                            "units": "m",
+                            "exclusiveMinimum": 0,
+                            "maximum": 50
+                          }
+                        },
+                        "required": [
+                          "length_m"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reporting": "progress-and-ack",
+                      "lifecycleEffect": "activate",
+                      "cancellable": true,
+                      "cancelResponseMsec": 500,
+                      "bindings": [
+                        {
+                          "bindingId": 1,
+                          "bindingKey": "pay-out",
+                          "service": "payload-operation",
+                          "interfaceVersion": "1",
+                          "role": "request",
+                          "requestMessage": "PAYLOAD_OPERATION_REQUEST",
+                          "responseMessage": "PAYLOAD_OPERATION_STATUS",
+                          "correlation": "requester_system_id, requester_component_id, session_id, and request_id"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "catalogue": {
+        "schemaVersion": 1,
+        "definitionManifest": {
+          "uri": "https://github.com/Dronecode/mavlink-military/releases/download/v0.0.0/mavlink-m-0.0.0-manifest.json",
+          "sha256": "7ba195ef2d92d26d5f095de342a1911dcc02099f77bf90485ac5ff8bf8f49d30"
+        },
+        "managerEpoch": "1",
+        "catalogueRevision": 1,
+        "payloads": [
+          {
+            "payloadId": 40,
+            "instanceEpoch": "1",
+            "label": "Winch",
+            "description": "Winch",
+            "functions": [
+              {
+                "functionId": 1,
+                "descriptorRevision": 1,
+                "label": "Drum",
+                "description": "Drum"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "clients": [
+    {
+      "id": "gcs",
+      "name": "Client",
+      "systemId": 255,
+      "componentId": 190
+    }
+  ],
+  "connector": {
+    "kind": "direct"
+  },
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 40,
+      "functionId": 1,
+      "actions": [
+        {
+          "actionId": 1,
+          "durationMs": 8000,
+          "outcome": "succeeds",
+          "cancel": [
+            {
+              "decision": "stops",
+              "decideMs": 2000,
+              "stopMs": 500
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

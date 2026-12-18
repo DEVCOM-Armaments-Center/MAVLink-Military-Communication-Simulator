@@ -21,6 +21,7 @@ export function row(e: LogEntry): Row {
       const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
       return { ...cue(`${short(f.stage)}${result}`), bad: BAD.test(short(f.stage)) || (!!result && !result.endsWith('SUCCESS')) };
     }
+    case 'PAYLOAD_OPERATION_CANCEL': return cue(`request ${f.request_id}`, false);
     case 'PAYLOAD_STATE': return cue(f.activation_state);
     case 'PAYLOAD_CATALOGUE_STATUS': return cue(f.catalogue_state);
     case 'PAYLOAD_RESOURCE': return cue(f.resource_state);

@@ -6,6 +6,7 @@ import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, 
 import { FTP_RULES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { PayloadManagerDecl, Project } from './project.ts';
+import { profilePath } from './profiles.ts';
 import { type Rule, RULES } from './rules.ts';
 
 const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
@@ -74,7 +75,16 @@ export function requirements(project: Project): Requirement[] {
 function managerRequirements(m: PayloadManagerDecl): Requirement[] {
   const out: Requirement[] = [];
   const add = (group: RequirementGroup, text: string, rule: Rule) => out.push({ manager: m.id, group, text, rule });
-  const fns = m.payloads.flatMap((p) => p.functions.map((f) => ({ name: `${p.label}: ${f.label}`, t: traitsOf(f.capabilityFlags, f.activationPattern) })));
+  const fns = m.payloads.flatMap((p) => p.functions.map((f) => ({
+    name: `${p.label}: ${f.label}`, t: traitsOf(f.capabilityFlags, f.activationPattern), f,
+    generic: m.catalogue?.payloads?.find((e: any) => e.payloadId === p.payloadId)?.functions?.find((e: any) => e.functionId === f.functionId)?.genericOperations ?? {},
+  })));
+  const profiles = fns.flatMap(({ f }) => f.profiles ?? []);
+  // Cancellable as declared: profile actions in their profile, generic operations in genericOperations.
+  const cancellable = fns.flatMap(({ name, f, generic }) => [
+    ...(f.profiles ?? []).flatMap((d) => (d.actions ?? []).filter((a: any) => a.cancellable).map((a: any) => `${name} ${a.name} (${a.cancelResponseMsec} ms)`)),
+    ...Object.entries(generic).filter(([, g]: [string, any]) => g.cancellable).map(([op, g]: [string, any]) => `${name} ${op} (${g.cancelResponseMsec} ms)`),
+  ]);
   const any = (flag: string) => fns.some((f) => f.t.flags.has(flag));
 
   const catalogue = m.catalogue && fileBytes(catalogueDocument(m, m.payloads, 1));
@@ -88,15 +98,18 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
   if (any('RESOURCE')) add('Messages to send', 'PAYLOAD_RESOURCE for each function that advertises RESOURCE, when requested or scheduled and when it changes.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` });
   add('Messages to send', 'PAYLOAD_OPERATION_STATUS answering each request and cancel, addressed to its packet source, with the cause and the stop’s requester in a PREEMPTED status and the current instance epoch.', { text: 'Operations', href: `${GP}#operations` });
   add('Messages to handle', 'PAYLOAD_OPERATION_REQUEST, checked in the processing order.', { text: 'Processing Order', href: `${GP}#processing-order` });
-  // shortcut: a catalogue's genericOperations are not read yet; ticket 16 brings cancellable operations.
-  add('Messages to handle', `PAYLOAD_OPERATION_CANCEL, answered UNSUPPORTED: no generic operation is declared cancellable ${catalogue ? 'in its catalogue' : 'without a catalogue'}.`, { text: 'Cancellation', href: `${GP}#cancellation` });
+  add('Messages to handle', cancellable.length
+    ? `PAYLOAD_OPERATION_CANCEL in the cancellation order, answering within the declared bound with CANCELLING, a final stage, or CANCEL_REFUSED for: ${cancellable.join('; ')}. Anything else is answered UNSUPPORTED.`
+    : `PAYLOAD_OPERATION_CANCEL, answered UNSUPPORTED: nothing is declared cancellable ${catalogue ? 'in its catalogue or profiles' : 'without a catalogue'}.`, { text: 'Cancellation', href: `${GP}#cancellation` });
+  if (profiles.length) add('Messages to handle', 'PROFILE requests: the action or property resolved through its payload-operation binding and profile version, its input checked as canonical JSON against its schema, and its result or read value sent as canonical JSON of at most 64 bytes, or OUTPUT_TOO_LARGE.', { text: 'Processing Order', href: `${GP}#processing-order` });
   add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with the selectors and results of the Command Results table.', { text: 'How to Implement the Payload Manager Interface', href: IMPLEMENT });
   if (!catalogue) {
     add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered UNSUPPORTED: there is no catalogue to point to.', RULES.unsupported);
     add('MAVLink FTP', 'Not needed: a Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
   } else {
     add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered ACCEPTED and then with COMPONENT_METADATA.', CATALOGUE_RULES.metadata);
-    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata().length} bytes) and the catalogue (${catalogue.length} bytes) from it.`, FTP_RULES.transfer);
+    const served = profiles.map((d) => `${profilePath(d)} (${fileBytes(d).length} bytes)`);
+    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata().length} bytes) and the catalogue (${catalogue.length} bytes) from it${served.length ? `, and each capability profile the catalogue references by SHA-256: ${served.join(', ')}` : ''}.`, FTP_RULES.transfer);
     add('Storage', `The catalogue file: ${catalogue.length} bytes at startup, uncompressed JSON, replaced as one complete file at each change. A Client accepts at most 1 MiB.`, { text: 'Retrieving the Catalogue and Profiles', href: `${PM}#retrieving-the-catalogue-and-profiles` });
   }
 
@@ -109,9 +122,9 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
   add('Storage', 'Every other request record, kept until after the later of its request_time_usec and its final status, in per-requester shares of a bounded store; the size is the application’s choice.', { text: 'Repeated Requests and Records', href: `${GP}#repeated-requests-and-records` });
   add('Storage', 'A reserve of link budget sized for every renewal at the largest inventory.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` });
 
-  // A Runtime-only Payload Manager declares no cancellable generic operation (GP #cancellation).
-  for (const { name, t } of fns) {
-    const ops = (['ARM', 'ACTIVATE'] as const).filter((op) => t.flags.has(op));
+  // A Runtime-only Payload Manager declares no cancellable generic operation, and a catalogue only those in genericOperations (GP #cancellation).
+  for (const { name, t, generic } of fns) {
+    const ops = (['ARM', 'ACTIVATE'] as const).filter((op) => t.flags.has(op) && !(generic as any)[op.toLowerCase()]?.cancellable);
     if (!ops.length) continue;
     const enders = ops.map((op) => (op === 'ARM' ? 'DISARM' : 'DEACTIVATE')).filter((e) => t.flags.has(e));
     const how = !enders.length ? 'and the function advertises no stop for it'

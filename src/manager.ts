@@ -4,7 +4,7 @@
 // processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
 import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
-import { REPORT_UNCERTAINTY_USEC, managerClock } from './clock.ts';
+import { REPORT_UNCERTAINTY_USEC, TOLERANCE_MS, managerClock } from './clock.ts';
 import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
@@ -13,8 +13,9 @@ import { type Ending, type Op, functionOperations } from './operations.ts';
 import { ftpServer } from './ftp.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, prevents } from './inhibitions.ts';
 import { processRequest } from './processing.ts';
+import { exclusiveGroups, memberKey, profilePath, utf8 } from './profiles.ts';
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
-import { records as recordStore } from './records.ts';
+import { type RequestRecord, records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { type Rule, RULES } from './rules.ts';
 import { streams } from './streams.ts';
@@ -27,6 +28,10 @@ export const VALID_MS = 3000;
 export const RENEW_MS = 1000;
 
 const short = (prefix: string, name: string) => name.slice(prefix.length);
+const CANCEL_RULE: Rule = {
+  text: 'A cancel is checked in its own order: an operation that has finished is answered with its recorded outcome, and one that is not cancellable, or that the device cannot stop now, with its current stage and the refusal; otherwise CANCELLING, then CANCELLED.',
+  href: 'https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancellation',
+};
 
 export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehaviour[] = []): Party {
   let managerEpoch = 1n; // first power-on; each restart takes the next
@@ -51,9 +56,13 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const payloads: PayloadDecl[] = structuredClone(decl.payloads);
   let revision = 1;
   let catalogue = new Uint8Array();
-  const publish = () => { if (decl.catalogue) catalogue = fileBytes(catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
+  let published: any; // the catalogue as now published
+  const publish = () => { if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
   const general = generalMetadata();
-  const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({ [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue }));
+  // Each current function's capability profiles, served as the exact bytes the catalogue's digest covers.
+  const profileFiles = () => Object.fromEntries(payloads.flatMap((p) => p.functions.flatMap((f) => f.profiles ?? []))
+    .map((doc) => [profilePath(doc), fileBytes(doc)]));
+  const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({ [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue, ...profileFiles() }));
 
   /** Unsolicited when `answer` is absent: then broadcast with zero correlation fields. */
   const catalogueStatus = (rule: Rule, answer: Record<string, number> = {}) =>
@@ -250,18 +259,23 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
     const r = op.request;
+    const output = e.output === undefined ? [] : utf8(e.output);
     const fields: Fields = {
       result_time_usec: clk.usec(io.now), requested_instance_epoch: r.instance_epoch, current_instance_epoch: fn ? epochs.get(fn.p.payloadId)! : 0n,
       request_id: r.request_id, session_id: r.session_id, descriptor_revision: r.descriptor_revision,
       payload_id: r.payload_id, function_id: r.function_id, profile_version: r.profile_version,
       action_id: r.action_id, property_id: r.property_id, binding_id: r.binding_id,
       responder_system_id: decl.systemId, responder_component_id: decl.componentId, time_basis: clk.basis,
-      operation: r.operation, stage: e.stage, result: e.result, progress_pct: 255,
+      operation: r.operation, stage: e.stage, result: e.result, progress_pct: e.progressPct ?? 255,
+      output_len: output.length, output: [...output, ...Array(64 - output.length).fill(0)],
+      cancel_time_usec: e.cancelTime ?? op.cancelTime ?? 0n,
       requester_system_id: r.requester_system_id, requester_component_id: r.requester_component_id,
       preempting_system_id: e.preempting?.system ?? 0, preempting_component_id: e.preempting?.component ?? 0,
       preempting_change_source: e.preempting?.source ?? 'UNKNOWN',
     };
-    if (op.record) {
+    // An answer to a cancel changes nothing, so a repeat of the request is still answered with the request's own status.
+    if (e.cancelTime === undefined) op.stage = e.stage;
+    if (op.record && e.cancelTime === undefined) {
       op.record.status = fields;
       if (!['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(e.stage)) op.record.finalMs ??= io.now;
     }
@@ -279,7 +293,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
       clock: clk,
       lookup: () => fn && {
-        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision,
+        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision, profiles: fn.f.profiles ?? [],
         replacedSince: (epoch) => replacedSince(fn.p.payloadId, epoch),
       },
     });
@@ -296,9 +310,63 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       }
       case 'reject':
         return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result });
-      case 'check-condition':
-        return fn!.ops.request({ ...op, record: verdict.record, stop: verdict.stop });
+      case 'check-condition': {
+        const accepted: Op = { ...op, operation: verdict.operation, record: verdict.record, stop: verdict.stop, profile: verdict.profile };
+        if (verdict.record) outstanding.set(verdict.record, { fn: fn!, op: accepted, cancel: cancelDeclaration(fn!, accepted) });
+        return fn!.ops.request(accepted);
+      }
     }
+  };
+
+  /** Each recorded request that passed steps 1 to 12, with its function and the cancel declaration in force at its acceptance. */
+  const outstanding = new WeakMap<RequestRecord, { fn: Fn; op: Op; cancel?: { cancellable?: boolean; cancelResponseMsec?: number } }>();
+  const GENERIC_KEY: Record<string, string> = { ARM: 'arm', DISARM: 'disarm', ACTIVATE: 'activate', DEACTIVATE: 'deactivate', RESET: 'reset', RUN_SELF_TEST: 'self-test' };
+  /** A profile action declares it in its profile, a generic operation in its catalogue entry's genericOperations. */
+  const cancelDeclaration = (fn: Fn, op: Op) => {
+    if (op.profile) return op.profile.action;
+    const entry = decl.catalogue?.payloads?.find((p: any) => p.payloadId === fn.p.payloadId)?.functions?.find((f: any) => f.functionId === fn.f.functionId);
+    return entry?.genericOperations?.[GENERIC_KEY[op.request.operation as string]];
+  };
+
+  /** PAYLOAD_OPERATION_CANCEL, checked in the cancellation order (GP #cancellation). */
+  const operationCancel = (m: any) => {
+    const c = named(m) as Fields & { time_basis: string };
+    const source = { system: m._header.srcSystem, component: m._header.srcComponent };
+    // 1. Steps 1 to 3 of the processing order: no status.
+    if (c.target_system !== decl.systemId || c.target_component !== decl.componentId) return;
+    if (c.requester_system_id !== source.system || c.requester_component_id !== source.component) return;
+    if (!c.requester_system_id || !c.requester_component_id || !c.session_id) return;
+    // 2. No record of the target, or of its outcome, or another payload or function: no status.
+    const rec = records.find(c, io.now);
+    if (!rec?.status || rec.request.payload_id !== c.payload_id || rec.request.function_id !== c.function_id) return;
+    const timeUsec = c.request_time_usec as bigint;
+    // 3. A target that has finished is answered as a repeat would be, with this cancel's time.
+    if (rec.finalMs !== undefined) return send({ ...rec.status, cancel_time_usec: timeUsec }, source, CANCEL_RULE);
+    const target = outstanding.get(rec)!;
+    const answer = (result: string) => status(target.fn, target.op, { stage: target.op.stage!, result, cancelTime: timeUsec, rule: CANCEL_RULE });
+    // 4. Every requester may cancel. shortcut: no authorisation (ticket 13 brings operator control, which never refuses a cancel).
+    // 5. Freshness, as step 9 judges a request.
+    const stamped = clk.stampedMs(c);
+    const valid = c.valid_for_msec as number;
+    if (stamped === undefined || !valid || valid > 60000 || stamped > io.now + TOLERANCE_MS || io.now > stamped + valid) return answer('EXPIRED');
+    // 6. A property request, a stop, or an operation not declared cancellable when it was accepted.
+    const { op, cancel } = target;
+    if (op.stop || op.profile?.property || !cancel?.cancellable) return answer('UNSUPPORTED');
+    // 7. The Device decides, within the declared bound.
+    target.fn.ops.cancel(op, timeUsec, cancel.cancelResponseMsec!);
+  };
+
+  /**
+   * Step 13: a declared constraint excludes a profile action while another member action executes on any
+   * function. A stop never reaches this check (GP #stops).
+   */
+  const excluded = (fn: Fn, op: Op) => {
+    const action = (g: Fn, o: Op) => o.profile?.action && !o.stop ? memberKey(`${g.p.payloadId}.${g.f.functionId}.${o.profile.doc.profileId}`, o.profile.action.actionKey) : undefined;
+    const mine = action(fn, op);
+    if (!mine) return false;
+    const running = new Set(functions.flatMap((g) => g.ops.outstanding().map((o) => action(g, o))));
+    const bindings = functions.flatMap(({ p, f }) => (f.profiles ?? []).map((doc) => ({ instanceKey: `${p.payloadId}.${f.functionId}.${doc.profileId}`, doc })));
+    return exclusiveGroups(published?.constraints, bindings).some((g) => g.includes(mine) && g.some((k) => k !== mine && running.has(k)));
   };
 
   /** Gives the function a fresh set of operations; those of the one before are cut off, whatever their Device still does. */
@@ -308,6 +376,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       changed: () => fn.ops === ops && changed(fn),
       unitsChanged: () => fn.ops === ops && reportResource(fn, RULES.resourceChange),
       inhibited: (operation, activeOnly) => fn.inhibits.some((r) => prevents(operation, r.prevents, r.state, activeOnly)),
+      excluded: (op) => excluded(fn, op),
       device: (name, operation, fromDevice) => fn.ops === ops
         && io.device(name, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, operation }, RULES.device, fromDevice),
     }, state);
@@ -454,6 +523,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     receive(m) {
       if (down) return;
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
+      if (m._name === 'PAYLOAD_OPERATION_CANCEL') return operationCancel(m);
       if (ftp(m, io)) return;
       if (m._name === 'TIMESYNC') {
         // A probe (tc1 0) addressed to this component gets its ts1 back with this clock's time, in nanoseconds.

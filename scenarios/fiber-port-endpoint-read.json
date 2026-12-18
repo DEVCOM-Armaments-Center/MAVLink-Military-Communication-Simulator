@@ -1,0 +1,21 @@
+{
+  "name": "Reading the Fiber Port's Endpoint",
+  "description": "The read half of the specification's Property Read and Write on the Fiber port: the Client downloads the catalogue and the capability profile it references over MAVLink FTP, verifies the profile's SHA-256, and builds the read from it: PROFILE with the property and its read binding, and no input. The value comes back as canonical JSON in output.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#property-read-and-write",
+  "example": "fiber-port",
+  "untilMs": 7000,
+  "actions": [{ "atMs": 5000, "client": "gcs", "payloadId": 20, "functionId": 1, "profile": { "read": 1 } }],
+  "checkpoints": [
+    { "label": "Client verifies the capability profile the catalogue references", "belief": { "client": "gcs", "expect": { "1/25": { "profiles": { "com.example.fiber-port/1": "verified" } } } } },
+    {
+      "label": "Client reads endpoint: PROFILE, profile version 1, property 1, read binding 1, no input",
+      "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "profile_version": 1, "action_id": 0, "property_id": 1, "binding_id": 1, "input_len": 0 } }
+    },
+    { "label": "Payload Manager reads the value from the Device", "message": { "name": "Device interface: read Endpoint", "from": "manager" } },
+    {
+      "label": "Payload Manager answers COMPLETED, SUCCESS with the value as canonical JSON",
+      "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "property_id": 1, "output_len": 29, "output": "{\"ip\":\"10.0.0.5\",\"port\":5600}" } }
+    },
+    { "label": "Client shows the endpoint read", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS", "output": "{\"ip\":\"10.0.0.5\",\"port\":5600}" } } } } } }
+  ]
+}

@@ -109,6 +109,7 @@ export function display(m: any): Fields {
     const e = enumOf(m._name, f);
     if (e) out[f] = enumName(e, v as number) ?? `${v} (unknown)`; // an unknown value is shown as unknown, never corrected
     else if (BITMASKS[f]) out[f] = flagNames(BITMASKS[f], v as number);
+    else if (f === 'input' || f === 'output') out[f] = new TextDecoder().decode(Uint8Array.from(Array.from(v as string, (c) => c.charCodeAt(0)).slice(0, raw[`${f}_len`] as number))); // canonical JSON
     else if (BYTES.has(f)) out[f] = Array.from(v as string, (c) => c.charCodeAt(0).toString(16).padStart(2, '0')).join('');
     else if (typeof v === 'string') out[f] = v.replace(/\0+$/, '');
     else if (typeof v === 'bigint') out[f] = v.toString();

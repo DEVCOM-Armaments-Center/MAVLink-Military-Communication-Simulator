@@ -67,6 +67,8 @@ export const RULES = {
     text: 'A request is EXPIRED when request_time_usec is 0, its basis is UNKNOWN, valid_for_msec is 0 or above 60000, it has expired, it is stamped later than the Payload Manager’s time by more than its tolerance, or its age cannot be evaluated. A stop is rejected only when its lifetime has demonstrably ended.',
     href: `${GP}#processing-order`, reading: CLOCK_NUMBERS,
   },
+  profileRequest: { text: 'A Client builds a profile operation only from a capability profile it has verified, naming the action or property, its payload-operation binding and the profile version, with typed input as RFC 8785 canonical JSON of at most 64 bytes.', href: `${GP}#operations` },
+  cancel: { text: 'A Client asks to stop an outstanding operation with PAYLOAD_OPERATION_CANCEL, each cancel stamped anew, and waits the declared cancelResponseMsec plus the round trip before treating the outcome as unknown.', href: `${GP}#cancellation` },
   stopWithoutBasis: { text: 'A requester with neither a current TIMESYNC estimate of the Payload Manager’s clock nor trusted UTC stamps a stop on the UNKNOWN basis with request_time_usec 0. Its age cannot be evaluated, so it is not rejected for it.', href: `${GP}#stops` },
   requestWithoutBasis: {
     text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
