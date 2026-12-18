@@ -38,10 +38,20 @@
                       "valueSchema": {
                         "type": "object",
                         "properties": {
-                          "ip": { "type": "string", "maxLength": 15 },
-                          "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+                          "ip": {
+                            "type": "string",
+                            "maxLength": 15
+                          },
+                          "port": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 65535
+                          }
                         },
-                        "required": ["ip", "port"],
+                        "required": [
+                          "ip",
+                          "port"
+                        ],
                         "additionalProperties": false
                       },
                       "readable": true,
@@ -65,12 +75,59 @@
             }
           ]
         }
-      ]
+      ],
+      "catalogue": {
+        "schemaVersion": 1,
+        "definitionManifest": {
+          "uri": "https://github.com/Dronecode/mavlink-military/releases/download/v0.0.0/mavlink-m-0.0.0-manifest.json",
+          "sha256": "7ba195ef2d92d26d5f095de342a1911dcc02099f77bf90485ac5ff8bf8f49d30"
+        },
+        "managerEpoch": "1",
+        "catalogueRevision": 1,
+        "payloads": [
+          {
+            "payloadId": 20,
+            "instanceEpoch": "1",
+            "label": "Fiber port",
+            "description": "Fiber port",
+            "functions": [
+              {
+                "functionId": 1,
+                "descriptorRevision": 1,
+                "label": "Port",
+                "description": "Port"
+              }
+            ]
+          }
+        ]
+      }
     }
   ],
-  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
-  "connector": { "kind": "direct" },
+  "clients": [
+    {
+      "id": "gcs",
+      "name": "Client",
+      "systemId": 255,
+      "componentId": 190
+    }
+  ],
+  "connector": {
+    "kind": "direct"
+  },
   "deviceBehaviours": [
-    { "manager": "manager", "payloadId": 20, "functionId": 1, "properties": [{ "propertyId": 1, "value": { "ip": "10.0.0.5", "port": 5600 } }] }
+    {
+      "manager": "manager",
+      "payloadId": 20,
+      "functionId": 1,
+      "properties": [
+        {
+          "propertyId": 1,
+          "value": {
+            "ip": "10.0.0.5",
+            "port": 5600
+          }
+        }
+      ]
+    }
   ]
 }

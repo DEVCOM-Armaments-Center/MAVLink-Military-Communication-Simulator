@@ -9,6 +9,7 @@ import type { Rule } from './rules.ts';
 import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogue.ts';
 import { describe } from './ftp.ts';
 import { projectForm } from './editor.ts';
+import { profileKey } from './profiles.ts';
 import { type Row, row, rowText } from './view.ts';
 import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
 import schema from '../project.schema.json';
@@ -514,18 +515,57 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
     el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
   ];
   const requests = Object.entries(m.requests).filter(([, r]) => r.function === fk);
+  const profile = limited ? [] : profileForms(clientId, m, key, payloadId, functionId);
+  const outstanding = (stage: string) => !['COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'UNKNOWN', 'TIMED_OUT'].includes(stage);
   return [
     el('h3', { textContent: `${f.payloadLabel}: ${f.functionLabel}` }),
     el('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', {}, v)])),
     ...flagged,
     ...(limited ? [el('p', { className: 'reading' }, `${clientName} does not support the definition manifest of manager ${key}: it reads only each function’s identity, labels, stop flags and activation state, and can send only a generic stop of a function without PROTECTIVE. `, el('a', { href: MANIFEST_RULE, textContent: 'Read the rule' }))] : []),
     el('h4', { textContent: `Send from ${clientName}, now` }),
-    ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : [el('p', { className: 'small muted', textContent: 'No operation this Client can send.' })]),
+    ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : profile.length ? [] : [el('p', { className: 'small muted', textContent: 'No operation this Client can send.' })]),
     ...(streams.length ? [el('div', { className: 'actions' }, ...streams)] : []),
+    ...profile,
     ...(requests.length || m.withheld?.length ? [el('h4', { textContent: 'Its requests' }), el('ul', { className: 'small' },
-      ...(m.withheld ?? []).map((w) => el('li', { textContent: `Not sent: ${w}. Without a supported manifest it sends only a generic stop.` })),
-      ...requests.map(([id, r]) => el('li', { textContent: `Request ${id}: ${r.operation}: ${r.stage}${r.result === 'UNKNOWN' ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}` })))] : []),
+      ...(m.withheld ?? []).map((w) => el('li', { textContent: `Not sent: ${w}${limited ? '. Without a supported manifest it sends only a generic stop.' : '.'}` })),
+      ...requests.map(([id, r]) => el('li', {},
+        `Request ${id}: ${r.operation}: ${r.stage}${r.result === 'UNKNOWN' ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}`,
+        ...(r.output ? [': ', el('code', { textContent: r.output })] : []),
+        ...(r.cancel ? [`; cancel: ${r.cancel}`] : []),
+        ...(outstanding(r.stage) ? [' ', el('button', { type: 'button', textContent: `Cancel request ${id}`, onclick: () => operate({ client: clientId, cancel: Number(id) }) })] : []))))] : []),
   ];
+}
+
+/**
+ * Forms for the profile actions and properties of a Function, from the profiles this Client has verified:
+ * typed input is entered as JSON, and the Client sends its canonical form.
+ */
+function profileForms(clientId: string, m: ManagerBelief, key: string, payloadId: number, functionId: number): Node[] {
+  const [system, component] = key.split('/').map(Number);
+  const decl = project.payloadManagers.find((d) => d.systemId === system && d.componentId === component)
+    ?.payloads.find((p) => p.payloadId === payloadId)?.functions.find((f) => f.functionId === functionId);
+  const docs = (decl?.profiles ?? []).filter((d) => m.profiles?.[profileKey(d as any)] === 'verified');
+  const send = (profile: Record<string, unknown>) => operate({ client: clientId, payloadId, functionId, profile } as Untimed<ClientAction>);
+  /** A labelled JSON input beside the button that sends it; nothing is sent while it is not valid JSON. */
+  const withInput = (label: string, verb: string, go: (input: unknown) => void) => {
+    const input: HTMLInputElement = document.createElement('input');
+    input.placeholder = 'JSON, e.g. {"a":1}';
+    const button = el('button', { type: 'button', textContent: verb });
+    button.onclick = () => {
+      try { input.setCustomValidity(''); go(JSON.parse(input.value)); } catch { input.setCustomValidity('Not valid JSON'); input.reportValidity(); }
+    };
+    return el('div', { className: 'actions' }, el('label', {}, `${label} `, input), button);
+  };
+  const forms = docs.flatMap((d: any) => [
+    ...(d.actions ?? []).map((a: any) => a.inputSchema
+      ? withInput(`${a.name} input`, a.name, (input) => send({ action: a.actionId, input }))
+      : el('div', { className: 'actions' }, el('button', { type: 'button', textContent: a.name, onclick: () => send({ action: a.actionId }) }))),
+    ...(d.properties ?? []).flatMap((p: any) => [
+      ...(p.readable ? [el('div', { className: 'actions' }, el('button', { type: 'button', textContent: `Read ${p.name}`, onclick: () => send({ read: p.propertyId }) }))] : []),
+      ...(p.writable ? [withInput(`New ${p.name}`, `Write ${p.name}`, (input) => send({ write: p.propertyId, input }))] : []),
+    ]),
+  ]);
+  return forms.length ? [el('h4', { textContent: 'Profile actions and properties' }), ...forms] : [];
 }
 
 const status = (text: string, errors: string[] = [], ...more: (string | Node)[]) =>

@@ -182,6 +182,16 @@
         }
       }
     },
+    "propertyValue": {
+      "type": "object",
+      "required": ["propertyId", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "propertyId": { "$ref": "#/$defs/logicalId" },
+        "value": { "description": "Any JSON value." },
+        "durationMs": { "type": "integer", "minimum": 0, "description": "How long a read or write takes. 100 when absent." }
+      }
+    },
     "progressPct": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Progress reported with EXECUTING. Unknown when absent." },
     "cancelAnswers": {
       "type": "array",
@@ -246,16 +256,7 @@
         "properties": {
           "type": "array",
           "description": "The Device's value of each profile property, as a read returns it until a write changes it.",
-          "items": {
-            "type": "object",
-            "required": ["propertyId", "value"],
-            "additionalProperties": false,
-            "properties": {
-              "propertyId": { "$ref": "#/$defs/logicalId" },
-              "value": { "description": "Any JSON value." },
-              "durationMs": { "type": "integer", "minimum": 0, "description": "How long a read or write takes. 100 when absent." }
-            }
-          }
+          "items": { "$ref": "#/$defs/propertyValue" }
         },
         "resource": {
           "type": "object",
