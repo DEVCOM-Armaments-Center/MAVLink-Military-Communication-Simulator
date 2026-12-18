@@ -1,6 +1,7 @@
 // Lesson steps: what Learn plays. A Lesson's text is matched to its Scenario's run, and each
 // message (or MAVLink FTP transfer) becomes one step with its explanation and hold time.
 import type { Result } from './engine.ts';
+import { ROUTER } from './router.ts';
 
 /** A Quiz mode question, asked before its message: `choices[answer]` names that message. */
 export interface Question { question: string; choices: string[]; answer: number; hint: string; reason: string }
@@ -97,4 +98,33 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
   // A Lesson ends at its last written message; what follows only repeats.
   if (lastWritten >= 0) steps.length = lastWritten + 1;
   return { steps, problems };
+}
+
+/** The step (from 1, after `offset` earlier steps) that shows log entry `i`. */
+const stepNo = (steps: Step[], i: number, offset: number) => offset + steps.findIndex((s) => s.entries.includes(i)) + 1;
+
+/** The Bubble's tag line: what made the sender of the step's first message send it. None for a note. */
+export function causeTag(step: Step, steps: Step[], { log, parties }: Pick<Result, 'log' | 'parties'>, offset = 0) {
+  const e = log[step.entries[0]];
+  if (!e.to.length) return undefined;
+  if (typeof e.cause === 'string') return `Sent on its own: ${e.cause}`;
+  // A Client asks; what it sends after a received message follows from it, but answers nothing.
+  const verb = ({ Client: 'Sent because of', Router: 'Forwards' } as Record<string, string>)[parties.find((p) => p.id === e.from)?.role ?? ''] ?? 'Answers';
+  return `${verb} step ${stepNo(steps, e.cause, offset)}`;
+}
+
+/** Each written Why that says "answers step N" of a message whose cause is another step, or no message. */
+export function wrongAnswers(steps: Step[], { log }: Pick<Result, 'log'>, offset = 0) {
+  // Through a Router, a reply answers the hop it received, and also the request that hop forwards.
+  const unforwarded = (i: number) => { while (log[i].from === ROUTER && typeof log[i].cause === 'number') i = log[i].cause as number; return i; };
+  return steps.flatMap((step, k) => {
+    const said = step.why?.match(/\banswers (?:the \w+ (?:of|from) )?step (\d+)/i)?.[1];
+    if (!said) return [];
+    const i = step.entries[0];
+    const cause = log[unforwarded(i)].cause;
+    const at = `step ${offset + k + 1} (${log[i].name}): the Why says it answers step ${said}, but`;
+    if (typeof cause === 'string') return [`${at} it was sent on its own: ${cause}`];
+    const answered = [log[i].cause, cause, unforwarded(cause)].map((c) => typeof c === 'number' ? stepNo(steps, c, offset) : 0);
+    return answered.includes(+said) ? [] : [`${at} it answers step ${answered[1]}`];
+  });
 }
