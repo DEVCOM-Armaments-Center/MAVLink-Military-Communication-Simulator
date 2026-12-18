@@ -32,6 +32,6 @@ export function shownWith(s: { activationState?: string; selfActivation?: unknow
   return {
     mayActivate: selfActivating && able,
     attention: protective && !onGround && !protecting ? `${what} ${unknown ? 'with the landed state unknown' : 'while airborne'}` : 'none',
-    caution: hazard ? `${what} on the ground` : mayFire ? `may activate on its own ${onGround ? 'on the ground' : 'with the landed state unknown'}` : 'none',
+    caution: hazard ? `${what} on the ground` : mayFire ? `can activate without a request ${onGround ? 'on the ground' : 'with the landed state unknown'}` : 'none',
   };
 }

@@ -16,30 +16,30 @@ export const CURRENT_SEQUENCE_MS = 2000;
 
 export const EVENT_RULES = {
   event: {
-    text: 'A bound profile event is sent as EVENT with the ID the catalogue’s eventScope gives, and payload_id, function_id and instance_epoch as its first three arguments. It only notifies: the condition is also reported as a state, an inhibition or a measurement.',
+    text: 'The Payload Manager sends a bound profile event as EVENT, with the ID that the eventScope of the catalogue gives. Its first three arguments are payload_id, function_id and instance_epoch. An event is only a notification. The Payload Manager also reports the condition as a state, an inhibition or a measurement.',
     href: `${GP}#events`,
   },
   sequence: {
-    text: 'A Client finds missed events from each EVENT.sequence and from CURRENT_EVENT_SEQUENCE, allowing for the 16-bit wrap and for the reset flag after a restart.',
+    text: 'A Client finds missed events from each EVENT.sequence and from CURRENT_EVENT_SEQUENCE. It includes the 16-bit wrap and the reset flag after a restart in its calculation.',
     href: `${GP}#events`,
-    reading: `The simulator’s reading: the Events interface leaves the interval to the sender. Here the Payload Manager sends CURRENT_EVENT_SEQUENCE every ${CURRENT_SEQUENCE_MS / 1000} s with the latest sequence it sent (65535 before its first event, which is sequence 0), and the reset flag on the first one after each start.`,
+    reading: `Simulator interpretation: the Events interface lets the sender set the interval. In the simulator, the Payload Manager sends CURRENT_EVENT_SEQUENCE every ${CURRENT_SEQUENCE_MS / 1000} s with the latest sequence that it sent. Before its first event (sequence 0), this value is 65535. The first CURRENT_EVENT_SEQUENCE after each start has the reset flag.`,
   },
-  request: { text: 'A Client asks for missed events with REQUEST_EVENT, and shows an event as lost when RESPONSE_EVENT_ERROR answers.', href: `${GP}#events` },
+  request: { text: 'A Client requests missed events with REQUEST_EVENT. It shows an event as lost when the answer is RESPONSE_EVENT_ERROR.', href: `${GP}#events` },
   resend: {
-    text: 'The sender answers REQUEST_EVENT by sending each requested event again, unchanged, or RESPONSE_EVENT_ERROR for one no longer available.',
+    text: 'The sender answers REQUEST_EVENT. It sends each requested event again without changes, or RESPONSE_EVENT_ERROR for an event that is not available now.',
     href: `${GP}#events`,
-    reading: 'The simulator’s reading: the Events interface leaves how many events a sender keeps to it. Here the Payload Manager keeps every event it sent since it last started.',
+    reading: 'Simulator interpretation: the Events interface lets the sender set how many events it keeps. In the simulator, the Payload Manager keeps all events that it sent after its last start.',
   },
   metadata: {
-    text: 'The sending component lists COMP_METADATA_TYPE_EVENTS in its general metadata, without fileCrc when it can change, and its events metadata defines each bound event under its eventScope ID with the identity arguments first.',
+    text: 'The sending component lists COMP_METADATA_TYPE_EVENTS in its general metadata, without fileCrc when the file can change. Its events metadata defines each bound event under its eventScope ID, with the identity arguments first.',
     href: `${PM}#event-bindings`,
   },
   usable: {
-    text: 'A Client uses a bound event only when the sending component’s events metadata defines it under its eventScope ID, with the identity arguments first and the remaining names and types matching dataSchema; an event that fails is unusable, and nothing else is affected.',
+    text: 'A Client uses a bound event only when the events metadata of the sending component defines it under its eventScope ID. The identity arguments must be first, and the other names and types must agree with dataSchema. If an event fails this check, the Client cannot use it. The failure has no effect on anything else.',
     href: `${PM}#validating-documents`,
   },
   data: {
-    text: 'An event’s data fits in the 28 argument bytes after the identity arguments; data within 13 bytes works with the usual tooling, since libevents limits an event’s arguments to 25 bytes by default.',
+    text: 'The data of an event fits in the 28 argument bytes after the identity arguments. Data of 13 bytes or less works with the usual tools, because libevents limits the arguments of an event to 25 bytes by default.',
     href: `${PM}#event-bindings`,
   },
 } satisfies Record<string, Rule>;
@@ -147,8 +147,8 @@ export function eventRefusals(m: PayloadManagerDecl): { text: string; rule: Rule
   return boundEvents(m.payloads).flatMap(({ p, f, ev }: { p: PayloadDecl; f: FunctionDecl; ev: any }) => {
     const where = `${m.name}, ${p.label}: ${f.label}'s event ${ev.eventId}`;
     const odd = dataArgs(ev).filter((a) => !a.type).map((a) => a.name);
-    if (odd.length) return [{ text: `${where} declares ${odd.join(', ')}, which is not an integer or a number, so it cannot be an EVENT argument.`, rule: EVENT_RULES.data }];
+    if (odd.length) return [{ text: `${where} declares ${odd.join(', ')}. This is not an integer or a number, so it cannot be an EVENT argument.`, rule: EVENT_RULES.data }];
     const n = eventDataBytes(ev);
-    return n > ARGUMENT_BYTES - IDENTITY_BYTES ? [{ text: `${where} carries ${n} bytes of data, over the ${ARGUMENT_BYTES - IDENTITY_BYTES} left after the identity arguments.`, rule: EVENT_RULES.data }] : [];
+    return n > ARGUMENT_BYTES - IDENTITY_BYTES ? [{ text: `${where} has ${n} bytes of data. This is more than the ${ARGUMENT_BYTES - IDENTITY_BYTES} bytes after the identity arguments.`, rule: EVENT_RULES.data }] : [];
   });
 }

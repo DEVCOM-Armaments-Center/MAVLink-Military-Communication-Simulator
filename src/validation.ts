@@ -18,18 +18,18 @@ import { STREAM_RULES } from './streams.ts';
 import { wire } from './release.ts';
 
 // "Can report ARMED / ACTIVE" is not on the wire; lifecycle.ts derives it from the flags and the pattern.
-const DERIVED = 'The simulator’s reading of a point the specification does not settle: whether a function can report ARMED or ACTIVE is not on the wire. Here a function can report ARMED when it advertises ARM or DISARM, and ACTIVE when its activation pattern is CONTINUOUS. Its activations can be stopped while they run when a profile action that activates, or its generic ACTIVATE, is declared cancellable.';
+const DERIVED = 'Simulator interpretation: the specification does not give a rule for this condition. No message tells if a function can report ARMED or ACTIVE. In the simulator, a function can report ARMED when it advertises ARM or DISARM. It can report ACTIVE when its activation pattern is CONTINUOUS. Its activations can be stopped while they run if a profile action that activates, or its generic ACTIVATE, is declared cancellable.';
 
 export const VALIDATION_RULES = {
   disarm: { text: 'A function that can report ARMED advertises the generic DISARM.', href: `${GP}#stops`, reading: DERIVED },
   deactivate: { text: 'A function that can report ACTIVE, or whose discrete activations can be stopped while they run, advertises the generic DEACTIVATE.', href: `${GP}#stops`, reading: DERIVED },
   resource: { text: 'A multiple-use function advertises RESOURCE.', href: `${GP}#operations` },
   catalogue: {
-    text: 'A function’s inhibition and measurement records are listed in its catalogue entry.', href: `${PM}#binding-entries-to-functions`,
-    reading: 'The simulator’s reading: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. Here a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
+    text: 'The catalogue entry of a function lists its inhibition and measurement records.', href: `${PM}#binding-entries-to-functions`,
+    reading: 'Simulator interpretation: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. In the simulator, a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
   },
-  clientIdentity: { text: 'A status is matched to its request by the requester’s system and component ID, so Clients that share one identity cannot tell their requests apart and must use distinct MAVLink component identities.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
-  componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID, and a router delivers a message to the component its target names, so no two components may share an identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
+  clientIdentity: { text: 'A Client matches a status to its request with the system and component ID of the requester. Two Clients with the same identity cannot identify their own requests. Each Client must use a different MAVLink component identity.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
+  componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID. A router sends a message to the component that its target names. For this reason, two components must not have the same identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
 } satisfies Record<string, Rule>;
 
 /** A cancellable activation: a profile action that activates, or a generic ACTIVATE its catalogue entry declares cancellable. */
@@ -59,7 +59,7 @@ export function refusals(project: Project): { text: string; rule: Rule; at?: str
     if (t.pattern === 'MULTIPLE' && !t.flags.has('RESOURCE')) out.push({ text: `${name} is MULTIPLE but does not advertise RESOURCE.`, rule: VALIDATION_RULES.resource, at });
     // engine.ts adds a catalogue for INHIBIT and MEASUREMENT first, so a Runtime-only Payload Manager never advertises them.
     for (const flag of ['INHIBIT', 'MEASUREMENT']) {
-      if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue, at });
+      if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}. A function with ${flag} must have a catalogue, and a Runtime-only Payload Manager has no catalogue.`, rule: VALIDATION_RULES.catalogue, at });
     }
   })));
   const of = (refuse: typeof catalogueRefusals) => project.payloadManagers.flatMap((m, i) => refuse(m).map((r) => ({ ...r, at: `/payloadManagers/${i}` })));
@@ -82,13 +82,13 @@ export interface Requirement {
 export const AIRCRAFT = 'aircraft';
 const IMPLEMENT = `${GP}#how-to-implement-the-payload-manager-interface`;
 const RUNTIME_ONLY_FTP =
-  'The simulator’s reading: the specification has no rule for a Payload Manager without a catalogue. It hosts the catalogue ' +
-  '“preferably on the vehicle over MAVLink FTP”; a Runtime-only Payload Manager publishes no catalogue and no metadata files, so it runs no MAVLink FTP server.';
+  'Simulator interpretation: the specification has no rule for a Payload Manager without a catalogue. It tells the Payload Manager to host the catalogue ' +
+  '“preferably on the vehicle over MAVLink FTP”. A Runtime-only Payload Manager publishes no catalogue and no metadata files. For this reason, it has no MAVLink FTP server.';
 const NUMBERS =
-  'Numbers the simulator chose, as examples: the specification sets none. Your TDP fixes its own. Frame lengths are the dialect’s maximum, ' +
-  'with 12 bytes of MAVLink 2 header and checksum, and 13 more when signed; the link carries 10 bits a byte.';
+  'Numbers that the simulator selected, as examples. The specification does not set these numbers. Your TDP sets its own numbers. Frame lengths are the maximum lengths of the dialect, ' +
+  'with 12 bytes of MAVLink 2 header and checksum, and 13 more bytes when signed. The link uses 10 bits for each byte.';
 const TIMESYNC_TRUSTED_UTC =
-  'The simulator’s reading: here a Payload Manager on trusted UTC trusts every Client’s UTC, so no simulated Client sends it TIMESYNC and it answers none. A real one answers TIMESYNC whatever basis its reports use.';
+  'Simulator interpretation: in the simulator, a Payload Manager on trusted UTC trusts the UTC of all Clients. For this reason, no simulated Client sends it TIMESYNC, and it answers none. A real Payload Manager answers TIMESYNC for all time bases of its reports.';
 
 /** Each manager's tier: a catalogue section makes it a Catalogue Payload Manager. */
 export const tiers = (project: Project): Record<string, Tier> =>
@@ -123,101 +123,101 @@ function managerRequirements(m: PayloadManagerDecl, project: Project): Requireme
   const catalogue = m.catalogue && fileBytes(catalogueDocument(m, m.payloads, 1));
   const sent = ['HEARTBEAT', 'PAYLOAD_CATALOGUE_STATUS', 'PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS', 'COMMAND_ACK', 'STATUSTEXT', 'TIMESYNC'];
 
-  add('Messages to send', 'HEARTBEAT once a second, describing the Payload Manager component, so that Clients find it and send it their discovery requests.', RULES.heartbeat);
+  add('Messages to send', 'HEARTBEAT one time each second. It describes the Payload Manager component, so that Clients find it and send it their discovery requests.', RULES.heartbeat);
   if (catalogue) {
-    add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS AVAILABLE with the catalogue’s revision, CRC and payload and function counts, the revision increased and the file replaced at each change.', CATALOGUE_RULES.status, 'PM: PAYLOAD_CATALOGUE_STATUS after startup');
-    add('Messages to send', `COMPONENT_METADATA with the URI and CRC of the general metadata file, which lists the catalogue at mftp://${CATALOGUE_PATH} without fileCrc.`, CATALOGUE_RULES.metadata, 'PM: COMPONENT_METADATA, listing');
+    add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS AVAILABLE with the revision, CRC, payload count and function count of the catalogue. At each change, increase the revision and replace the file.', CATALOGUE_RULES.status, 'PM: PAYLOAD_CATALOGUE_STATUS after startup');
+    add('Messages to send', `COMPONENT_METADATA with the URI and CRC of the general metadata file. This file lists the catalogue at mftp://${CATALOGUE_PATH} without fileCrc.`, CATALOGUE_RULES.metadata, 'PM: COMPONENT_METADATA, listing');
     sent.push('COMPONENT_METADATA', 'FILE_TRANSFER_PROTOCOL');
   } else {
-    add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS UNAVAILABLE with the definition manifest digest, revision and CRC 0, and payload and function counts 65535 (unknown). A Client then cannot check that discovery is complete, and holds no inventory lease.', RULES.announce, 'PM: PAYLOAD_CATALOGUE_STATUS after startup');
+    add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS UNAVAILABLE with the definition manifest digest, revision 0, CRC 0, and payload and function counts 65535 (unknown). Then a Client cannot check that discovery is complete, and has no inventory lease.', RULES.announce, 'PM: PAYLOAD_CATALOGUE_STATUS after startup');
   }
-  add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO after startup, after every change, and when requested.', { text: 'Discovery', href: `${GP}#discovery` }, 'GP: PAYLOAD_CATALOGUE_STATUS and PAYLOAD_INFO after startup');
+  add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS and the PAYLOAD_INFO of each function after startup, after each change, and when requested.', { text: 'Discovery', href: `${GP}#discovery` }, 'GP: PAYLOAD_CATALOGUE_STATUS and PAYLOAD_INFO after startup');
   const flagged = fns.map(({ name, t }) => `${name}: ${[...t.flags].join(', ') || 'no flags'}`);
-  add('Messages to send', `PAYLOAD_INFO with the capability flags each function needs: DISARM if it can report ARMED, DEACTIVATE if it can report ACTIVE or its activations can be stopped while they run, RESOURCE if multiple-use, SELF_ACTIVATING and PROTECTIVE where they apply. Here: ${flagged.join('; ')}.`, { text: 'Stops', href: `${GP}#stops`, reading: DERIVED }, 'GP: PAYLOAD_INFO advertising the generic DISARM');
-  add('Messages to send', 'PAYLOAD_STATE for every function when requested or scheduled and when it changes, with a nonzero valid_for_msec.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` }, 'GP: PAYLOAD_STATE, and PAYLOAD_RESOURCE, PAYLOAD_INHIBIT, and PAYLOAD_MEASUREMENT');
-  add('Messages to send', 'In PAYLOAD_STATE, the change_source and requester of the function’s latest lifecycle change, and self_activation.', RULES.stateChange, 'GP: PAYLOAD_STATE.change_source and the requester');
-  add('Messages to send', `PAYLOAD_STATE renewals from the reserve, at intervals of at most half its validity, while a function is armed, active or changing, is protective and not protecting, or may activate by itself, and for three validity periods after${inhibits ? '; and every listed PAYLOAD_INHIBIT renewed the same way for as long as its instance lasts' : ''}.`, RULES.renewal, 'GP: Renewals of PAYLOAD_STATE');
-  add('Messages to send', 'Answers to queries from the budget the schedule leaves spare, and MAV_RESULT_TEMPORARILY_REJECTED for a query whose replies do not fit in the reply window.', STREAM_RULES.overBudget, 'GP: One-shot replies from the budget');
+  add('Messages to send', `PAYLOAD_INFO with the capability flags that each function must have: DISARM if it can report ARMED, DEACTIVATE if it can report ACTIVE or its activations can be stopped while they run, RESOURCE if it is multiple-use, and SELF_ACTIVATING and PROTECTIVE where they apply. Here: ${flagged.join('; ')}.`, { text: 'Stops', href: `${GP}#stops`, reading: DERIVED }, 'GP: PAYLOAD_INFO advertising the generic DISARM');
+  add('Messages to send', 'PAYLOAD_STATE for each function when requested, when scheduled and when it changes, with a valid_for_msec that is not zero.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` }, 'GP: PAYLOAD_STATE, and PAYLOAD_RESOURCE, PAYLOAD_INHIBIT, and PAYLOAD_MEASUREMENT');
+  add('Messages to send', 'In PAYLOAD_STATE: self_activation, and the change_source and requester of the latest lifecycle change of the function.', RULES.stateChange, 'GP: PAYLOAD_STATE.change_source and the requester');
+  add('Messages to send', `PAYLOAD_STATE renewals from the reserve, at intervals of not more than half of its validity. Send them while a function is armed, active or in transition, is protective and does not protect, or can activate without a request, and for three validity periods after that${inhibits ? '. Renew each listed PAYLOAD_INHIBIT in the same way while its instance exists' : ''}.`, RULES.renewal, 'GP: Renewals of PAYLOAD_STATE');
+  add('Messages to send', 'Answers to queries from the budget that the schedule does not use. MAV_RESULT_TEMPORARILY_REJECTED for a query if its replies do not fit in the reply window.', STREAM_RULES.overBudget, 'GP: One-shot replies from the budget');
   if (any('RESOURCE')) {
     add('Messages to send', 'PAYLOAD_RESOURCE for each function that advertises RESOURCE, when requested or scheduled and when it changes.', RULES.resourceChange);
     sent.push('PAYLOAD_RESOURCE');
   }
   if (any('INHIBIT')) {
-    add('Messages to send', 'PAYLOAD_INHIBIT for every inhibition each catalogue entry lists, at startup, when requested or scheduled and when it changes.', INHIBIT_RULES.reported);
-    add('Messages to send', 'PAYLOAD_INHIBIT.measurement_role whenever measurement_id is nonzero.', { text: 'Incomplete Exchanges', href: `${GP}#incomplete-exchanges` }, 'GP: PAYLOAD_INHIBIT.measurement_role whenever');
+    add('Messages to send', 'PAYLOAD_INHIBIT for each inhibition that a catalogue entry lists: at startup, when requested or scheduled, and when it changes.', INHIBIT_RULES.reported);
+    add('Messages to send', 'PAYLOAD_INHIBIT.measurement_role when measurement_id is not zero.', { text: 'Incomplete Exchanges', href: `${GP}#incomplete-exchanges` }, 'GP: PAYLOAD_INHIBIT.measurement_role whenever');
     sent.push('PAYLOAD_INHIBIT');
   }
   if (any('MEASUREMENT')) {
-    add('Messages to send', 'PAYLOAD_MEASUREMENT for every measurement each catalogue entry lists, when requested or scheduled, and outside the schedule only when its validity or health changes, at most once per half its valid_for_msec.', INHIBIT_RULES.measurementChange);
+    add('Messages to send', 'PAYLOAD_MEASUREMENT for each measurement that a catalogue entry lists, when requested or scheduled. Outside the schedule, only when its validity or health changes, and not more than one time in each half of its valid_for_msec.', INHIBIT_RULES.measurementChange);
     sent.push('PAYLOAD_MEASUREMENT');
   }
-  add('Messages to send', 'PAYLOAD_OPERATION_STATUS answering each request and cancel, addressed to its packet source, with the cause and the stop’s requester in a PREEMPTED status and the current instance epoch.', RULES.operation, 'GP: PAYLOAD_OPERATION_STATUS in answer to requests and cancels');
+  add('Messages to send', 'PAYLOAD_OPERATION_STATUS in answer to each request and cancel, addressed to its packet source, with the current instance epoch. A PREEMPTED status also gives the cause and the requester of the stop.', RULES.operation, 'GP: PAYLOAD_OPERATION_STATUS in answer to requests and cancels');
 
-  add('Processing order', 'Steps 1 to 3: ignore a request for another component, one whose requester IDs differ from its packet source, and one with requester or session_id 0, with no status.', RULES.processingOrder, 'GP: PAYLOAD_OPERATION_REQUEST, classified and checked');
-  add('Processing order', 'Step 4: answer a repeat under a recorded key from its record; TEMPORARILY_REJECTED when the requester’s share of records is full.', RULES.repeat);
-  add('Processing order', `Step 5: DENIED for a requester that is not authorised${m.authorisedSystems ? ` (here every system but ${m.authorisedSystems.join(', ')})` : ''}, and NOT_IN_CONTROL where operator control does not let it request the operation. Authentication (step 2) and authorisation are the TDP’s to define.`, RULES.notInControl);
-  add('Processing order', 'Steps 6 to 12: reject a malformed request, an unknown target, a stale instance_epoch, an expired request, a stale descriptor, an operation not advertised, and invalid profile input, each with its result.', RULES.processingOrder);
-  add('Processing order', 'Step 13: reject WRONG_STATE, UNAVAILABLE, FAULT or INHIBITED when the function’s condition prevents the operation.', RULES.lifecycle);
-  add('Processing order', 'Stops: carried out without a record when there is no room, never rejected NOT_IN_CONTROL, acting on the current instance unless the payload is known replaced since the epoch named, rejected EXPIRED only when their lifetime has demonstrably ended, and never rejected at step 13.', RULES.stop);
-  add('Processing order', 'Every instance epoch retired during a run, remembered so that a stop naming it is rejected STALE_INSTANCE instead of acting on other equipment.', RULES.replaced);
-  if (m.sameEquipmentAcrossRestarts) add('Processing order', 'Each payload_id and function_id kept on the same equipment across restarts, so that a stop naming an epoch from before a restart still acts.', RULES.instanceChanges);
-  else add('Processing order', 'After a restart, a stop that names an epoch not issued since the restart is treated as naming a replaced payload: rejected STALE_INSTANCE. Keep each payload_id and function_id on the same equipment across restarts to avoid this.', RULES.instanceChanges);
+  add('Processing order', 'Steps 1 to 3: ignore, with no status, a request for another component, a request with requester IDs that are different from its packet source, and a request with requester or session_id 0.', RULES.processingOrder, 'GP: PAYLOAD_OPERATION_REQUEST, classified and checked');
+  add('Processing order', 'Step 4: answer a repeat under a recorded key from its record. Answer TEMPORARILY_REJECTED when the share of records for the requester is full.', RULES.repeat);
+  add('Processing order', `Step 5: DENIED for a requester that is not authorised${m.authorisedSystems ? ` (here all systems except ${m.authorisedSystems.join(', ')})` : ''}. NOT_IN_CONTROL when operator control does not let it request the operation. The TDP defines authentication (step 2) and authorisation.`, RULES.notInControl);
+  add('Processing order', 'Steps 6 to 12: reject each of these with its result: a malformed request, an unknown target, a stale instance_epoch, an expired request, a stale descriptor, an operation that is not advertised, and invalid profile input.', RULES.processingOrder);
+  add('Processing order', 'Step 13: reject with WRONG_STATE, UNAVAILABLE, FAULT or INHIBITED when the condition of the function prevents the operation.', RULES.lifecycle);
+  add('Processing order', 'Stops: do them without a record when there is no space. Never reject them with NOT_IN_CONTROL. Apply them to the current instance, unless the payload is known to be replaced after the named epoch. Reject them with EXPIRED only if you can show that their lifetime has ended. Never reject them at step 13.', RULES.stop);
+  add('Processing order', 'Each instance epoch that ended during a run, kept in memory. Reject a stop that names it with STALE_INSTANCE, so that the stop does not operate other equipment.', RULES.replaced);
+  if (m.sameEquipmentAcrossRestarts) add('Processing order', 'Each payload_id and function_id kept on the same equipment across restarts, so that a stop that names an epoch from before a restart still has an effect.', RULES.instanceChanges);
+  else add('Processing order', 'After a restart, a stop that names an epoch from before the restart is rejected with STALE_INSTANCE, as for a replaced payload. To prevent this, keep each payload_id and function_id on the same equipment across restarts.', RULES.instanceChanges);
   add('Messages to handle', cancellable.length
-    ? `PAYLOAD_OPERATION_CANCEL in the cancellation order, answering within the declared bound with CANCELLING, a final stage, or CANCEL_REFUSED for: ${cancellable.join('; ')}. Anything else is answered UNSUPPORTED.`
-    : `PAYLOAD_OPERATION_CANCEL, answered UNSUPPORTED: nothing is declared cancellable ${catalogue ? 'in its catalogue or profiles' : 'without a catalogue'}.`, { text: 'Cancellation', href: `${GP}#cancellation` }, 'GP: PAYLOAD_OPERATION_CANCEL, in the order');
-  if (profiles.length) add('Messages to handle', 'PROFILE requests: the action or property resolved through its payload-operation binding and profile version, its input checked as canonical JSON against its schema, and its result or read value sent as canonical JSON of at most 64 bytes, or OUTPUT_TOO_LARGE.', RULES.profileRequest);
+    ? `PAYLOAD_OPERATION_CANCEL in the cancellation order. Answer within the declared time with CANCELLING, a final stage, or CANCEL_REFUSED for: ${cancellable.join('; ')}. Answer UNSUPPORTED for all other operations.`
+    : `PAYLOAD_OPERATION_CANCEL, answered with UNSUPPORTED. No operation is declared cancellable ${catalogue ? 'in its catalogue or profiles' : 'without a catalogue'}.`, { text: 'Cancellation', href: `${GP}#cancellation` }, 'GP: PAYLOAD_OPERATION_CANCEL, in the order');
+  if (profiles.length) add('Messages to handle', 'PROFILE requests: resolve the action or property through its payload-operation binding and profile version. Check its input as canonical JSON against its schema. Send its result or read value as canonical JSON of not more than 64 bytes, or OUTPUT_TOO_LARGE.', RULES.profileRequest);
   add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with the selectors and results of the Command Results table.', { text: 'How to Implement the Payload Manager Interface', href: IMPLEMENT }, 'GP: MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with');
   if (project.operatorControl) {
-    add('Messages to handle', 'CONTROL_STATUS from its own system’s system manager, keeping the latest until a newer one replaces it, to reject requests from other systems with NOT_IN_CONTROL. Build with the development.xml the release pins: CONTROL_STATUS is not in common.xml.', RULES.systemControl, 'GP: CONTROL_STATUS, where the system uses');
-    if (m.ownControl === false) add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, answered UNSUPPORTED: it does not support control of its own component, so only the system manager’s control applies.', RULES.controlGranted);
+    add('Messages to handle', 'CONTROL_STATUS from the system manager of its own system. Keep the latest until a newer one replaces it, and use it to reject requests from other systems with NOT_IN_CONTROL. Build with the development.xml that the release pins, because CONTROL_STATUS is not in common.xml.', RULES.systemControl, 'GP: CONTROL_STATUS, where the system uses');
+    if (m.ownControl === false) add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, answered with UNSUPPORTED. It does not support control of its own component, so only the control of the system manager applies.', RULES.controlGranted);
     else {
-      add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, as it supports control of its own component (optional): grant it, or refuse it and ask the station in control, then publish its own CONTROL_STATUS without the system manager flag.', RULES.controlGranted);
+      add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, because it supports control of its own component (optional). Grant the request, or do not grant it and send it to the station in control. Then publish its own CONTROL_STATUS without the system manager flag.', RULES.controlGranted);
       sent.push('CONTROL_STATUS', 'COMMAND_LONG');
     }
   }
   if (!catalogue) {
-    add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered UNSUPPORTED: there is no catalogue to point to.', RULES.unsupported);
-    add('MAVLink FTP', 'Not needed: a Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
+    add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered with UNSUPPORTED. There is no catalogue to point to.', RULES.unsupported);
+    add('MAVLink FTP', 'Not necessary. A Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
   } else {
     add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA and PAYLOAD_CATALOGUE_STATUS, and MAV_CMD_SET_MESSAGE_INTERVAL for PAYLOAD_CATALOGUE_STATUS.', CATALOGUE_RULES.metadata, 'PM: MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA and');
     const served = profiles.map((d) => `${profilePath(d)} (${fileBytes(d).length} bytes)`);
-    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata(!!events.length).length} bytes) and the catalogue (${catalogue.length} bytes) from it${served.length ? `, and each capability profile the catalogue references by SHA-256: ${served.join(', ')}` : ''}${events.length ? `, and the events metadata file (${eventsFile} bytes)` : ''}.`, FTP_RULES.transfer);
-    add('Storage', `The catalogue file: ${catalogue.length} bytes at startup, uncompressed JSON, replaced as one complete file at each change. A Client accepts at most 1 MiB.`, CATALOGUE_RULES.change, 'PM: The catalogue, published');
+    add('MAVLink FTP', `Necessary: a MAVLink FTP server on this component that supports file reads with OpenFileRO, ReadFile and TerminateSession. A Client reads these files from it: the general metadata file (${generalMetadata(!!events.length).length} bytes), the catalogue (${catalogue.length} bytes)${served.length ? `, each capability profile that the catalogue references by SHA-256 (${served.join(', ')})` : ''}${events.length ? `, the events metadata file (${eventsFile} bytes)` : ''}.`, FTP_RULES.transfer);
+    add('Storage', `The catalogue file: ${catalogue.length} bytes at startup, uncompressed JSON. Replace it as one complete file at each change. A Client accepts not more than 1 MiB.`, CATALOGUE_RULES.change, 'PM: The catalogue, published');
     if (served.length) add('Storage', `Each capability profile as its exact published bytes: ${served.join(', ')}.`, CATALOGUE_RULES.profile, 'PM: Each capability profile as its exact');
   }
 
   if (events.length) {
     const ids = eventIds(m.componentId, m.payloads);
     const each = [...new Map(events.map(({ doc, ev }) => [eventKey(doc, ev), { ev, id: ids.get(eventKey(doc, ev)) }])).values()];
-    add('Messages to send', `EVENT for each profile event bound to the events service, with the ID its eventScope gives and payload_id, function_id and instance_epoch as its first three arguments: ${each.map(({ ev, id }) => `${ev.eventId} (ID ${id})`).join(', ')}. CURRENT_EVENT_SEQUENCE every ${CURRENT_SEQUENCE_MS / 1000} s, with the reset flag after a restart.`, EVENT_RULES.event, 'GP: EVENT for each bound event');
+    add('Messages to send', `EVENT for each profile event bound to the events service, with the ID that its eventScope gives. Its first three arguments are payload_id, function_id and instance_epoch: ${each.map(({ ev, id }) => `${ev.eventId} (ID ${id})`).join(', ')}. CURRENT_EVENT_SEQUENCE every ${CURRENT_SEQUENCE_MS / 1000} s, with the reset flag after a restart.`, EVENT_RULES.event, 'GP: EVENT for each bound event');
     const over = each.filter(({ ev }) => eventDataBytes(ev) > TOOLING_DATA_BYTES);
-    add('Messages to send', `Event data within the ${TOOLING_DATA_BYTES} bytes left after the identity arguments, so that each event works with the usual tooling: ${each.map(({ ev }) => `${ev.eventId}: ${eventDataBytes(ev)} bytes`).join(', ')}.${over.length ? ` Over ${TOOLING_DATA_BYTES}: ${over.map(({ ev }) => ev.eventId).join(', ')}, which libevents' default limit rejects.` : ''}`, EVENT_RULES.data);
-    add('Messages to handle', 'REQUEST_EVENT, answered with each requested EVENT sent again unchanged, or RESPONSE_EVENT_ERROR for one no longer kept.', EVENT_RULES.resend, 'GP: REQUEST_EVENT, answered with EVENT');
-    add('Storage', `The events metadata file: ${eventsFile} bytes at mftp://${EVENTS_PATH}, listed as COMP_METADATA_TYPE_EVENTS in the general metadata without fileCrc, defining each bound event under its eventScope ID.`, EVENT_RULES.metadata, 'PM: The events metadata, listed');
-    add('Storage', 'Every EVENT sent since startup, to send again when REQUEST_EVENT asks; how many to keep is the sender’s choice.', EVENT_RULES.resend);
+    add('Messages to send', `Event data within the ${TOOLING_DATA_BYTES} bytes after the identity arguments, so that each event works with the usual tools: ${each.map(({ ev }) => `${ev.eventId}: ${eventDataBytes(ev)} bytes`).join(', ')}.${over.length ? ` More than ${TOOLING_DATA_BYTES}: ${over.map(({ ev }) => ev.eventId).join(', ')}. The default limit of libevents rejects these events.` : ''}`, EVENT_RULES.data);
+    add('Messages to handle', 'REQUEST_EVENT: send each requested EVENT again without changes, or RESPONSE_EVENT_ERROR for an event that is not kept now.', EVENT_RULES.resend, 'GP: REQUEST_EVENT, answered with EVENT');
+    add('Storage', `The events metadata file: ${eventsFile} bytes at mftp://${EVENTS_PATH}. The general metadata lists it as COMP_METADATA_TYPE_EVENTS without fileCrc. It defines each bound event under its eventScope ID.`, EVENT_RULES.metadata, 'PM: The events metadata, listed');
+    add('Storage', 'Each EVENT sent after startup, to send again when REQUEST_EVENT requests it. The sender sets how many events to keep.', EVENT_RULES.resend);
     sent.push('EVENT', 'CURRENT_EVENT_SEQUENCE', 'RESPONSE_EVENT_ERROR');
   }
 
-  add('Services', 'A TIMESYNC responder: answer TIMESYNC from your monotonic clock, the one on which you evaluate INSTANCE_MONOTONIC requests and cancels, whether or not your reports use that basis.',
+  add('Services', 'A TIMESYNC responder: answer TIMESYNC from your monotonic clock. This is the clock that you use to evaluate INSTANCE_MONOTONIC requests and cancels, for all time bases of your reports.',
     { text: 'Clock Estimates', href: `${GP}#clock-estimates`, ...(m.clock === 'trusted-utc' && { reading: TIMESYNC_TRUSTED_UTC }) }, 'GP: TIMESYNC, answered from the clock');
   add('Services', 'A solicited PAYLOAD_CATALOGUE_STATUS sent within 1000 ms of the request, addressed to the requester.', RULES.catalogueStatus);
 
-  add('Storage', 'The record of every stop, kept until its instance epoch ends; a stop recorded under instance epoch 0 is kept until the Payload Manager restarts. The specification sets no bound on the count.', RULES.repeat);
-  add('Storage', 'Every other request record, kept until after the later of its request_time_usec and its final status, in per-requester shares of a bounded store; the size is the application’s choice.', RULES.repeat);
+  add('Storage', 'The record of each stop, kept until its instance epoch ends. Keep the record of a stop under instance epoch 0 until the Payload Manager restarts. The specification sets no limit on the count.', RULES.repeat);
+  add('Storage', 'All other request records. Keep each record until after the later of its request_time_usec and its final status. Divide a store of limited size into one part for each requester. The application sets the size.', RULES.repeat);
 
   // Link budget (M3): factual frame lengths, and the reserve the renewals need at the simulator's numbers.
   const bps = project.connector.bitsPerSecond ?? DEFAULT_BPS;
   const capacity = bps / BITS_PER_BYTE;
   const nums = { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS };
-  add('Link budget', `Longest frame of each message it sends, unsigned / signed: ${[...new Set(sent)].map((n) => `${n} ${frameBytes(n).unsigned} / ${frameBytes(n).signed} bytes`).join(', ')}.`, nums);
+  add('Link budget', `The longest frame of each message that it sends, unsigned / signed: ${[...new Set(sent)].map((n) => `${n} ${frameBytes(n).unsigned} / ${frameBytes(n).signed} bytes`).join(', ')}.`, nums);
   const reserve = fns.length * frameBytes('PAYLOAD_STATE').unsigned * 1000 / RENEW_MS + inhibits * frameBytes('PAYLOAD_INHIBIT').unsigned * 1000 / INHIBIT_RENEW_MS;
   const signedReserve = fns.length * frameBytes('PAYLOAD_STATE').signed * 1000 / RENEW_MS + inhibits * frameBytes('PAYLOAD_INHIBIT').signed * 1000 / INHIBIT_RENEW_MS;
-  add('Link budget', `A reserve for every renewal at once: ${fns.length} PAYLOAD_STATE every ${RENEW_MS / 1000} s (validity ${VALID_MS / 1000} s)${inhibits ? ` and ${inhibits} PAYLOAD_INHIBIT every ${INHIBIT_RENEW_MS / 1000} s (validity ${INHIBIT_VALID_MS / 1000} s)` : ''}: ${Math.round(reserve)} bytes/s unsigned, ${Math.round(signedReserve)} signed. At ${bps} bit/s (${capacity} bytes/s) that is ${pct(reserve / capacity)} of the link. Here the periodic budget for stream rules is half the link, ${capacity / 2} bytes/s, and the reserve the other half.`, nums, 'GP: Renewals of PAYLOAD_STATE');
+  add('Link budget', `A reserve for all renewals at the same time: ${fns.length} PAYLOAD_STATE every ${RENEW_MS / 1000} s (validity ${VALID_MS / 1000} s)${inhibits ? ` and ${inhibits} PAYLOAD_INHIBIT every ${INHIBIT_RENEW_MS / 1000} s (validity ${INHIBIT_VALID_MS / 1000} s)` : ''}: ${Math.round(reserve)} bytes/s unsigned, ${Math.round(signedReserve)} signed. At ${bps} bit/s (${capacity} bytes/s), this is ${pct(reserve / capacity)} of the link. In the simulator, the periodic budget for stream rules is half of the link, ${capacity / 2} bytes/s, and the reserve is the other half.`, nums, 'GP: Renewals of PAYLOAD_STATE');
   if (catalogue) {
     const files = [catalogue.length, generalMetadata(!!events.length).length, ...profiles.map((d) => fileBytes(d).length), ...(events.length ? [eventsFile] : [])];
     const frames = files.reduce((n, b) => n + Math.ceil(b / FTP_DATA_BYTES) + 3, 0); // open, reads, end of file, terminate
     const seconds = frames * (frameBytes('FILE_TRANSFER_PROTOCOL').unsigned * 2) * BITS_PER_BYTE / bps;
-    add('Link budget', `Downloading every metadata file (${files.reduce((a, b) => a + b, 0)} bytes in ${files.length} files, ${FTP_DATA_BYTES} bytes per FTP frame) takes about ${seconds.toFixed(1)} s at ${bps} bit/s with the link to itself, and ${(seconds * bps / 1200).toFixed(0)} s at 1200 bit/s.`, { ...FTP_RULES.transfer, reading: NUMBERS });
+    add('Link budget', `The download of all metadata files (${files.reduce((a, b) => a + b, 0)} bytes in ${files.length} files, ${FTP_DATA_BYTES} bytes for each FTP frame) takes approximately ${seconds.toFixed(1)} s at ${bps} bit/s with no other traffic on the link, and ${(seconds * bps / 1200).toFixed(0)} s at 1200 bit/s.`, { ...FTP_RULES.transfer, reading: NUMBERS });
   }
 
   // A Runtime-only Payload Manager declares no cancellable generic operation, and a catalogue only those in genericOperations (GP #cancellation).
@@ -225,10 +225,11 @@ function managerRequirements(m: PayloadManagerDecl, project: Project): Requireme
     const ops = (['ARM', 'ACTIVATE'] as const).filter((op) => t.flags.has(op) && !(generic as any)[op.toLowerCase()]?.cancellable);
     if (!ops.length) continue;
     const enders = ops.map((op) => (op === 'ARM' ? 'DISARM' : 'DEACTIVATE')).filter((e) => t.flags.has(e));
-    const how = !enders.length ? 'and the function advertises no stop for it'
-      : enders.every((e) => stopOf(e, t)) ? `only stopped with ${enders.join(' and ')}`
-      : `only ended with ${enders.join(' and ')}. These are not stops, because the function is PROTECTIVE`;
-    add('Cancellation', `${name}: ${ops.join(' and ')} cannot be cancelled, ${how}.`, { text: 'Cancellation', href: `${GP}#cancellation` });
+    const it = ops.length > 1 ? 'them' : 'it';
+    const how = !enders.length ? `The function advertises no stop for ${it}`
+      : enders.every((e) => stopOf(e, t)) ? `Only ${enders.join(' and ')} can stop ${it}`
+      : `Only ${enders.join(' and ')} can end ${it}. These are not stops, because the function is PROTECTIVE`;
+    add('Cancellation', `${name}: ${ops.join(' and ')} cannot be cancelled. ${how}.`, { text: 'Cancellation', href: `${GP}#cancellation` });
   }
   return out;
 }
@@ -241,16 +242,16 @@ function aircraftRequirements(project: Project): Requirement[] {
   const add = (text: string, rule: Rule) => out.push({ manager: AIRCRAFT, group: 'Aircraft must', text, rule });
   const r = project.router;
   const preset = r?.preset && (presets as Presets).routers.find((p) => p.id === r.preset && p.router.behaviour === r.behaviour);
-  if (!r) add('Nothing between the Clients and the Payload Managers: this Project has a direct link. A real aircraft routes it: choose a Router to see what that needs.', RULES.routing);
-  else if (r.behaviour === 'drop-undecodable') add(`${preset ? preset.name : 'This Router'} drops every PAYLOAD_* frame, so the payload service does not work through it. Build the router with the dialect, or configure it to forward frames it cannot decode.${preset && preset.source ? ` ${preset.source.parameter}` : ''}`, RULES.routerDrop);
-  else add(`${preset ? `${preset.name}: ` : ''}${r.behaviour === 'route-by-target' ? 'route every message by its target; built with the dialect.' : 'forward each frame it cannot decode as a broadcast.'}${preset && preset.source ? ` Parameter: ${preset.source.parameter}` : ''}`, r.behaviour === 'route-by-target' ? RULES.routing : RULES.routerBroadcast);
+  if (!r) add('This Project has a direct link, with nothing between the Clients and the Payload Managers. A real aircraft routes the link. Select a Router to see the requirements for it.', RULES.routing);
+  else if (r.behaviour === 'drop-undecodable') add(`${preset ? preset.name : 'This Router'} drops all PAYLOAD_* frames. For this reason, the payload service does not operate through it. Build the router with the dialect, or set it to forward frames that it cannot decode.${preset && preset.source ? ` ${preset.source.parameter}` : ''}`, RULES.routerDrop);
+  else add(`${preset ? `${preset.name}: ` : ''}${r.behaviour === 'route-by-target' ? 'route each message by its target. Build it with the dialect.' : 'forward each frame that it cannot decode as a broadcast.'}${preset && preset.source ? ` Parameter: ${preset.source.parameter}` : ''}`, r.behaviour === 'route-by-target' ? RULES.routing : RULES.routerBroadcast);
   if (preset && preset.source) add(`Signed links: ${preset.source.signedLinks}`, { text: 'Link Security', href: `${GP}#link-security` });
   if (project.operatorControl) {
     add(`As the system manager, send CONTROL_STATUS (development.xml) with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER${preset && preset.source ? `. ${preset.source.controlStatus}` : ''}`, RULES.systemControl);
-    if (r && r.behaviour !== 'route-by-target') add('Pass CONTROL_STATUS: a router not built with development.xml cannot decode it either.', RULES.systemControl);
+    if (r && r.behaviour !== 'route-by-target') add('Pass CONTROL_STATUS. A router that is not built with development.xml also cannot decode it.', RULES.systemControl);
   }
   if (project.payloadManagers.some((m) => m.payloads.some((p) => p.functions.some((f) => f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE'))))) {
-    add('Send EXTENDED_SYS_STATE with landed_state: Clients show a protective function from it.', { text: 'How to Implement the Client Interface', href: `${GP}#how-to-implement-the-client-interface` });
+    add('Send EXTENDED_SYS_STATE with landed_state. Clients use it to show a protective function.', { text: 'How to Implement the Client Interface', href: `${GP}#how-to-implement-the-client-interface` });
   }
   return out;
 }
@@ -262,7 +263,7 @@ export function requirementsMarkdown(project: Project, result: { requirements: R
   for (const id of [...new Set(result.requirements.map((r) => r.manager))]) {
     lines.push(`## ${name(id)}`, '');
     for (const r of result.requirements.filter((r) => r.manager === id)) {
-      lines.push(`- **${r.group}.** ${r.text} ([${r.rule.text}](${r.rule.href}))${r.rule.reading ? `\n  - Simulator’s reading: ${r.rule.reading}` : ''}`);
+      lines.push(`- **${r.group}.** ${r.text} ([${r.rule.text}](${r.rule.href}))${r.rule.reading ? `\n  - ${r.rule.reading}` : ''}`);
     }
     lines.push('');
   }

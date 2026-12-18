@@ -9,17 +9,17 @@ import { mavlink20 } from './mavlink.ts';
 import { GP, type Rule, RULES } from './rules.ts';
 
 const BUDGET_READING =
-  'The simulator’s reading: the specification leaves the budget, reserve and reply window to each output path. ' +
-  'Here the periodic budget is half the Connector’s capacity (link speed at 10 bits a byte), the reserve the other half, ' +
-  'the reply window 2 s, the maximum inventory the declared functions, and frames are counted at their full length with no signature. ' +
-  'A STATUSTEXT goes at most once a second; changes that come sooner are counted in the next one.';
+  'Simulator interpretation: the specification lets each output path set its budget, reserve and reply window. ' +
+  'In the simulator, the periodic budget is half of the Connector capacity (link speed at 10 bits for each byte), and the reserve is the other half. ' +
+  'The reply window is 2 s, and the maximum inventory is the declared functions. The simulator counts frames at their full length with no signature. ' +
+  'The Payload Manager sends not more than one STATUSTEXT each second. The next STATUSTEXT counts the changes that occur before then.';
 export const STREAM_RULES = {
-  ruleChanged: { text: 'A rule is identified by its message ID and complete selector tuple, belongs to the output path, and is replaced by a command for the same tuple; -1 removes only the identical rule, even when its target is gone.', href: `${GP}#command-results` },
-  scheduled: { text: 'A positive interval schedules every matching record; where rules overlap the shortest interval wins, with one schedule per record. Each scheduled report is a new observation.', href: `${GP}#querying-and-streaming-reports` },
-  overBudget: { text: 'A schedule whose worst-case load exceeds the budget, or a query whose replies would not fit in the spare budget within the reply window, is answered TEMPORARILY_REJECTED and changes nothing.', href: `${GP}#command-results`, reading: BUDGET_READING },
-  denied: { text: 'A selector or interval that is non-finite, fractional, reserved or out of range, or an unused parameter that is not zero, is answered DENIED.', href: `${GP}#command-results` },
-  failed: { text: 'A query, or a rate other than -1, that names a payload or function that does not exist is answered FAILED.', href: `${GP}#command-results` },
-  suspended: { text: 'When capacity falls the Payload Manager keeps its reserve and suspends whole rules, broader wildcards first and the most recently installed among equals, and resumes one only when its whole reservation fits, each with a STATUSTEXT.', href: `${GP}#querying-and-streaming-reports`, reading: BUDGET_READING },
+  ruleChanged: { text: 'The message ID and the complete selector tuple identify a rule. The rule belongs to the output path. A command for the same tuple replaces the rule. -1 removes only the identical rule, also when its target is not there.', href: `${GP}#command-results` },
+  scheduled: { text: 'A positive interval schedules each matching record. Where rules overlap, the shortest interval applies, with one schedule for each record. Each scheduled report is a new observation.', href: `${GP}#querying-and-streaming-reports` },
+  overBudget: { text: 'The Payload Manager answers TEMPORARILY_REJECTED and changes nothing in these conditions: the worst-case load of a schedule is more than the budget, or the replies to a query do not fit in the spare budget within the reply window.', href: `${GP}#command-results`, reading: BUDGET_READING },
+  denied: { text: 'The Payload Manager answers DENIED to a selector or interval that is non-finite, fractional, reserved or out of range. It also answers DENIED to an unused parameter that is not zero.', href: `${GP}#command-results` },
+  failed: { text: 'The Payload Manager answers FAILED to a query, or to a rate other than -1, that names a payload or function that does not exist.', href: `${GP}#command-results` },
+  suspended: { text: 'When the capacity decreases, the Payload Manager keeps its reserve and suspends full rules. It suspends the broadest wildcard rules first. If two rules are equal, it suspends the newer rule first. It resumes a rule only when its full reservation fits. It sends a STATUSTEXT for each change.', href: `${GP}#querying-and-streaming-reports`, reading: BUDGET_READING },
 } satisfies Record<string, Rule>;
 
 export const BUDGET_SHARE = 0.5;

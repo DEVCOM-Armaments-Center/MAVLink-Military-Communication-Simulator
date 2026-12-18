@@ -202,7 +202,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
           return refuse();
         }
         answered = true; // a decision after a refusal at the bound still takes effect
-        out.device?.('Device interface: stopping', op.operation, true);
+        out.device?.('Device interface: starts to stop', op.operation, true);
         op.cancelTime = timeUsec;
         out.status(op, { stage: 'CANCELLING', result: 'UNKNOWN' });
         after(d.stopMs ?? 0, () => {

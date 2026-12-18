@@ -20,22 +20,22 @@ const MANIFEST_URI = `https://github.com/Dronecode/mavlink-military/releases/dow
 
 export const CATALOGUE_RULES = {
   needed: {
-    text: 'A function that advertises the inhibition or measurement capability lists its inventory and the matching service binding in the catalogue.',
+    text: 'If a function advertises the inhibition or measurement capability, its catalogue entry lists its inventory and the matching service binding.',
     href: `${PM}#binding-entries-to-functions`,
   },
-  schema: { text: 'A catalogue validates against the supported schema and meets the rules the schema describes but its structure cannot enforce.', href: `${PM}#validating-documents` },
+  schema: { text: 'A catalogue validates against the supported schema. It also obeys the rules that the schema gives but cannot check.', href: `${PM}#validating-documents` },
   binding: { text: 'Every current function has exactly one matching catalogue entry.', href: `${PM}#binding-entries-to-functions` },
-  metadata: { text: 'The Payload Manager answers a request for COMPONENT_METADATA with the URI and CRC of its general metadata file, which lists the catalogue at a stable URI without fileCrc.', href: `${PM}#publishing-the-catalogue` },
-  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the catalogue’s revision, CRC and counts after startup, after every change, and when requested.', href: `${PM}#publishing-the-catalogue`, reading: DIGEST },
-  change: { text: 'Each change produces a complete replacement file at the stable URI, then an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes`, reading: DIGEST },
+  metadata: { text: 'The Payload Manager answers a request for COMPONENT_METADATA with the URI and CRC of its general metadata file. This file lists the catalogue at a stable URI without fileCrc.', href: `${PM}#publishing-the-catalogue` },
+  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the revision, CRC and counts of the catalogue after startup, after each change, and when requested.', href: `${PM}#publishing-the-catalogue`, reading: DIGEST },
+  change: { text: 'At each change, the Payload Manager puts a complete replacement file at the stable URI. Then it sends an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes`, reading: DIGEST },
   lease: {
-    text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least once per verification period; only a solicited AVAILABLE reply that matches a waiting request and the validated file establishes or renews the inventory lease, which expires three periods after that request was sent.',
+    text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least one time in each verification period. Only a solicited AVAILABLE reply starts or renews the inventory lease. This reply must agree with a waiting request and with the validated file. The lease expires three periods after the Client sent that request.',
     href: `${PM}#catalogue-status-and-the-inventory-lease`,
-    reading: 'The simulator’s reading: the simulated Client stands for a ground station that keeps its session values in persistent storage, so its session is never reused after a restart and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
+    reading: 'Simulator interpretation: the simulated Client is equivalent to a ground station that keeps its session values in persistent storage. For this reason, it never uses a session again after a restart, and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
   },
-  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property its profile declares.', href: `${PM}#capability-profiles` },
-  profile: { text: 'A capability profile validates against the supported schema, and the identifiers of the profiles bound to one function do not collide.', href: `${PM}#capability-profiles` },
-  removal: { text: 'Where possible the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT, then removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
+  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property that its profile declares.', href: `${PM}#capability-profiles` },
+  profile: { text: 'A capability profile validates against the supported schema. The profiles bound to one function do not use the same identifiers.', href: `${PM}#capability-profiles` },
+  removal: { text: 'If possible, the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT. Then it removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
 } satisfies Record<string, Rule>;
 
 const flagged = (f: FunctionDecl, flag: 'INHIBIT' | 'MEASUREMENT') => f.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`);
@@ -44,8 +44,8 @@ const flagged = (f: FunctionDecl, flag: 'INHIBIT' | 'MEASUREMENT') => f.capabili
 export function catalogueReasons(m: PayloadManagerDecl): string[] {
   return m.payloads.flatMap((p) => p.functions.flatMap((f) => [
     ...(['INHIBIT', 'MEASUREMENT'] as const).filter((flag) => flagged(f, flag))
-      .map((flag) => `${p.label}: ${f.label} advertises ${flag}, so its ${flag === 'INHIBIT' ? 'inhibition' : 'measurement'} records are listed in a catalogue.`),
-    ...(f.profiles?.length ? [`${p.label}: ${f.label} has profile actions or properties, so a catalogue references its capability profiles.`] : []),
+      .map((flag) => `${p.label}: ${f.label} advertises ${flag}, so a catalogue must list its ${flag === 'INHIBIT' ? 'inhibition' : 'measurement'} records.`),
+    ...(f.profiles?.length ? [`${p.label}: ${f.label} has profile actions or properties, so a catalogue must reference its capability profiles.`] : []),
   ]));
 }
 

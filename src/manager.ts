@@ -31,7 +31,7 @@ export const RENEW_MS = 1000;
 
 const short = (prefix: string, name: string) => name.slice(prefix.length);
 const CANCEL_RULE: Rule = {
-  text: 'A cancel is checked in its own order: an operation that has finished is answered with its recorded outcome, and one that is not cancellable, or that the device cannot stop now, with its current stage and the refusal; otherwise CANCELLING, then CANCELLED.',
+  text: 'The Payload Manager checks a cancel in its own order. For a finished operation, it answers with the recorded outcome. For an operation that is not cancellable, or that the device cannot stop now, it answers with the current stage and the refusal. Otherwise, it answers CANCELLING, then CANCELLED.',
   href: `${GP}#cancellation`,
 };
 

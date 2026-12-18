@@ -27,9 +27,9 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
   /** Opens a Project file's text, or says why it cannot. */
   function openText(text: string, from: string, ...more: Node[]) {
     const r = parseProject(text);
-    if ('errors' in r) return notice(`${from} was not opened.`, { failed: true, errors: r.errors });
+    if ('errors' in r) return notice(`The simulator did not open ${from}.`, { failed: true, errors: r.errors });
     ctx.open(r.project);
-    notice(`Opened ${r.project.name} from ${from}. `, { more });
+    notice(`The simulator opened ${r.project.name} from ${from}. `, { more });
   }
 
   async function openUrl(url: string) {
@@ -39,7 +39,7 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
       const link = `${location.href.split('#')[0]}#url=${encodeURIComponent(url)}`;
       openText(await response.text(), url, el('a', { href: link, textContent: 'Link that opens this file' }));
     } catch (e) {
-      notice(`Could not fetch ${url}: ${e}. The server must allow cross-origin reads, as raw.githubusercontent.com does.`, { failed: true });
+      notice(`The simulator cannot fetch ${url}: ${e}. The server must allow cross-origin reads, as raw.githubusercontent.com does.`, { failed: true });
     }
   }
 
@@ -51,10 +51,10 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
     if ('url' in linked) await openUrl(linked.url);
     else if ('project' in linked) {
       ctx.open(linked.project);
-      notice(`Opened ${linked.project.name} from the link.`);
+      notice(`The simulator opened ${linked.project.name} from the link.`);
     } else if ('example' in linked) {
-      if (!ctx.openExample(linked.example, linked.scenario)) notice(`The link names an Example this simulator does not have: ${linked.example}.`, { failed: true });
-    } else notice('The link’s Project was not opened, so this is your last Project.', { failed: true, errors: linked.errors });
+      if (!ctx.openExample(linked.example, linked.scenario)) notice(`The link names an Example that this simulator does not have: ${linked.example}.`, { failed: true });
+    } else notice('The simulator did not open the Project of the link. This is your last Project.', { failed: true, errors: linked.errors });
   }
 
   $('export').onclick = () => {
@@ -62,7 +62,7 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
     const a = el('a', { href: URL.createObjectURL(new Blob([exportProject(ctx.project())], { type: 'application/json' })), download: name });
     a.click();
     URL.revokeObjectURL(a.href);
-    status(`Exported ${name}.`);
+    status(`The simulator exported ${name}.`);
   };
   ($('import') as HTMLInputElement).onchange = async (e) => {
     const file = (e.target as HTMLInputElement).files?.[0];
@@ -74,12 +74,12 @@ export function projectFiles(ctx: { project(): Project; open(p: Project): void; 
     link.value = location.href.split('#')[0] + await shareFragment(ctx.project());
     link.hidden = false;
     link.select();
-    const long = link.value.length > 4000 ? ` It is ${link.value.length} characters long; some chat tools cut links that long, so export the file instead if it breaks.` : '';
+    const long = link.value.length > 4000 ? ` The link has ${link.value.length} characters. Some chat tools cut links of this length. If the link does not work, export the file.` : '';
     try {
       await navigator.clipboard.writeText(link.value);
-      status(`Share link copied. It holds the whole Project; anyone with it sees exactly this.${long}`);
+      status(`The simulator copied the share link. The link contains the full Project. All persons with the link can see this Project.${long}`);
     } catch {
-      status(`Copy the share link below. It holds the whole Project; anyone with it sees exactly this.${long}`);
+      status(`Copy the share link below. The link contains the full Project. All persons with the link can see this Project.${long}`);
     }
   };
   ($('open-url') as HTMLFormElement).onsubmit = (e) => {

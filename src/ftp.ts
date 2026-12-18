@@ -8,9 +8,9 @@ import { PM, type Rule } from './rules.ts';
 
 export const FTP_RULES = {
   transfer: {
-    text: 'Metadata files are read over MAVLink FTP from the component that advertised them, at most three attempts in a row of at most 120 s each, each ended after 10 s with no reply, with bounded backoff, then a wait of at least one verification period before the next series.',
+    text: 'The Client reads metadata files over MAVLink FTP from the component that advertised them. It makes not more than three attempts in sequence, each of not more than 120 s. It stops an attempt after 10 s with no reply, and uses a limited backoff. Then it waits for at least one verification period before the next series.',
     href: `${PM}#retrieving-the-catalogue-and-profiles`,
-    reading: 'The simulator’s choices: a request with no reply is sent again, unchanged, after 1 s, and the server answers a repeated sequence number with its last reply. The backoff is 1 s, then 2 s.',
+    reading: 'Values that the simulator selected: the Client sends a request with no reply again, without changes, after 1 s. The server answers a repeated sequence number with its last reply. The backoff is 1 s, then 2 s.',
   },
 } satisfies Record<string, Rule>;
 

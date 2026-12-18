@@ -10,8 +10,8 @@ import { GP, PM, type Rule } from './rules.ts';
 
 
 const NUMBERS =
-  'The simulator’s numbers: the specification lets the Payload Manager choose each report’s validity. Here a PAYLOAD_INHIBIT is valid for 10 s and renewed every 5 s, ' +
-  'and a PAYLOAD_MEASUREMENT is valid for 500 ms, as the Monitoring sequence draws it.';
+  'Numbers that the simulator selected: the specification lets the Payload Manager set the validity of each report. In the simulator, a PAYLOAD_INHIBIT is valid for 10 s and renewed every 5 s. ' +
+  'A PAYLOAD_MEASUREMENT is valid for 500 ms, as the Monitoring sequence shows.';
 /** PAYLOAD_INHIBIT validity, renewed at half of it. */
 export const INHIBIT_VALID_MS = 10000;
 export const INHIBIT_RENEW_MS = INHIBIT_VALID_MS / 2;
@@ -20,18 +20,18 @@ export const MEASUREMENT_VALID_MS = 500;
 export const REPLY_WAIT_MS = 2000;
 
 export const INHIBIT_RULES = {
-  reported: { text: 'The Payload Manager reports every inhibition the catalogue lists during each instance epoch, on each change, and renews each one at intervals of at most half its validity, from the reserve.', href: `${GP}#report-renewal-and-display`, reading: NUMBERS },
-  inhibited: { text: 'Step 13 rejects a request INHIBITED when an active or indeterminate inhibition prevents it and its catalogue entry lists the operation in prevents. A stop is never rejected, and a disarm or deactivate of a protective function only while the inhibition’s current report is ACTIVE.', href: `${GP}#processing-order` },
-  inhibitQuery: { text: 'An accepted query is answered with one PAYLOAD_INHIBIT for every matching current inhibition.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
-  measurementQuery: { text: 'An accepted query is answered with one PAYLOAD_MEASUREMENT for every matching current measurement.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
-  measurementChange: { text: 'A measurement value is sent only on request or schedule; outside the schedule only when its validity or health changes, from the reserve, at most once per half its valid_for_msec, with its latest value.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
-  missing: { text: 'A Client checks a query’s replies against the catalogue inventory and requests a missing record by its full selectors; it repeats the wildcard only when it cannot name the record.', href: `${GP}#incomplete-exchanges` },
-  narrowed: { text: 'A wildcard query answered TEMPORARILY_REJECTED is narrowed, for example to one function, rather than repeated.', href: `${GP}#incomplete-exchanges` },
+  reported: { text: 'The Payload Manager reports each inhibition that the catalogue lists during each instance epoch, and on each change. It renews each one from the reserve, at intervals of not more than half of its validity.', href: `${GP}#report-renewal-and-display`, reading: NUMBERS },
+  inhibited: { text: 'Step 13 rejects a request with INHIBITED when an active or indeterminate inhibition prevents it, and the catalogue entry of the inhibition lists the operation in prevents. The Payload Manager never rejects a stop. It rejects a disarm or deactivate of a protective function only while the current report of the inhibition is ACTIVE.', href: `${GP}#processing-order` },
+  inhibitQuery: { text: 'The Payload Manager answers an accepted query with one PAYLOAD_INHIBIT for each current inhibition that matches.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
+  measurementQuery: { text: 'The Payload Manager answers an accepted query with one PAYLOAD_MEASUREMENT for each current measurement that matches.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
+  measurementChange: { text: 'The Payload Manager sends a measurement value only on request or on schedule. Outside the schedule, it sends it only when its validity or health changes. It then sends the latest value from the reserve, not more than one time in each half of its valid_for_msec.', href: `${GP}#querying-and-streaming-reports`, reading: NUMBERS },
+  missing: { text: 'A Client compares the replies to a query with the catalogue inventory. It requests a missing record by its full selectors. It repeats the wildcard only when it cannot name the record.', href: `${GP}#incomplete-exchanges` },
+  narrowed: { text: 'If a wildcard query receives TEMPORARILY_REJECTED, the Client makes the query narrower, for example to one function. It does not repeat the same query.', href: `${GP}#incomplete-exchanges` },
   deviceLost: {
-    text: 'Silence never shows that an inhibition is clear or a function healthy: a listed record that is missing or stale is never current.', href: `${GP}#monitoring`,
-    reading: 'The simulator’s reading of a point the specification does not settle: whether a Payload Manager that loses its device keeps renewing. Here it has nothing new to observe, so it sends no new report of the function, renewals included, as the Monitoring sequence draws it.',
+    text: 'When there is no report, the Client never shows an inhibition as clear or a function as healthy. A listed record that is missing or stale is never current.', href: `${GP}#monitoring`,
+    reading: 'Simulator interpretation: the specification does not tell if a Payload Manager continues to renew reports after it loses its device. In the simulator, it has no new data, so it sends no new report of the function and no renewals. The Monitoring sequence shows this.',
   },
-  inventory: { text: 'A function that advertises INHIBIT or MEASUREMENT lists its inventory in its catalogue entry, with the payload-inhibit or payload-measurement service binding.', href: `${PM}#binding-entries-to-functions` },
+  inventory: { text: 'If a function advertises INHIBIT or MEASUREMENT, its catalogue entry lists its inventory, with the payload-inhibit or payload-measurement service binding.', href: `${PM}#binding-entries-to-functions` },
 } satisfies Record<string, Rule>;
 
 /** The catalogue's prevents vocabulary for each generic operation (SCH inhibition.prevents). */
