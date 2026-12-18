@@ -6,7 +6,9 @@ Use it to see how the protocol works and what each side must implement. It is no
 
 ## Use the simulator
 
-1. Open the site and select an Example.
+The site opens on **Learn**, which plays Lesson 1. Each message stops for a short time, and a Bubble on its arrow tells what the message is and why it is sent. **Build** is the simulator with the blocks:
+
+1. Open **Build** and select an Example.
 2. Push **Play**, or step one message at a time.
 3. Select a message to see its fields, its bytes and its rule.
 4. Change the Project with the blocks, in four steps: Payload Manager, Payloads, Clients, Run.
@@ -33,6 +35,7 @@ CI runs these checks before it builds the site:
 | `npm run check:scenarios` | Each Example runs, and each built-in Scenario meets its checkpoints. |
 | `npm run check:obligations` | Each implementation item of the specification has a requirement in the simulator. |
 | `npm run check:blocks` | Each Example and Scenario goes through the blocks with no change. |
+| `npm run check:lessons` | Each Lesson matches `lesson.schema.json`, and its text points only at messages that its run sends and at fields that those messages have. |
 | `npm run build` | The TypeScript compiles and the site builds. |
 
 ## Layout
@@ -43,6 +46,7 @@ CI runs these checks before it builds the site:
 | `src/` | The engine (parties, request processing, streams, faults) and the page (diagram, detail, blocks). |
 | `examples/` | Example Projects, one JSON file each. |
 | `scenarios/` | Built-in Scenarios with their checkpoints. A Scenario can have a Situation, which changes its Example for that run only. |
+| `lessons/` | Lessons, one JSON file each, valid against `lesson.schema.json`. |
 | `presets.json` | Router and firmware presets. |
 | `project.schema.json` | The schema of a Project. |
 | `mavlink/` | The generated MAVLink library. See [mavlink/README.md](mavlink/README.md). |
