@@ -56,7 +56,8 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
   let where: Record<string, string> = {}; // the block behind each JSON Pointer
   let loading = false;
   let timer = 0;
-  const all = () => ({ blocks: { languageVersion: 0, blocks: [...parts.objects, ...parts.parties, ...parts.scenarios] } });
+  // A loose Device block in step 4 belongs in a Scenario: it is not a behaviour of the whole Project.
+  const all = () => ({ blocks: { languageVersion: 0, blocks: [...parts.objects, ...parts.parties, ...parts.scenarios.filter((b) => b.type !== 'device')] } });
   const report = () => {
     timer = 0;
     parts[part] = (Blockly.serialization.workspaces.save(ws) as WorkspaceState).blocks?.blocks ?? [];
@@ -87,7 +88,7 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
   });
   /** Connects a loose block at the end of the first statement input that accepts it. */
   const attach = (b: Blockly.BlockSvg) => {
-    if (b.getParent() || PART[b.type] || !b.previousConnection) return;
+    if (b.getParent() || PART[b.type] === part || !b.previousConnection) return;
     for (const host of ws.getAllBlocks(true)) {
       if (host === b || host.isInFlyout) continue;
       for (const input of host.inputList) {
@@ -107,7 +108,7 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
     b.moveTo(new Blockly.utils.Coordinate(right + 40, 0));
   };
   /** The blocks on show that belong inside another and are not: the run leaves them out. */
-  const loose = () => ws.getTopBlocks(false).filter((b) => !PART[b.type]);
+  const loose = () => ws.getTopBlocks(false).filter((b) => PART[b.type] !== part);
   /** Readable blocks: the start scale, smaller only as far as needed to show them all. */
   const fitView = () => {
     ws.setScale(START_SCALE);
@@ -157,11 +158,11 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
     step(n: number) {
       if (timer) { clearTimeout(timer); report(); } // an edit not yet reported belongs to the part on show
       ws.updateToolbox({ kind: 'categoryToolbox', contents: TOOLBOXES[n].contents });
+      stepNo = n; // before load(), so that the view fits the blocks as this step folds them
       if (TOOLBOXES[n].part !== part) {
         part = TOOLBOXES[n].part;
         load();
       }
-      stepNo = n;
       fold();
       Blockly.svgResize(ws);
     },
