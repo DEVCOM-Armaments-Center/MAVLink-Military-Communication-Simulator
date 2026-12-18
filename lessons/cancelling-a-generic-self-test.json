@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Cancel a generic self-test",
+  "description": "The catalogue declares the self-test cancellable. The Client cancels it, and the Device stops it.",
+  "scenario": "cancelling-a-generic-self-test",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: CANCELLING.", "why": "The Device starts to stop the self-test. The status gives the time of the cancel.", "lookAt": ["stage", "cancel_time_usec"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: CANCELLED.", "why": "The self-test stopped before its end.", "lookAt": ["stage", "result"]}
+  ]
+}

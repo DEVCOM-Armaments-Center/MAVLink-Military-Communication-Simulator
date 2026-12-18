@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Stop while a preempted command is on the Device",
+  "description": "A DISARM preempts an ARM that is on the Device. The DISARM completes only from the answer of the Device.",
+  "scenario": "stop-while-a-preempted-command-is-on-the-device",
+  "parent": "stops-and-protective-functions",
+  "messages": [
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 4, "what": "PAYLOAD_STATE: DISARMED, with change_source POLICY.", "why": "A link-loss policy disarms the light. But the ARM is still on the Device, so the DISARM of the second station stays outstanding.", "lookAt": ["activation_state", "change_source"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "second", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the DISARM of the second station is COMPLETED with SUCCESS.", "why": "The late ARM armed the light again. The DISARM completes when the Device tells that the light is disarmed.", "lookAt": ["stage", "result"]}
+  ]
+}

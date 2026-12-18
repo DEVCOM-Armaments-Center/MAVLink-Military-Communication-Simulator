@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Stop without a return path",
+  "description": "The downlink fails and the Payload Manager restarts. The operator sends a DISARM with no reply, and the Client confirms it when the link returns.",
+  "scenario": "stop-without-a-return-path",
+  "parent": "lost-replies-and-lost-link",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 2, "what": "PAYLOAD_OPERATION_REQUEST: DISARM, naming instance 1.", "why": "The Client receives nothing, so it offers the DISARM. It sends it only when the operator selects it.", "lookAt": ["operation", "instance_epoch"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 8, "what": "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS, from the record.", "why": "The link returned, and the Client sent the DISARM again without changes. Now the stop is confirmed.", "lookAt": ["stage", "result"]}
+  ]
+}

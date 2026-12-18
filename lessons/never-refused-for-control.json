@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Never refused for control",
+  "description": "Some requests are never refused for control: property reads, cancels, and requests from the own system of the vehicle.",
+  "scenario": "never-refused-for-control",
+  "parent": "second-station-and-router",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: the move of the ground station is CANCELLED.", "why": "The ground station is not in control now. But a cancel is never refused for control.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "companion", "what": "PAYLOAD_OPERATION_STATUS: the move of the companion computer is ACCEPTED.", "why": "The companion computer is in the system of the vehicle. Its requests are never refused for control.", "lookAt": ["stage"]}
+  ]
+}

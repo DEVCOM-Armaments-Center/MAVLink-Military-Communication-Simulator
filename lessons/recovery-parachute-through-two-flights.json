@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Recovery parachute through two flights",
+  "description": "The Client shows the parachute from its state and the landed state of the vehicle. A DISARM after a release removes a protection, so it is not a stop.",
+  "scenario": "recovery-parachute-through-two-flights",
+  "parent": "stops-and-protective-functions",
+  "messages": [
+    {"name": "EXTENDED_SYS_STATE", "from": "autopilot", "nth": 3, "what": "EXTENDED_SYS_STATE: the vehicle takes off.", "why": "In the air, the parachute needs attention until a current report shows that it protects the vehicle.", "lookAt": ["landed_state"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "what": "PAYLOAD_OPERATION_STATUS: the DISARM of the crew is ACCEPTED.", "why": "The parachute is COMPLETED after its release. This DISARM is an ordinary request, and it completes only from the answer of the Device.", "lookAt": ["stage", "operation"]}
+  ]
+}

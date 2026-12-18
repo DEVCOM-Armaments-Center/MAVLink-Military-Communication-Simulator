@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Non-safe state kept current",
+  "description": "While the light is ARMED, the Payload Manager renews PAYLOAD_STATE from its reserve. A slow link stops a stream rule, but not the renewals.",
+  "scenario": "non-safe-state-kept-current",
+  "parent": "lost-replies-and-lost-link",
+  "messages": [
+    {"name": "STATUSTEXT", "from": "manager", "what": "STATUSTEXT tells that the stream rule is suspended.", "why": "The link fell to 1200 bit/s, and the rule does not fit the budget. The renewals of the ARMED state continue.", "lookAt": ["text"]},
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 15, "what": "PAYLOAD_STATE: ARMED, renewed from the reserve.", "why": "A non-safe state must stay current. The Payload Manager sends it within half its 3 s validity.", "lookAt": ["activation_state", "valid_for_msec"]}
+  ]
+}

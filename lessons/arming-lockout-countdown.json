@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Arming lockout countdown",
+  "description": "A lockout after launch prevents the ARM of the hook release. A measurement shows the time that remains, but only a CLEAR report ends the lockout.",
+  "scenario": "arming-lockout-countdown",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_INHIBIT", "from": "manager", "nth": 3, "what": "PAYLOAD_INHIBIT: inhibition 5 is ACTIVE, reason LOCKOUT.", "why": "It links measurement 3 with the role REMAINING_UNTIL_CLEAR. Thus the Client shows that measurement as a countdown.", "lookAt": ["inhibit_state", "inhibit_reason", "measurement_id", "measurement_role"]},
+    {"name": "PAYLOAD_INHIBIT", "from": "manager", "nth": 16, "what": "PAYLOAD_INHIBIT: inhibition 5 is CLEAR.", "why": "The countdown reached 0 before, but the inhibition was still ACTIVE. Only this CLEAR report clears it.", "lookAt": ["inhibit_state"]}
+  ]
+}

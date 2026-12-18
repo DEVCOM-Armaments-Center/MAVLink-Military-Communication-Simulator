@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Catalogue download retried after a dropout",
+  "description": "The downlink stops during a catalogue download. The Client sends its MAVLink FTP requests again, waits, and then downloads the file.",
+  "scenario": "catalogue-download-retried-after-a-dropout",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "nth": 5, "what": "A MAVLink FTP reply is lost.", "why": "The downlink stopped. The Client sends each request again after about 1 s with no reply."}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Continuous operation",
+  "description": "The operator switches the light on and off. Each request completes when the light is in its new state.",
+  "scenario": "continuous-operation",
+  "parent": "arm-and-activate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: ACTIVATE is COMPLETED with SUCCESS.", "why": "A continuous function completes ACTIVATE when it is on. It stays ACTIVE until a DEACTIVATE.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 6, "what": "PAYLOAD_OPERATION_STATUS: DEACTIVATE is COMPLETED with SUCCESS.", "why": "The light is off. The Payload Manager renews the INACTIVE state for three validity periods, and then the state becomes stale.", "lookAt": ["stage", "result"]}
+  ]
+}

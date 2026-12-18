@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Requests through a Router",
+  "description": "A Router that cannot decode the dialect sends each PAYLOAD_* message on all other links. Each station uses only the status that names it.",
+  "scenario": "requests-through-a-router",
+  "parent": "second-station-and-router",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "to": "manager", "what": "The Router forwards the request of station A to Payload Manager 1/1.", "why": "The Router cannot read the target, so it also sends the request to 1/191. Manager 1/191 ignores it.", "lookAt": ["target_system", "target_component"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS, to station A.", "why": "Station B also receives this status. It names requester 255/190, so B discards it.", "lookAt": ["requester_system_id", "stage"]}
+  ]
+}

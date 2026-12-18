@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Stream limits",
+  "description": "The Payload Manager accepts a stream rule only when it fits the budget of the link. When the link becomes slower, it stops a rule and tells the operator.",
+  "scenario": "stream-limits",
+  "parent": "discovery",
+  "messages": [
+    {"name": "COMMAND_ACK", "from": "manager", "nth": 9, "what": "COMMAND_ACK: TEMPORARILY_REJECTED for the 50 ms PAYLOAD_MEASUREMENT stream.", "why": "The worst-case load of this rule is more than the budget. The Payload Manager installs nothing, and the existing rules do not change.", "lookAt": ["command", "result"]},
+    {"name": "STATUSTEXT", "from": "manager", "what": "STATUSTEXT tells that the PAYLOAD_STATE rule is suspended.", "why": "The link speed fell to 2000 bit/s. The rule does not fit now, so the Payload Manager stops it until the link recovers.", "lookAt": ["text"]}
+  ]
+}

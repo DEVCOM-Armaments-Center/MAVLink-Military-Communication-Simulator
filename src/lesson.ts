@@ -12,7 +12,7 @@ export interface MessageText { name: string; from: string; to?: string; nth?: nu
 export interface LessonPart { scenario: string; messages: MessageText[] }
 
 /** A Lesson file (lessons/*.json, lesson.schema.json). `then` plays more Scenarios after the first, in order. */
-export interface Lesson extends LessonPart { title: string; order?: number; parent?: string; then?: LessonPart[] }
+export interface Lesson extends LessonPart { title: string; description?: string; order?: number; parent?: string; then?: LessonPart[] }
 
 /** The Scenarios a Lesson plays, in order. */
 export const lessonParts = (lesson: Lesson): LessonPart[] => [lesson, ...(lesson.then ?? [])];

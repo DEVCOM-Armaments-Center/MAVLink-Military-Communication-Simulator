@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Nobody in control",
+  "description": "No station is in control. The Payload Manager accepts only stops, cancels and property reads, until a station requests control.",
+  "scenario": "nobody-in-control",
+  "parent": "second-station-and-router",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "what": "PAYLOAD_OPERATION_STATUS: the ARM of the ground station is REJECTED with NOT_IN_CONTROL.", "why": "CONTROL_STATUS has gcs_main 0. Thus no station is in control, and an ARM is not permitted.", "lookAt": ["stage", "result"]},
+    {"name": "COMMAND_ACK", "from": "router", "to": "second", "nth": 5, "what": "COMMAND_ACK: ACCEPTED for the control request of the second station.", "why": "Nobody has control, so the Payload Manager gives control to the second station.", "lookAt": ["command", "result"]}
+  ]
+}

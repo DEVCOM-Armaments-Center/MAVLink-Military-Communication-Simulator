@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Payload demated while armed",
+  "description": "The payload is demated while ARMED, with its Payload Manager. After the payload is mated again, it starts DISARMED under a new instance.",
+  "scenario": "payload-demated-while-armed",
+  "parent": "restart-and-demate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 2, "what": "PAYLOAD_OPERATION_REQUEST: DISARM. It cannot reach the demated payload.", "why": "The Client receives no messages, so it shows ARMED as not current and offers DISARM.", "lookAt": ["operation"]},
+    {"name": "PAYLOAD_STATE", "from": "manager", "nth": 6, "what": "PAYLOAD_STATE: DISARMED, under a new instance epoch.", "why": "The payload was mated again and starts in its initial state. This newer report replaces the ARMED state.", "lookAt": ["activation_state", "instance_epoch"]}
+  ]
+}

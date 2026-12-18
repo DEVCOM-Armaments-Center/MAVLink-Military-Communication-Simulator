@@ -47,6 +47,13 @@
       .outline button { width: 100%; text-align: left; border-color: transparent; display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; }
       .outline button[aria-current='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
       .outline .done { color: var(--good); font-weight: 700; }
+      /* More cases: collapsed under their main Lesson, indented to its title. */
+      .outline .more { margin-left: 1.5rem; }
+      .outline .more summary { cursor: pointer; color: var(--muted); padding: var(--s1) 0; }
+      .outline .more ol { margin: 0; }
+      .outline .more button { grid-template-columns: 1fr auto; }
+      #lesson-description { margin: var(--s1) 0 var(--s2); }
+      #lesson-description:empty { display: none; }
       /* Playback controls: Pause and Play are the same width, so that the row does not move. */
       .playback .toggle { min-width: 4.5rem; }
       .playback .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 6.5rem; }
@@ -261,6 +268,7 @@
         <div class="pane-head">
           <h2 id="lesson-heading">Lesson</h2>
         </div>
+        <p id="lesson-description" class="small muted"></p>
         <div id="learn-diagram" class="diagram">The MAVLink library loads…</div>
       </section>
       <section class="pane" id="learn-detail-pane" aria-labelledby="learn-detail-heading" tabindex="-1">

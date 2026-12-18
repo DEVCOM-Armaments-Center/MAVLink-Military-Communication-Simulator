@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Instance-monotonic time basis",
+  "description": "The Payload Manager has only a monotonic clock. The Client stamps its requests from a TIMESYNC estimate, and it makes a new estimate after a restart.",
+  "scenario": "instance-monotonic-time-basis",
+  "parent": "arm-and-activate",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "what": "PAYLOAD_OPERATION_REQUEST: ARM, stamped on INSTANCE_MONOTONIC.", "why": "The Client calculated the clock of the Payload Manager from TIMESYNC. It stamps the request at its estimate less the uncertainty.", "lookAt": ["time_basis", "request_time_usec", "instance_epoch"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 3, "what": "PAYLOAD_OPERATION_REQUEST: DISARM on the UNKNOWN basis, with request_time_usec 0.", "why": "After the restart, the TIMESYNC answer was lost, so the Client has no estimate. Only a stop can use the UNKNOWN basis.", "lookAt": ["time_basis", "request_time_usec"]}
+  ]
+}

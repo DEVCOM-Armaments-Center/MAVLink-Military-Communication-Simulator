@@ -1,0 +1,11 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Overlapping streams",
+  "description": "Two stream rules for PAYLOAD_STATE overlap. Each function uses the shortest interval that applies to it.",
+  "scenario": "overlapping-streams",
+  "parent": "discovery",
+  "messages": [
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 8, "what": "MAV_CMD_SET_MESSAGE_INTERVAL asks for PAYLOAD_STATE of function 2 every 100 ms.", "why": "A rule for all functions of payload 10 is already installed at 1 s. Function 2 now has two rules, and it uses the shorter interval.", "lookAt": ["command", "param1", "param2"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 9, "what": "MAV_CMD_SET_MESSAGE_INTERVAL with interval -1 removes the 100 ms rule.", "why": "After the removal, function 2 uses the wildcard rule again: one PAYLOAD_STATE each second.", "lookAt": ["param2"]}
+  ]
+}

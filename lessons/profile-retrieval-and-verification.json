@@ -1,0 +1,10 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "Profile retrieval and verification",
+  "description": "The Client checks the SHA-256 of each capability profile. A profile that fails the check is not used.",
+  "scenario": "profile-retrieval-and-verification",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: the generic self-test is COMPLETED with SUCCESS.", "why": "The recorder profile failed its check, so the Client sends no profile operation. Generic operations still work.", "lookAt": ["stage", "result", "operation"]}
+  ]
+}
