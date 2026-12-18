@@ -51,6 +51,15 @@
         link says why. The specification has no rule for this case; it comes from firmware source.
       </li>
     </ul>
+    <p>
+      <strong>Operator control needs <code>development.xml</code> too.</strong> Where a system uses the operator control
+      protocol, the Payload Manager learns who is in control from <code>CONTROL_STATUS</code>, a
+      <code>development.xml</code> message, not an upstream common one. A router that cannot decode it forwards it on every
+      link or drops it, like any dialect message; dropped, the Payload Manager never applies operator control.
+      <code>MAV_CMD_REQUEST_OPERATOR_CONTROL</code> rides in <code>COMMAND_LONG</code> and passes either way
+      (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control">Operator Control</a>).
+      Here a Router built with the dialect also decodes the <code>development.xml</code> revision the release pins.
+    </p>
 
     <h2 id="routers">Router presets</h2>
     <p>

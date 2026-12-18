@@ -505,6 +505,15 @@ function renderBeliefs(beliefs: Record<string, any>) {
             return el('button', { type: 'button', textContent: `${o.operation === 'DISARM' ? 'Disarm' : 'Deactivate'} function ${o.function} (instance ${o.instanceEpoch})`, onclick: () => operate({ client: c.id, manager: managerId(key), operation: `PAYLOAD_OPERATION_${o.operation}`, payloadId, functionId }) });
           })));
       }
+      // NOT_IN_CONTROL is shown to the operator, who alone chooses whether to request control (GP #operator-control).
+      const refused = Object.entries(m.requests).filter(([, r]) => r.result === 'NOT_IN_CONTROL').map(([id]) => id);
+      const system = project.clients.find((p) => p.id === c.id)?.systemId;
+      if (refused.length && m.control?.gcsMain !== system) {
+        body.push(el('div', { className: 'alert small' },
+          el('strong', { textContent: `Not in control of manager ${key}: request ${refused.join(', ')} rejected NOT_IN_CONTROL. ` }),
+          m.control?.request === 'SENT' ? 'Control requested; waiting for the answer.' : 'Nothing is sent until you choose.', el('br'),
+          ...(m.control?.request === 'SENT' ? [] : [el('button', { type: 'button', textContent: 'Request control', onclick: () => operate({ client: c.id, manager: managerId(key), control: 'request' }) })])));
+      }
       const list = el('ul', { className: 'items' });
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
@@ -522,7 +531,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
       body.push(el('p', { className: 'small muted' }, `Manager ${key} · time basis `,
         el('span', { className: `chip ${m.time === 'no usable basis' ? 'bad' : 'good'}`, textContent: m.time }),
         ...Object.entries(m.pendingEpochs ?? {}).map(([payloadId, epoch]) => el('span', { className: 'chip warn', textContent: `payload ${payloadId}: confirming epoch ${epoch}` })),
-        ...(m.manifest === 'unsupported' ? [' ', el('span', { className: 'chip warn', textContent: 'manifest not supported' })] : [])), list);
+        ...(m.manifest === 'unsupported' ? [' ', el('span', { className: 'chip warn', textContent: 'manifest not supported' })] : []),
+        ...(m.control ? [' ', el('span', { className: `chip ${m.control.gcsMain === system ? 'good' : 'warn'}`, textContent: m.control.gcsMain === system ? 'in control' : m.control.gcsMain ? `GCS ${m.control.gcsMain} in control` : 'no GCS in control' })] : [])), list);
     }
     return el('section', {}, ...body);
   });
@@ -586,6 +596,7 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
   ];
   const requests = Object.entries(m.requests).filter(([, r]) => r.function === fk);
   const profile = limited ? [] : profileForms(clientId, m, key, payloadId, functionId);
+  const inControl = m.control?.gcsMain === project.clients.find((p) => p.id === clientId)?.systemId;
   const outstanding = (stage: string) => !['COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'UNKNOWN', 'TIMED_OUT'].includes(stage);
   return [
     el('h3', { textContent: `${f.payloadLabel}: ${f.functionLabel}` }),
@@ -595,6 +606,8 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
     el('h4', { textContent: `Send from ${clientName}, now` }),
     ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : profile.length ? [] : [el('p', { className: 'small muted', textContent: 'No operation this Client can send.' })]),
     ...(streams.length ? [el('div', { className: 'actions' }, ...streams)] : []),
+    ...(m.control && !limited ? [el('div', { className: 'actions' }, el('button', { type: 'button', textContent: inControl ? 'Release control' : 'Request control',
+      onclick: () => operate({ client: clientId, manager: managerId(key), control: inControl ? 'release' : 'request' }) }))] : []),
     ...profile,
     ...(requests.length || m.withheld?.length ? [el('h4', { textContent: 'Its requests' }), el('ul', { className: 'small' },
       ...(m.withheld ?? []).map((w) => el('li', { textContent: `Not sent: ${w}${limited ? '. Without a supported manifest it sends only a generic stop.' : '.'}` })),

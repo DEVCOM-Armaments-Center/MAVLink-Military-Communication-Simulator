@@ -14,7 +14,10 @@ export function row(e: LogEntry): Row {
   const f = e.fields as Record<string, any>;
   const cue = (c: unknown, bad = BAD.test(short(c))) => ({ name: e.name, cue: short(c), bad });
   switch (e.name) {
-    case 'COMMAND_LONG': return { name: short(f.command), cue: String(f.param1).replace(/^\d+ \((.*)\)$/, '$1') };
+    case 'COMMAND_LONG':
+      if (f.command === 'MAV_CMD_REQUEST_OPERATOR_CONTROL') return { name: short(f.command), cue: f.param1 ? `request for ${f.param4}` : `release by ${f.param4}` };
+      return { name: short(f.command), cue: String(f.param1).replace(/^\d+ \((.*)\)$/, '$1') };
+    case 'CONTROL_STATUS': return { name: e.name, cue: f.gcs_main ? `GCS ${f.gcs_main} in control` : 'no GCS in control' };
     case 'COMMAND_ACK': return cue(f.result);
     case 'PAYLOAD_OPERATION_REQUEST': return cue(f.operation);
     case 'PAYLOAD_OPERATION_STATUS': {
