@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Linear actuator",
-  "description": "A Catalogue Payload Manager presenting payload 13, two actuators that share one drive, each with the dialect's example linear actuator profile: its position is read-only, its holding force can be read and written within 0 to 200 N, and move to position is a cancellable action with typed input and result. The catalogue constraint dual-actuator-exclusive-motion names both moves, so one is refused UNAVAILABLE while the other runs.",
+  "description": "A Catalogue Payload Manager presenting payload 13, two actuators that share one drive, each with the dialect's example linear actuator profile: its position is read-only, its holding force can be read and written within 0 to 200 N, and move to position is a cancellable action with typed input and result. The catalogue constraint dual-actuator-exclusive-motion names both moves, so one is refused UNAVAILABLE while the other runs. No standard type fits, so the functions are PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED, and the catalogue names their private definition with privateTypeKey com.example.linear-actuator. A move can be stopped while it runs, so each axis advertises DEACTIVATE. MAVLink defines no standard actuator service for this.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -18,9 +18,9 @@
             {
               "functionId": 1,
               "label": "Axis A",
-              "type": "PAYLOAD_FUNCTION_TYPE_UNKNOWN",
+              "type": "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
-              "capabilityFlags": [],
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"],
               "profiles": [
                 {
                   "profileSchemaVersion": 1,
@@ -157,9 +157,9 @@
             {
               "functionId": 2,
               "label": "Axis B",
-              "type": "PAYLOAD_FUNCTION_TYPE_UNKNOWN",
+              "type": "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
-              "capabilityFlags": [],
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"],
               "profiles": [
                 {
                   "profileSchemaVersion": 1,
@@ -314,12 +314,14 @@
               {
                 "functionId": 1,
                 "descriptorRevision": 1,
+                "privateTypeKey": "com.example.linear-actuator",
                 "label": "Axis A",
                 "description": "Axis A"
               },
               {
                 "functionId": 2,
                 "descriptorRevision": 1,
+                "privateTypeKey": "com.example.linear-actuator",
                 "label": "Axis B",
                 "description": "Axis B"
               }

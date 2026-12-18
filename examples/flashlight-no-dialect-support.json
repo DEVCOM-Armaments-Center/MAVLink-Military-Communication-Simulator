@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Flashlight, a Client without dialect support",
-  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; UASTool on ATAK does not, so it can only watch the light's activation state and stop it.",
+  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; UASTool on ATAK does not, so it can only watch the light's activation state and stop it. A real illuminator binds the MAVLink Illuminator Protocol; here the light is switched with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

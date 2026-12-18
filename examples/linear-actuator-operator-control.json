@@ -18,9 +18,9 @@
             {
               "functionId": 1,
               "label": "Axis A",
-              "type": "PAYLOAD_FUNCTION_TYPE_UNKNOWN",
+              "type": "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
-              "capabilityFlags": [],
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"],
               "profiles": [
                 {
                   "profileSchemaVersion": 1,
@@ -157,9 +157,9 @@
             {
               "functionId": 2,
               "label": "Axis B",
-              "type": "PAYLOAD_FUNCTION_TYPE_UNKNOWN",
+              "type": "PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
-              "capabilityFlags": [],
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"],
               "profiles": [
                 {
                   "profileSchemaVersion": 1,
@@ -314,12 +314,14 @@
               {
                 "functionId": 1,
                 "descriptorRevision": 1,
+                "privateTypeKey": "com.example.linear-actuator",
                 "label": "Axis A",
                 "description": "Axis A"
               },
               {
                 "functionId": 2,
                 "descriptorRevision": 1,
+                "privateTypeKey": "com.example.linear-actuator",
                 "label": "Axis B",
                 "description": "Axis B"
               }
