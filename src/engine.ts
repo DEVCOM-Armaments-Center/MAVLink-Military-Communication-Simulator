@@ -199,7 +199,6 @@ export function run(declared: Project, scenario: Scenario): Result {
         cause = entry;
         for (const r of onConnector) r.receive(message, io(r));
         entry.beliefs = beliefs();
-        cause = entry.cause as unknown as Cause; // the Router's forward is the same message, with the same cause
         arrived?.();
       });
     }
