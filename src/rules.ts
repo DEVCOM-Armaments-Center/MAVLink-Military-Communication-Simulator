@@ -72,6 +72,18 @@ export const RULES = {
     text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
     reading: 'The simulator’s reading: the specification lets a Client without a usable time basis stamp only a stop, and shows no other request from it. The simulated Client sends the operator’s request anyway, on the UNKNOWN basis, so that the rejection can be seen.',
   },
+  systemControl: { text: 'The vehicle’s system manager publishes its controlling GCS in CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER. A Payload Manager applies operator control once it arrives, and keeps the latest one until a newer one replaces it.', href: `${GP}#operator-control` },
+  notInControl: { text: 'At step 5, a request from another system that the operator control protocol does not let control the Payload Manager is rejected NOT_IN_CONTROL. Components of its own system, stops, cancels and property reads are never rejected for control.', href: `${GP}#operator-control` },
+  requestControl: {
+    text: 'A Client that gets NOT_IN_CONTROL shows it to its operator and never requests control by itself. Only on the operator’s choice does it send MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager rather than to the system manager, which would hand over the whole vehicle.',
+    href: `${GP}#operator-control`,
+    reading: 'The simulator’s choice of parameters: param2 1 (allow later takeover), param3 10 s, param4 the Client’s own system ID.',
+  },
+  controlGranted: {
+    text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or nobody holds control, acknowledges it, and publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag. Otherwise it uses the system manager’s.',
+    href: `${GP}#operator-control`,
+    reading: 'The simulator’s reading: when takeover is not allowed the request is answered FAILED, and the GCS in control is not asked, as development.xml would have it.',
+  },
   routing: { text: 'A router forwards a message that names a target on the link where it has heard that component, and a message that names none on every other link. It forwards the frame unchanged, so the packet source stays the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
   routerBroadcast: { text: 'A router that cannot decode this dialect cannot read a PAYLOAD_* message’s target, so it forwards the message on every link. Every Payload Manager behind it ignores a request not addressed to it, and every Client receives every report and status.', href: `${GP}#several-payload-managers-and-several-payloads` },
   routerDrop: {

@@ -2,6 +2,7 @@
 // Step 13, the function's condition, belongs to the operations it checks (operations.ts).
 // GP #processing-order, with the stop exceptions of GP #stops.
 import { type ManagerClock, TOLERANCE_MS } from './clock.ts';
+import type { Control } from './control.ts';
 import type { Fields } from './codec.ts';
 import { type Operation, type Stop, type Traits, stopOf } from './lifecycle.ts';
 import type { RequestRecord } from './records.ts';
@@ -12,6 +13,8 @@ export interface Context {
   componentId: number;
   nowMs: number;
   clock: ManagerClock;
+  /** The operator control it applies (GP #operator-control); undefined while it applies none. */
+  control?: Control;
   /** The function's current description and instance, or undefined when it does not exist. */
   lookup(payloadId: number, functionId: number): {
     traits: Traits; instanceEpoch: bigint; descriptorRevision: number;
@@ -55,7 +58,17 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   if (!record && !stop) return { answer: 'reject', result: 'TEMPORARILY_REJECTED' };
   const reject = (result: string): Verdict => ({ answer: 'reject', result, record });
 
-  // 5. Authorisation and operator control. shortcut: every requester is authorised and in control; ticket 13 brings NOT_IN_CONTROL.
+  // 5. Authorisation and operator control. shortcut: every requester is authorised.
+  // Never refused for control: its own system's components, stops, and property reads (cancels are another message).
+  const read = r.operation === 'PROFILE' && !!r.property_id && !r.input_len;
+  if (ctx.control && r.requester_system_id !== ctx.systemId && !stop && !read) {
+    // Special controlled operations: an arm or activate, and a protective disarm or deactivate (not a stop, so here).
+    // shortcut: a PROFILE action is not special; ticket 16 brings actions, which say whether they arm or activate.
+    const special = ['ARM', 'ACTIVATE', 'DISARM', 'DEACTIVATE'].includes(r.operation);
+    const { main, secondary } = ctx.control;
+    const inControl = main !== 0 && (r.requester_system_id === main || (!special && secondary.includes(r.requester_system_id as number)));
+    if (!inControl) return reject('NOT_IN_CONTROL');
+  }
 
   // 6. Structurally invalid.
   if (r.operation === 'NONE' || !(r.operation in GENERIC || r.operation === 'PROFILE')) return reject('UNSUPPORTED');

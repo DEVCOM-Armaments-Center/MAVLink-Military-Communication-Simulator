@@ -17,6 +17,20 @@ export interface Project {
    * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
    */
   landedState?: string;
+  /** Present: the vehicle uses the operator control protocol of development.xml, and its system manager publishes CONTROL_STATUS. */
+  operatorControl?: OperatorControlDecl;
+}
+
+/** The vehicle's system manager and the control it publishes in CONTROL_STATUS when the run starts. */
+export interface OperatorControlDecl {
+  /** The component that sends CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER, such as the autopilot. */
+  systemManager: { id: string; name: string; systemId: number; componentId: number };
+  /** System ID of the GCS in control; 0: none. */
+  gcsMain: number;
+  /** Multi-owner mode: further GCS system IDs that may send state-changing requests, but no special controlled operation. */
+  gcsSecondary?: number[];
+  /** Whether a request for control is granted without asking the GCS in control. Default true. */
+  takeoverAllowed?: boolean;
 }
 
 /** Router settings. A preset (presets.json) is one of these for a named firmware. */
@@ -155,6 +169,7 @@ export type ClientAction = { atMs: number; client: string; manager?: string } & 
   | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
   | { resend: number } // request_id
   | { command: ReportCommand }
+  | { control: 'request' | 'release' } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
 );
 
 /** MAV_CMD_REQUEST_MESSAGE or MAV_CMD_SET_MESSAGE_INTERVAL for a report; a selector left out is 0, the wildcard. */
