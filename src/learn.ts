@@ -165,7 +165,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       try {
         history.replaceState(null, '', lessonAddress(lesson.key, i + 1));
       } catch {} // a browser's limit on address changes: the Lesson still plays
-    }, (ms) => timeBubble(box, ms));
+    }, (ms, done) => timeBubble(box, ms, done));
     player.paused = hold;
     player.go(at - 1);
   }

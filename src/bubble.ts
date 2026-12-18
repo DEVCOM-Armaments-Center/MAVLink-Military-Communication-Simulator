@@ -7,12 +7,12 @@ import { row, rowText } from './view.ts';
 /** The simulated time since the last step, as the Bubble shows it. */
 export const sinceLast = (ms: number) => (ms < 1000 ? `+${Math.round(ms)} ms` : `+${(ms / 1000).toFixed(1)} s`);
 
-/** The hold on show: the next step comes `ms` after `start`. */
-let hold: { box: HTMLElement; start: number; ms: number } | undefined;
+/** The hold on show: the next step comes `ms` after `start`, and `done` of the hold had gone by at `start`. */
+let hold: { box: HTMLElement; start: number; ms: number; done: number } | undefined;
 
-/** Starts the Bubble's timer circle in `box`: the next step comes in `ms`. No `ms` (paused, held or last step) hides it. */
-export function timeBubble(box: HTMLElement, ms?: number) {
-  hold = ms ? { box, start: performance.now(), ms } : undefined;
+/** Starts the Bubble's timer circle in `box`: the next step comes in `ms`, with `done` (0 to 1) of the hold gone by. No `ms` (paused, held or last step) hides it. */
+export function timeBubble(box: HTMLElement, ms?: number, done = 0) {
+  hold = ms ? { box, start: performance.now(), ms, done } : undefined;
   spin(box);
 }
 
@@ -22,7 +22,7 @@ function spin(box: HTMLElement) {
   if (!ring) return;
   ring.ownerSVGElement!.style.visibility = hold?.box === box ? '' : 'hidden';
   ring.getAnimations().forEach((a) => a.cancel());
-  if (hold?.box === box) ring.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], { duration: hold.ms, fill: 'forwards' }).currentTime = performance.now() - hold.start;
+  if (hold?.box === box) ring.animate([{ strokeDashoffset: hold.done }, { strokeDashoffset: 1 }], { duration: hold.ms, fill: 'forwards' }).currentTime = performance.now() - hold.start;
 }
 
 /** What the Bubble names: the row's message, a MAVLink FTP transfer, or a group of messages. */

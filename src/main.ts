@@ -201,7 +201,7 @@ function start(s: Scenario, at = 0) {
   steps.setProblems(blockers);
   showRouter();
   runSteps = lessonSteps(result).steps;
-  player = playback(runSteps, show, (ms) => timeBubble($('diagram'), ms));
+  player = playback(runSteps, show, (ms, done) => timeBubble($('diagram'), ms, done));
   playhead = at; // the detail area starts on the Scenario, not on a message
   renderRequirements();
   // The first step, paused; a replay from `at` shows the last step before it, as it was on show.
