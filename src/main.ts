@@ -198,7 +198,7 @@ function start(s: Scenario, at = 0) {
   blockers = result.refusals.map((r) => ({ path: r.at ?? '', message: r.text, rule: r.rule }));
   steps.setProblems(blockers);
   showRouter();
-  runSteps = lessonSteps({ title: '', scenario: '', messages: [] }, result).steps;
+  runSteps = lessonSteps({ scenario: '', messages: [] }, result).steps;
   player = playback(runSteps, show);
   setPlaying(false);
   upto = 0;
