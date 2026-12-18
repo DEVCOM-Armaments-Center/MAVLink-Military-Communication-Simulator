@@ -1,6 +1,6 @@
 {
   "name": "Cancelling a Non-Cancellable Action",
-  "description": "The specification's Cancelling a Non-Cancellable Action: the gripper's release is not cancellable, so the cancel is answered at once with the request's current stage and UNSUPPORTED, and the release runs to its real outcome. Session and request IDs are the Client's own.",
+  "description": "This is the specification's Cancelling a Non-Cancellable Action. The gripper's release is not cancellable. Thus the Payload Manager answers the cancel immediately with the current stage of the request and UNSUPPORTED. The release runs to its real outcome. The session and request IDs are the Client's own.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancelling-a-non-cancellable-action",
   "example": "gripper",
   "untilMs": 8000,

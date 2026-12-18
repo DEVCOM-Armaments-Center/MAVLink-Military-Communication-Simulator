@@ -1,6 +1,6 @@
 {
   "name": "Download That Races a Change",
-  "description": "The specification's Download That Races a Change. Payload 16 is attached and revision 2 is announced. The Client's request to open the file is held on the link for 1 s. Meanwhile payload 17 is attached, revision 3 is published, and its status is lost. The Client receives the bytes of revision 3, whose CRC is not the one it holds, so the check fails. It requests the status again, gets revision 3, fetches the file again, and validates it. The simulator's revisions are 2 and 3 where the diagram shows 5 and 6; the delay on the link is how the simulator makes the race happen.",
+  "description": "This is the specification's Download That Races a Change. Payload 16 is attached, and the Payload Manager announces revision 2. The link delays the Client's request to open the file by 1 s. During this time, payload 17 is attached, the Payload Manager publishes revision 3, and its status is lost. The Client receives the bytes of revision 3. Their CRC is not the CRC that the Client has, so the check fails. The Client queries the status again, receives revision 3, downloads the file again and validates it. The simulator's revisions are 2 and 3, where the diagram shows 5 and 6. The simulator delays the link to make the race occur.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#download-that-races-a-change",
   "example": "searchlight",
   "untilMs": 6000,

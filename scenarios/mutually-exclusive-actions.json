@@ -1,6 +1,6 @@
 {
   "name": "Mutually Exclusive Actions",
-  "description": "The specification's Mutually Exclusive Actions: the two actuators of payload 13 share one drive, and the catalogue constraint dual-actuator-exclusive-motion names both move-to-position actions. While actuator A moves, the Payload Manager rejects B's move with UNAVAILABLE. The positions and request IDs are the simulator's.",
+  "description": "This is the specification's Mutually Exclusive Actions. The two actuators of payload 13 share one drive. The catalogue constraint dual-actuator-exclusive-motion names both move-to-position actions. While actuator A moves, the Payload Manager rejects B's move with UNAVAILABLE. The positions and request IDs are the simulator's.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#mutually-exclusive-actions",
   "example": "linear-actuator",
   "untilMs": 10000,

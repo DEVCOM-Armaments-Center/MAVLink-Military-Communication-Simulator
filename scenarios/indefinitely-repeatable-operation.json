@@ -1,6 +1,6 @@
 {
   "name": "Indefinitely Repeatable Operation",
-  "description": "The pulse fires twice. Each ACTIVATE completes, the function returns to INACTIVE after each, and no resource report is expected.",
+  "description": "The pulse operates two times. Each ACTIVATE completes, and the function returns to INACTIVE after each. No resource report is expected.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#indefinitely-repeatable-operation",
   "example": "laser-pointer",
   "untilMs": 4000,

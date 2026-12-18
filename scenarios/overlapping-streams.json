@@ -1,6 +1,6 @@
 {
   "name": "Overlapping Streams",
-  "description": "A wildcard rule over payload 10 and a faster rule for its function 2 overlap. The shortest interval wins per function, with one schedule each; removing the faster rule leaves both functions on the wildcard's interval. Intervals are in microseconds, as common.xml gives them.",
+  "description": "A wildcard rule for payload 10 and a faster rule for its function 2 overlap. Each function uses the shortest interval, with one schedule for each function. After the removal of the faster rule, both functions use the interval of the wildcard rule. Intervals are in microseconds, as in common.xml.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#overlapping-streams",
   "example": "light-bar",
   "untilMs": 9000,

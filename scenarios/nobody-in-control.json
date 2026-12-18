@@ -1,6 +1,6 @@
 {
   "name": "Nobody in Control",
-  "description": "The simulator's own Scenario for operator control. The autopilot, the system manager, publishes CONTROL_STATUS with gcs_main 0: no GCS is in control. Then only stops, cancels and property reads are accepted from other systems, so the ground station's ARM is rejected NOT_IN_CONTROL. The second station's operator requests control of the Payload Manager. Nobody holds control, so it is granted, and the second station's ARM completes. The ground station, not in control, still disarms the beam, because a stop is never rejected for control.",
+  "description": "This is the simulator's own Scenario for operator control. The autopilot, the system manager, publishes CONTROL_STATUS with gcs_main 0. This value tells that no GCS is in control. Then the Payload Manager accepts only stops, cancels and property reads from other systems. For this reason, it rejects the ARM of the ground station with NOT_IN_CONTROL. The operator of the second station requests control of the Payload Manager. No system has control, so the Payload Manager grants it, and the ARM of the second station completes. The ground station is not in control, but it still disarms the beam, because a stop is never rejected for control.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control",
   "example": "laser-pointer-operator-control",
   "untilMs": 12000,

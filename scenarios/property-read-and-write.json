@@ -1,6 +1,6 @@
 {
   "name": "Property Read and Write",
-  "description": "The specification's Property Read and Write: the linear actuator's holding force is read with no input, then written. A value outside the property's range is rejected before the Device is contacted. Request IDs are the Client's own.",
+  "description": "This Scenario is the Property Read and Write sequence of the specification. The Client reads the holding force of the linear actuator with no input, then writes it. The Payload Manager rejects a value outside the range of the property before it contacts the Device. The Client uses its own request IDs.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#property-read-and-write",
   "example": "linear-actuator",
   "untilMs": 7000,

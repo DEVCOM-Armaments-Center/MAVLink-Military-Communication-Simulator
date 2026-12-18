@@ -1,6 +1,6 @@
 {
   "name": "Payload Replaced During a Request",
-  "description": "The laser pointer is replaced while the beam's ARM runs and the pulse's ACTIVATE is on the Device, and a second ACTIVATE is on its way to the old instance. The first two end FAILED with STALE_INSTANCE and are never carried out on the replacement; the third is REJECTED with STALE_INSTANCE. The Client adopts the new instance from those statuses, rediscovers the payload, and moves nothing to it. The specification's requests 60 to 62 and epochs 40 and 41 are 2 to 4 and 1 and 2 here, and its function 3 is the pulse.",
+  "description": "The laser pointer is replaced while the ARM of the beam runs and the ACTIVATE of the pulse is on the Device. A second ACTIVATE is on its way to the old instance. The first two requests end FAILED with STALE_INSTANCE, and the replacement never does them. The third is REJECTED with STALE_INSTANCE. The Client adopts the new instance from these statuses and discovers the payload again. It does not move a request to the new instance. In the simulator, requests 60 to 62 of the specification are 2 to 4, and epochs 40 and 41 are 1 and 2. Function 3 of the specification is the pulse.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#payload-replaced-during-a-request",
   "example": "laser-pointer",
   "untilMs": 6000,

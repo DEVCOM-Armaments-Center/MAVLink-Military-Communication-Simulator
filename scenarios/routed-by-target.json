@@ -1,6 +1,6 @@
 {
-  "name": "Requests routed by target",
-  "description": "The simulator's own Scenario, not a specification sequence: the same request as Requests Through a Router, through a Router built with the dialect. It reads the target of every PAYLOAD_* message, so the request reaches only manager 1/1 and its status only ground station A. A report names no target and still goes to every other link.",
+  "name": "Requests Routed by Target",
+  "description": "This is the simulator's own Scenario, not a specification sequence. It uses the same request as Requests Through a Router, but through a Router that is built with the dialect. This Router reads the target of all PAYLOAD_* messages. For this reason, the request reaches only Payload Manager 1/1, and its status reaches only ground station A. A report names no target, and the Router still sends it to all other links.",
   "example": "two-managers-router",
   "untilMs": 3000,
   "router": { "preset": "dialect", "behaviour": "route-by-target" },

@@ -1,6 +1,6 @@
 {
   "name": "Restart During a Request",
-  "description": "The pulse's ACTIVATE is on the Device when the Payload Manager's reporting process restarts. It comes back with a new manager_epoch and new instance epochs, and holds no record of the request, so no status ever answers it: the Client stops resending, keeps it until its 10 s timeout, then holds its outcome unknown. The Client adopts the new epoch from a current PAYLOAD_STATE and rediscovers the payload before any new request. The specification's numbers (request 23, epochs 40 and 91, manager_epoch 8) are 2, 1 and 2, and 2 here; its Client probes too, as this one does.",
+  "description": "The ACTIVATE of the pulse is on the Device when the reporting process of the Payload Manager restarts. The process returns with a new manager_epoch and new instance epochs. It has no record of the request, so no status answers the request. The Client stops the resends and keeps the request until its 10 s timeout. Then the Client keeps the outcome as unknown. The Client adopts the new epoch from a current PAYLOAD_STATE. It discovers the payload again before a new request. In the simulator, request 23 of the specification is 2, epochs 40 and 91 are 1 and 2, and manager_epoch 8 is 2. The Client of the specification also sends a probe, as this Client does.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#restart-during-a-request",
   "example": "laser-pointer",
   "untilMs": 12000,

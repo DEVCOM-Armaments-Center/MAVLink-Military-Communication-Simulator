@@ -1,6 +1,6 @@
 {
   "name": "Multi-Owner Mode",
-  "description": "The simulator's own Scenario for the multi-owner mode of the operator control protocol. The autopilot names the ground station (255) in gcs_main and the second station (254) in gcs_secondary. Both may send state-changing requests, so the second station's self-test runs. Only gcs_main may arm or activate, which the protocol counts as special controlled operations, so the second station's ARM is rejected NOT_IN_CONTROL and the ground station's ARM completes. The second station's DISARM is a stop, so it is accepted.",
+  "description": "This is the simulator's own Scenario for the multi-owner mode of the operator control protocol. The autopilot names the ground station (255) in gcs_main and the second station (254) in gcs_secondary. Both can send requests that change state, so the second station's self-test runs. Only gcs_main can arm or activate, because the protocol counts these as special controlled operations. Thus the Payload Manager rejects the second station's ARM with NOT_IN_CONTROL, and the ground station's ARM completes. The second station's DISARM is a stop, so the Payload Manager accepts it.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control",
   "example": "laser-pointer-operator-control",
   "untilMs": 14000,

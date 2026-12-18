@@ -1,6 +1,6 @@
 {
   "name": "Request Refused by an Inhibition",
-  "description": "The specification's Request Refused by an Inhibition sequence. The winch's safety cover opens, so the Payload Manager reports inhibition 9 ACTIVE at once, and the catalogue lists activate in its prevents: the operator's ACTIVATE is rejected INHIBITED at step 13. Once the cover closes and inhibition 9 reports CLEAR, the operator sends a new request, which the Device carries out. The rejected request is never resent under its own request_id. The Client's request IDs (3 and 4) stand for the diagram's 50 and 51.",
+  "description": "This Scenario is the Request Refused by an Inhibition sequence of the specification. The safety cover of the winch opens. The Payload Manager immediately reports inhibition 9 ACTIVE, and the catalogue lists activate in its prevents. For this reason, the Payload Manager rejects the ACTIVATE of the operator with INHIBITED at step 13. After the cover closes and inhibition 9 reports CLEAR, the operator sends a new request, and the Device does it. The Client never resends the rejected request with its own request_id. The request IDs of the Client (3 and 4) are equivalent to 50 and 51 in the diagram.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#request-refused-by-an-inhibition",
   "example": "cargo-winch",
   "untilMs": 4500,

@@ -1,6 +1,6 @@
 {
   "name": "Wildcard Query Too Large",
-  "description": "The specification's Wildcard Query Too Large sequence. On a 1200 bit/s link, a query for every PAYLOAD_INHIBIT would not fit in the spare budget within the 2 s reply window, so the Payload Manager answers TEMPORARILY_REJECTED and sends nothing. The Client narrows the query to one function at a time, each sent once the previous one's replies are in: the motor's two inhibitions, then the hook release's one, the diagram's function 2.",
+  "description": "This Scenario is the Wildcard Query Too Large sequence of the specification. On a 1200 bit/s link, a query for all PAYLOAD_INHIBIT messages does not fit in the spare budget within the 2 s reply window. For this reason, the Payload Manager answers TEMPORARILY_REJECTED and sends nothing. The Client makes the query smaller, with one function for each query. The Client sends each query after it receives the replies to the previous query. First it queries the two inhibitions of the motor. Then it queries the one inhibition of the hook release, which is function 2 in the diagram.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#wildcard-query-too-large",
   "example": "cargo-winch",
   "untilMs": 9000,

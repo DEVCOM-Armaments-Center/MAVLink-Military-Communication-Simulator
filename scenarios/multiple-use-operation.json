@@ -1,6 +1,6 @@
 {
   "name": "Multiple-Use Operation",
-  "description": "The kits are armed and then released twice. PAYLOAD_STATE reads ARMED before and after each release, so only the count in PAYLOAD_RESOURCE shows that a kit has gone. After the last kit the function stays ARMED until it is disarmed, and then reports COMPLETED. The specification's diagram draws different intermediate stages for each request; the Payload Manager here always sends ACCEPTED and EXECUTING.",
+  "description": "The kits are armed and then released two times. PAYLOAD_STATE shows ARMED before and after each release. Only the count in PAYLOAD_RESOURCE shows that a kit is gone. After the last kit, the function stays ARMED until it is disarmed. Then it reports COMPLETED. The specification's diagram shows different intermediate stages for each request. Here the Payload Manager always sends ACCEPTED and EXECUTING.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#multiple-use-operation",
   "example": "first-aid-dropper",
   "untilMs": 9000,

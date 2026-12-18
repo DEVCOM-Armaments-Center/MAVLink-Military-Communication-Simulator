@@ -1,6 +1,6 @@
 {
   "name": "Descriptor Change During a Request",
-  "description": "The specification's Descriptor Change During a Request. The gripper moves to a new descriptor while a grip is executing. The accepted grip runs to its real outcome. The new PAYLOAD_INFO is lost here, so the Client's next grip still names descriptor 1 and is rejected PROFILE_MISMATCH. The simulator's reading: the Client then reads PAYLOAD_INFO again, and the operator's next grip names descriptor 2 and completes. The simulator's descriptor revisions are 1 and 2 where the diagram shows 4 and 5.",
+  "description": "This is the specification's Descriptor Change During a Request. The gripper moves to a new descriptor while a grip executes. The accepted grip runs to its real outcome. The new PAYLOAD_INFO is lost here. Thus the Client's next grip still names descriptor 1, and the Payload Manager rejects it with PROFILE_MISMATCH. Simulator interpretation: The Client then reads PAYLOAD_INFO again. The operator's next grip names descriptor 2 and completes. The simulator's descriptor revisions are 1 and 2, where the diagram shows 4 and 5.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#descriptor-change-during-a-request",
   "example": "gripper",
   "untilMs": 14000,

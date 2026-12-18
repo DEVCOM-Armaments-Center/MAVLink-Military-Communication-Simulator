@@ -1,6 +1,6 @@
 {
   "name": "Takeover Refused",
-  "description": "The simulator's own Scenario for the operator control protocol of development.xml. The ground station (system 255) takes control of the Payload Manager and does not allow takeover. The second ground station (system 254) requests control. The Payload Manager answers FAILED and sends the same command to the ground station, to tell it of the request. The ground station acknowledges it and shows it to its operator, who decides to allow takeover and requests control again with takeover allowed. The second station's operator requests control again, and now it is granted.",
+  "description": "This is the simulator's own Scenario for the operator control protocol of development.xml. The ground station (system 255) takes control of the Payload Manager and does not allow takeover. The second ground station (system 254) requests control. The Payload Manager answers FAILED. It sends the same command to the ground station to tell it about the request. The ground station acknowledges the command and shows it to its operator. The operator decides to allow takeover and requests control again with takeover allowed. The operator of the second station requests control again, and now the Payload Manager grants it.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control",
   "example": "laser-pointer-operator-control",
   "untilMs": 9000,

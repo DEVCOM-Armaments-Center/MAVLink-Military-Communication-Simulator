@@ -1,6 +1,6 @@
 {
   "name": "Requests Checked and Repeated",
-  "description": "The operator tries to switch the beam on before arming it, arms it, resends the same ARM, and asks to arm it again. The Payload Manager refuses the first with WRONG_STATE, answers the resend from its record without arming twice, and completes the second ARM with SUCCESS because the beam is already ARMED.",
+  "description": "The operator tries to switch on the beam before the beam is armed. Then the operator arms the beam, resends the same ARM, and sends a new ARM. The Payload Manager rejects the first request with WRONG_STATE. It answers the resend from its record and does not arm the beam twice. It completes the second ARM with SUCCESS, because the beam is already ARMED.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#repeated-requests-and-records",
   "example": "laser-pointer",
   "untilMs": 6000,

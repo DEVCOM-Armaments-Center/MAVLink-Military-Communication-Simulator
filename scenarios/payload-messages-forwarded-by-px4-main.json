@@ -1,6 +1,6 @@
 {
-  "name": "Payload messages forwarded by PX4 main",
-  "description": "The simulator's own Scenario, not a specification sequence. The drone runs PX4 main after commit 107d8bb, which forwards a MAVLink 2 frame whose message ID it is not built with, unchanged, as a broadcast. PX4 v1.18.0 drops the same frames: see Payload messages dropped by a Router. The commit is not in a PX4 release as of 2026-12-17, and this reading of its source was not tested in SITL. MAV_n_FORWARD must be 1 on both links.",
+  "name": "Payload Messages Forwarded by PX4 main",
+  "description": "This is the simulator's own Scenario, not a specification sequence. The drone runs PX4 main after commit 107d8bb. This version forwards a MAVLink 2 frame without changes as a broadcast when its build does not include the message ID of the frame. PX4 v1.18.0 drops the same frames (see Payload Messages Dropped by a Router). On 2026-12-17, the commit is not in a PX4 release. This interpretation of its source was not tested in SITL. MAV_n_FORWARD must be 1 on both links.",
   "example": "flashlight",
   "untilMs": 3000,
   "router": { "preset": "px4-main-107d8bb", "behaviour": "broadcast-undecodable" },

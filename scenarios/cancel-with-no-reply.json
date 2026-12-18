@@ -1,6 +1,6 @@
 {
   "name": "Cancel With No Reply",
-  "description": "The specification's Cancel With No Reply: the Client cancels a grip, and the cancel is lost on the uplink. No status answers it within the grip's cancelResponseMsec of 1000 ms plus the Client's allowance for the round trip, so the Client treats the cancel's outcome as unknown and does not assume the gripper stopped. Here the grip takes 20 s, so the run ends before the Device answers it.",
+  "description": "This is the specification's Cancel With No Reply. The Client cancels a grip, and the cancel is lost on the uplink. No status answers it within the grip's cancelResponseMsec of 1000 ms plus the Client's allowance for the round trip. Thus the Client treats the outcome of the cancel as unknown, and does not assume that the gripper stopped. Here the grip takes 20 s, so the run ends before the Device answers it.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancel-with-no-reply",
   "example": "gripper",
   "untilMs": 9000,

@@ -1,6 +1,6 @@
 {
   "name": "Payload Event",
-  "description": "The specification's Payload Event: the recorder stops early when its storage fills. PAYLOAD_STATE reports the stop, and the recording_stopped event says why, but the EVENT is lost. CURRENT_EVENT_SEQUENCE shows the gap, the Client asks for the event again with REQUEST_EVENT, and the Payload Manager sends it again unchanged. The simulator's event ID is component 25's, 419430401 (25 × 2^24 + 1), where the diagram shows component 191's; its first event is sequence 0, so the gap is found across the 16-bit wrap from 65535, where the diagram shows 40 and 41.",
+  "description": "This Scenario is the Payload Event sequence of the specification. The recorder stops early when its storage becomes full. PAYLOAD_STATE reports the stop, and the recording_stopped event gives the cause. But the EVENT is lost. CURRENT_EVENT_SEQUENCE shows the gap. The Client requests the event again with REQUEST_EVENT, and the Payload Manager sends it again without changes. The simulator uses the event ID of component 25, 419430401 (25 × 2^24 + 1). The diagram shows the event ID of component 191. The first event of the simulator is sequence 0. For this reason, the Client finds the gap across the 16-bit wrap from 65535. The diagram shows 40 and 41.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#payload-event",
   "example": "survey-recorder",
   "untilMs": 12000,

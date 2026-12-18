@@ -1,6 +1,6 @@
 {
   "name": "Requests Through a Router",
-  "description": "The specification's Requests Through a Router: ground stations A and B reach Payload Managers 1/1 and 1/191 through a Router that cannot decode the dialect, so it forwards every PAYLOAD_* message on every other link. A asks manager 1/1 for a self-test. Both managers receive the request and only 1/1 answers; both stations receive the status and only A takes it. The Router forwards each frame unchanged, so A stays the packet source and the answers name it. The specification draws the final status before the PAYLOAD_STATE; it does not fix their order, and here the state comes first.",
+  "description": "This Scenario is the Requests Through a Router sequence of the specification. Ground stations A and B reach Payload Managers 1/1 and 1/191 through a Router. The Router cannot decode the dialect. For this reason, it forwards all PAYLOAD_* messages on all other links. A requests a self-test from Payload Manager 1/1. Both Payload Managers receive the request, and only 1/1 answers. Both stations receive the status, and only A accepts it. The Router forwards each frame without changes, so A stays the packet source and the answers name A. The specification shows the final status before the PAYLOAD_STATE. It does not set the sequence. In the simulator, the state is first.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#requests-through-a-router",
   "example": "two-managers-router",
   "untilMs": 3000,

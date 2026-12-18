@@ -1,6 +1,6 @@
 {
   "name": "Removing a Rule After Its Target Is Gone",
-  "description": "The Client streams the Strobe, function 2 of payload 10, every 100 ms; then the function is removed. The Payload Manager reports it NOT_PRESENT, publishes revision 2 of its catalogue without it (revision 5 in the diagram) and stops its schedule, but keeps the rule: removing it with -1 succeeds after the function has gone, and again when repeated.",
+  "description": "The Client streams the Strobe, function 2 of payload 10, every 100 ms. Then the function is removed. The Payload Manager reports it NOT_PRESENT. It publishes revision 2 of its catalogue without the function (revision 5 in the diagram) and stops its schedule. But it keeps the rule. A removal with -1 is successful after the function is removed. It is also successful when the Client sends it again.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#removing-a-rule-after-its-target-is-gone",
   "example": "searchlight",
   "untilMs": 3500,

@@ -1,6 +1,6 @@
 {
   "name": "Stream Limits",
-  "description": "The specification's Stream Limits sequence. A 1 s PAYLOAD_STATE stream for every function fits the budget; a 50 ms PAYLOAD_MEASUREMENT stream for every measurement would not, so it is answered TEMPORARILY_REJECTED and the existing rule stays. When the link falls to 2000 bit/s the PAYLOAD_STATE rule no longer fits and is suspended with a STATUSTEXT; when the link recovers it resumes, with another.",
+  "description": "This Scenario is the Stream Limits sequence of the specification. A 1 s PAYLOAD_STATE stream for all functions fits the budget. A 50 ms stream of PAYLOAD_MEASUREMENT for all measurements does not fit. The Payload Manager answers it with TEMPORARILY_REJECTED, and the existing rule stays. When the link falls to 2000 bit/s, the PAYLOAD_STATE rule no longer fits. The Payload Manager suspends the rule and sends a STATUSTEXT. When the link recovers, the rule starts again, with another STATUSTEXT.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stream-limits",
   "example": "cargo-winch",
   "untilMs": 8000,

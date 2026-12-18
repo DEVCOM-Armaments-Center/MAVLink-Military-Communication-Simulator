@@ -1,6 +1,6 @@
 {
   "name": "Catalogue Retrieval",
-  "description": "The specification's Catalogue Retrieval sequence against a Catalogue Payload Manager. The catalogue is hosted on the manager itself over MAVLink FTP, as the simulator hosts no file server, and the manager's first revision is 1 where the diagram shows 3. The reply to request 1 comes before any file is validated, so the inventory lease starts only with the reply to request 2.",
+  "description": "This is the specification's Catalogue Retrieval sequence against a Catalogue Payload Manager. The manager itself hosts the catalogue over MAVLink FTP, because the simulator hosts no file server. The first revision of the manager is 1, where the diagram shows 3. The reply to request 1 comes before the Client validates a file. Thus the inventory lease starts only with the reply to request 2.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-retrieval",
   "example": "searchlight",
   "untilMs": 6000,

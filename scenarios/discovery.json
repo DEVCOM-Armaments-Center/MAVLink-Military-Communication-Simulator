@@ -1,6 +1,6 @@
 {
   "name": "Discovery",
-  "description": "The specification's Discovery sequence against a Runtime-only Payload Manager: no Component Metadata and no catalogue, so the Client relies on the manifest digest and the runtime reports.",
+  "description": "This is the specification's Discovery sequence against a Runtime-only Payload Manager. There is no Component Metadata and no catalogue. Thus the Client uses the manifest digest and the runtime reports.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#discovery-1",
   "example": "flashlight",
   "untilMs": 2000,

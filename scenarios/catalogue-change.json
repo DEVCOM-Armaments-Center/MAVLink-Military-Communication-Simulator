@@ -1,6 +1,6 @@
 {
   "name": "Catalogue Change",
-  "description": "The specification's Catalogue Change sequence. Payload 16, a beacon, is attached at 2 s with a new instance epoch: the Payload Manager publishes a complete revision 2 (revision 4 in the diagram, which starts from 3) and announces it unsolicited. The new revision makes the Client's lease stale at once; the Client downloads and validates revision 2 over MAVLink FTP, and a solicited confirmation renews the lease.",
+  "description": "This is the specification's Catalogue Change sequence. Payload 16, a beacon, is attached at 2 s with a new instance epoch. The Payload Manager publishes a complete revision 2 and announces it unsolicited. The diagram starts from revision 3, so it shows revision 4. The new revision immediately makes the Client's lease stale. The Client downloads and validates revision 2 over MAVLink FTP. Then a solicited confirmation renews the lease.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-change",
   "example": "searchlight",
   "untilMs": 4000,

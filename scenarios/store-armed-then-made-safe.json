@@ -1,6 +1,6 @@
 {
   "name": "Store Armed, Then Made Safe",
-  "description": "The operator arms the store through its ESAD with the generic ARM, then makes it safe with the generic DISARM. The DISARM is a stop: the function is not PROTECTIVE, so it is never refused for the function's condition. A real ESAD takes both through ESAD_ARMING, which is out of scope here.",
+  "description": "The operator arms the store through its ESAD with the generic ARM. Then the operator makes the store safe with the generic DISARM. The DISARM is a stop. The function is not PROTECTIVE, so the DISARM is never refused for the condition of the function. A real ESAD does both through ESAD_ARMING, which is out of scope here.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stops",
   "example": "esad-store",
   "untilMs": 8000,

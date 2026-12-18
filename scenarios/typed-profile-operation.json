@@ -1,6 +1,6 @@
 {
   "name": "Typed Profile Operation",
-  "description": "The specification's Typed Profile Operation: the gripper's grip action carries the grip force as canonical JSON input and returns the force achieved. The simulator's descriptor revision is 1 where the diagram shows 4, and its request ID is the Client's own.",
+  "description": "This Scenario is the Typed Profile Operation sequence of the specification. The grip action of the gripper has the grip force as canonical JSON input and returns the achieved force. The descriptor revision of the simulator is 1, and the diagram shows 4. The Client uses its own request ID.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#typed-profile-operation",
   "example": "gripper",
   "untilMs": 8000,

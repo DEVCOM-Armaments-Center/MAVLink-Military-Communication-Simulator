@@ -1,6 +1,6 @@
 {
   "name": "Requester Not Authorised",
-  "description": "The simulator's own Scenario for step 5 of the processing order. The Payload Manager authorises only systems 255 and 254. The unlisted station (system 253) asks to arm the beam: REJECTED with DENIED. Its DISARM is refused DENIED too, because the stop exceptions do not cover authorisation. The ground station arms and disarms the beam as usual. The simulator's reading: the authorisation policy is a list of system IDs; the protocol leaves the policy to the application, and real authentication needs MAVLink 2 signing, which the simulator does not cover.",
+  "description": "This is the simulator's own Scenario for step 5 of the processing order. The Payload Manager authorises only systems 255 and 254. The station that is not on the list (system 253) requests ARM for the beam. The Payload Manager answers REJECTED with DENIED. The DISARM of this station is also DENIED, because the stop exceptions do not include authorisation. The ground station arms and disarms the beam as usual. Simulator interpretation: The authorisation policy is a list of system IDs. The protocol lets the application set the policy. MAVLink 2 signing is necessary for real authentication, and the simulator does not include signing.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#processing-order",
   "example": "laser-pointer-operator-control",
   "untilMs": 10000,

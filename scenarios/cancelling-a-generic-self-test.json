@@ -1,6 +1,6 @@
 {
   "name": "Cancelling a Generic Self-Test",
-  "description": "The specification's Cancelling a Generic Self-Test: the recorder's catalogue entry declares its self-test cancellable in genericOperations, with a cancelResponseMsec of 500. The Client cancels the running self-test; the Device aborts it, and the Payload Manager reports CANCELLING, then CANCELLED, each with the cancel's time. The request ID is the Client's own.",
+  "description": "This is the specification's Cancelling a Generic Self-Test. The recorder's catalogue entry declares its self-test cancellable in genericOperations, with a cancelResponseMsec of 500. The Client cancels the self-test while it runs. The Device stops it. The Payload Manager reports CANCELLING, then CANCELLED, each with the time of the cancel. The request ID is the Client's own.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancelling-a-generic-self-test",
   "example": "survey-recorder",
   "untilMs": 9000,

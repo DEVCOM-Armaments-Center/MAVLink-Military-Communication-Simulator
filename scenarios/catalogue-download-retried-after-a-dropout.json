@@ -1,6 +1,6 @@
 {
   "name": "Catalogue Download Retried After a Dropout",
-  "description": "The specification's Catalogue Download Retried After a Dropout. The downlink drops out while the Client reads the catalogue over MAVLink FTP. Each request with no reply is sent again; after 10 s with no reply the attempt fails. The Client makes three attempts in a row, after a backoff of 1 s and then 2 s, and then waits one verification period, 10 s here. The catalogue does not change, so no status names another file. The link recovers, and the first attempt of the next series reads the catalogue, which validates. The simulator's choices: the resend interval and the backoff times.",
+  "description": "This is the specification's Catalogue Download Retried After a Dropout. The downlink stops for a time while the Client reads the catalogue over MAVLink FTP. The Client resends each request that has no reply. After 10 s with no reply, the attempt fails. The Client makes three attempts in sequence, after a backoff of 1 s and then 2 s. Then it waits one verification period, 10 s here. The catalogue does not change, so no status names another file. The link recovers. The first attempt of the next series reads the catalogue, and the Client validates it. Simulator interpretation: The simulator selects the resend interval and the backoff times.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-download-retried-after-a-dropout",
   "example": "searchlight",
   "untilMs": 48000,

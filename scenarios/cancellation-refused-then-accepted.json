@@ -1,6 +1,6 @@
 {
   "name": "Cancellation Refused, Then Accepted",
-  "description": "The specification's Cancellation Refused, Then Accepted: grip is cancellable, but the gripper cannot stop while its jaws lock, so the first cancel is refused; the second is accepted. The diagram's delayed copy of the first refusal, arriving after the second cancel, is a reordering, which the simulator leaves out.",
+  "description": "This is the specification's Cancellation Refused, Then Accepted. Grip is cancellable, but the gripper cannot stop while its jaws lock. Thus the Payload Manager refuses the first cancel and accepts the second. The diagram shows a delayed copy of the first refusal after the second cancel. This is a reordering, and the simulator does not show reorderings.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancellation-refused-then-accepted",
   "example": "gripper",
   "untilMs": 9000,

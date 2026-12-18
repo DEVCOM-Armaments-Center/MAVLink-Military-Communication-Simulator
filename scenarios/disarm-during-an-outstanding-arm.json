@@ -1,6 +1,6 @@
 {
   "name": "Disarm During an Outstanding Arm",
-  "description": "The second ground station disarms the beam while the ground station's ARM is still running. The DISARM is not refused because of the ARM, which ends PREEMPTED and names the second station as the stop's requester and a request as its cause. The arming had already reached the device, which cannot abandon it, so PAYLOAD_STATE shows ARMED from the ground station's request before DISARMED from the second station's.",
+  "description": "The second ground station disarms the beam while the ground station's ARM still runs. The Payload Manager does not refuse the DISARM because of the ARM. The ARM ends PREEMPTED. It names the second station as the requester of the stop, and a request as its cause. The ARM was already on the Device, and the Device cannot stop it. Thus PAYLOAD_STATE shows ARMED from the ground station's request before DISARMED from the second station's request.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#disarm-during-an-outstanding-arm",
   "example": "laser-pointer-two-clients",
   "untilMs": 5000,

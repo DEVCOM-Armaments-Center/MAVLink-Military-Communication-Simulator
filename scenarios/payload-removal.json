@@ -1,6 +1,6 @@
 {
   "name": "Payload Removal",
-  "description": "The metadata guide's Payload Removal: payload 13 is detached. The Payload Manager reports each of its functions NOT_PRESENT, then publishes a new catalogue revision without its entries and without the dual-actuator constraint that named them, and the Client fetches it. The revision and counts are the simulator's: payload 13 is this manager's only payload.",
+  "description": "This Scenario is the Payload Removal sequence of the metadata guide. Payload 13 is detached. The Payload Manager reports each function of payload 13 NOT_PRESENT. Then it publishes a new catalogue revision without the entries of payload 13 and without the dual-actuator constraint that names them. The Client fetches the new revision. The revision and the counts are values of the simulator. Payload 13 is the only payload of this Payload Manager.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#payload-removal",
   "example": "linear-actuator",
   "untilMs": 9000,

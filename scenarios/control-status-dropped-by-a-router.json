@@ -1,6 +1,6 @@
 {
-  "name": "CONTROL_STATUS dropped by a Router",
-  "description": "The simulator's own Scenario, not a specification sequence. CONTROL_STATUS comes from development.xml, not from the upstream common definitions, so a Router that cannot decode it treats it like any dialect message: it drops it, as ArduPilot does with its default link options, or broadcasts it. Here the drone drops it, so the Payload Manager never learns who is in control and never applies operator control, and the Clients cannot show it either. The payload messages are dropped as well; see Payload messages dropped by a Router.",
+  "name": "CONTROL_STATUS Dropped by a Router",
+  "description": "This is the simulator's own Scenario, not a specification sequence. CONTROL_STATUS comes from development.xml, not from the upstream common definitions. Thus a Router that cannot decode it treats it as it treats all dialect messages. The Router drops the message, as ArduPilot does with its default link options, or broadcasts the message. Here the drone drops it. Thus the Payload Manager never knows who is in control and never applies operator control. The Clients cannot show it either. The drone also drops the payload messages. See Payload Messages Dropped by a Router.",
   "example": "laser-pointer-operator-control",
   "untilMs": 2000,
   "router": { "preset": "ardupilot-default", "behaviour": "drop-undecodable" },

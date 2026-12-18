@@ -1,6 +1,6 @@
 {
   "name": "Requests Without a Time Basis",
-  "description": "The Payload Manager has a monotonic clock only, and the Client runs no TIMESYNC exchanges, so it has no usable time basis. A switch on the payload arms the beam. The Client can show no report as current, its ACTIVATE is rejected with EXPIRED, and its DISARM, a stop, is stamped on the UNKNOWN basis and still runs.",
+  "description": "The Payload Manager has only a monotonic clock, and the Client does no TIMESYNC exchanges. For this reason, the Client has no usable time basis. A switch on the payload arms the beam. The Client cannot show a report as current. The Payload Manager rejects the ACTIVATE of the Client with EXPIRED. The DISARM of the Client is a stop. The Client stamps it on the UNKNOWN basis, and the DISARM still runs.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#clock-estimates",
   "example": "laser-pointer-no-timesync",
   "untilMs": 5000,

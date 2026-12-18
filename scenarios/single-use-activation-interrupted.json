@@ -1,6 +1,6 @@
 {
   "name": "Single-Use Activation Interrupted",
-  "description": "The Device faults while it releases the marker, and the marker is unusable. The status, the state and the resource are separate observations: the request ends FAILED, the function has nothing left to do and reports COMPLETED with its fault, and the resource is EXHAUSTED. Only a new replenishment epoch replenishes it, and the function then leaves COMPLETED.",
+  "description": "The Device has a fault while it releases the marker, and the marker is unusable. The status, the state and the resource are separate observations. The request ends FAILED. The function has nothing more to do and reports COMPLETED with its fault. The resource is EXHAUSTED. Only a new replenishment epoch replenishes the resource. Then the function leaves COMPLETED.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#single-use-activation-interrupted",
   "example": "first-aid-dropper",
   "untilMs": 6000,

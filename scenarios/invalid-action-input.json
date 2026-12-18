@@ -1,6 +1,6 @@
 {
   "name": "Invalid Action Input",
-  "description": "The specification's Invalid Action Input: the recorder's start recording is sent a duration above the schema's maximum of 3600 s. It is rejected at step 12 with no side effect: the Device is never contacted and no recording starts. The request ID is the Client's own.",
+  "description": "This is the specification's Invalid Action Input. The Client sends start recording to the recorder with a duration that is more than the schema maximum of 3600 s. The Payload Manager rejects it at step 12 with no side effect. It never contacts the Device, and no recording starts. The request ID is the Client's own.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#invalid-action-input",
   "example": "survey-recorder",
   "untilMs": 7000,

@@ -1,6 +1,6 @@
 {
   "name": "Profile Retrieval and Verification",
-  "description": "After it validates the catalogue, the Client fetches each capability profile the catalogue references and checks its SHA-256. The Payload Manager here serves a stale copy of the recorder's profile, so the digest does not match. The Client shows the recording action as unsupported and sends no profile operation for it. The recorder's generic self-test still works. The profile is on the Payload Manager over MAVLink FTP, where the specification's diagram shows a file server.",
+  "description": "After it validates the catalogue, the Client fetches each capability profile that the catalogue references and checks its SHA-256. Here the Payload Manager serves a stale copy of the recorder profile, so the digest does not agree. The Client shows the recording action as unsupported and sends no profile operation for it. The generic self-test of the recorder still works. The profile is on the Payload Manager, available over MAVLink FTP. At this position, the diagram of the specification shows a file server.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#profile-retrieval-and-verification",
   "example": "survey-recorder",
   "untilMs": 16000,

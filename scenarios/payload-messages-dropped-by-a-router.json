@@ -1,6 +1,6 @@
 {
-  "name": "Payload messages dropped by a Router",
-  "description": "The simulator's own Scenario, not a specification sequence; the specification has a router that cannot decode the dialect forward on every link. Here the drone is a Router that drops a frame whose message ID it cannot decode, as ArduPilot does with its default link options. HEARTBEAT, COMMAND_LONG and COMMAND_ACK are common messages and pass, so the Client finds the Payload Manager and has its request for PAYLOAD_CATALOGUE_STATUS acknowledged ACCEPTED. No PAYLOAD_* message arrives, so the Client learns neither the release nor any function.",
+  "name": "Payload Messages Dropped by a Router",
+  "description": "This is the simulator's own Scenario, not a specification sequence. In the specification, a router that cannot decode the dialect forwards on all links. Here the drone is a Router that drops a frame when it cannot decode the message ID of the frame. ArduPilot does this with its default link options. HEARTBEAT, COMMAND_LONG and COMMAND_ACK are common messages, and the Router forwards them. The Client finds the Payload Manager, and the Payload Manager acknowledges its request for PAYLOAD_CATALOGUE_STATUS with ACCEPTED. No PAYLOAD_* message arrives, so the Client does not find the release or a Function.",
   "example": "flashlight",
   "untilMs": 3000,
   "router": { "preset": "ardupilot-default", "behaviour": "drop-undecodable" },

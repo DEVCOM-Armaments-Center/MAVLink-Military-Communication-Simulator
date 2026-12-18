@@ -1,6 +1,6 @@
 {
   "name": "Reading the Fiber Port's Endpoint",
-  "description": "The read half of the specification's Property Read and Write on the Fiber port: the Client downloads the catalogue and the capability profile it references over MAVLink FTP, verifies the profile's SHA-256, and builds the read from it: PROFILE with the property and its read binding, and no input. The value comes back as canonical JSON in output.",
+  "description": "This is the read half of the specification's Property Read and Write on the Fiber port. The Client downloads the catalogue, and the capability profile that the catalogue references, over MAVLink FTP. It verifies the profile's SHA-256 and makes the read from it: PROFILE with the property and its read binding, and no input. The value returns as canonical JSON in output.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#property-read-and-write",
   "example": "fiber-port",
   "untilMs": 7000,

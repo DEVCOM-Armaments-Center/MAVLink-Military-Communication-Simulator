@@ -1,6 +1,6 @@
 {
   "name": "Cancel Not Decided in Time",
-  "description": "The specification's Cancel Not Decided in Time: pay out is cancellable within 500 ms, but the winch controller needs two seconds to decide whether its brake can hold the load. At the bound the Payload Manager answers CANCEL_REFUSED; when the controller then stops the winch, CANCELLING and CANCELLED follow, and the Client applies them whatever cancel_time_usec they carry.",
+  "description": "This is the specification's Cancel Not Decided in Time. Pay out is cancellable within 500 ms. But the winch controller must have two seconds to decide if its brake can hold the load. At the bound, the Payload Manager answers CANCEL_REFUSED. When the controller then stops the winch, CANCELLING and CANCELLED follow. The Client applies them with all values of cancel_time_usec.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancel-not-decided-in-time",
   "example": "winch",
   "untilMs": 9000,

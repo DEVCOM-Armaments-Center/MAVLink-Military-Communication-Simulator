@@ -1,6 +1,6 @@
 {
   "name": "Continuous Operation",
-  "description": "The light is switched on and off. ACTIVATE completes once the light is on, DEACTIVATE once it is off, and PAYLOAD_STATE shows each change. The specification's diagram also streams measurements, which a Runtime-only Payload Manager cannot advertise.",
+  "description": "The operator switches the light on and off. ACTIVATE completes when the light is on, and DEACTIVATE when it is off. PAYLOAD_STATE shows each change. The specification's diagram also streams measurements. A Runtime-only Payload Manager cannot advertise measurements.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#continuous-operation",
   "example": "flashlight",
   "untilMs": 18000,

@@ -1,6 +1,6 @@
 {
   "name": "Incomplete Wildcard Query",
-  "description": "The specification's Incomplete Wildcard Query sequence. The operator queries every measurement of the hook release; the reply for measurement 2 is lost on the Connector. The Client compares the replies with the catalogue inventory, finds measurement 2 missing once the reply window has passed, and requests that record by its full selectors.",
+  "description": "This is the specification's Incomplete Wildcard Query sequence. The operator queries all measurements of the hook release. The reply for measurement 2 is lost on the Connector. The Client compares the replies with the catalogue inventory. After the reply window, it finds that measurement 2 is missing. Then it queries that record by its full selectors.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#incomplete-wildcard-query",
   "example": "cargo-winch",
   "untilMs": 5000,
