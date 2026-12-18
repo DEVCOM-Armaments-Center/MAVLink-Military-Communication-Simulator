@@ -71,9 +71,8 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   // Never refused for control: its own system's components, stops, and property reads (cancels are another message).
   const read = r.operation === 'PROFILE' && !!r.property_id && !r.input_len;
   if (ctx.control && r.requester_system_id !== ctx.systemId && !stop && !read) {
-    // Special controlled operations: an arm or activate, and a protective disarm or deactivate (not a stop, so here).
-    // shortcut: a PROFILE action is not special; ticket 16 brings actions, which say whether they arm or activate.
-    const special = ['ARM', 'ACTIVATE', 'DISARM', 'DEACTIVATE'].includes(r.operation);
+    // Special controlled operations: an arm or activate, generic or by an action, and a protective disarm or deactivate (not a stop, so here).
+    const special = ['ARM', 'ACTIVATE', 'DISARM', 'DEACTIVATE'].includes(operation);
     const { main, secondary } = ctx.control;
     const inControl = main !== 0 && (r.requester_system_id === main || (!special && secondary.includes(r.requester_system_id as number)));
     if (!inControl) return reject('NOT_IN_CONTROL');

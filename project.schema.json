@@ -23,7 +23,8 @@
     },
     "router": { "$ref": "#/$defs/router", "description": "Present: the drone stands between the Clients and the Payload Managers as a Router. Absent: the Clients are on the Connector themselves." },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
-    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." }
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." },
+    "operatorControl": { "$ref": "#/$defs/operatorControl" }
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log. The Router's is router." },
@@ -513,11 +514,34 @@
         }
       }
     },
+    "operatorControl": {
+      "type": "object",
+      "description": "Present: the vehicle uses the operator control protocol of development.xml. Its system manager publishes CONTROL_STATUS once at startup; each Payload Manager of its system applies it at step 5 and rejects a request from a station not in control with NOT_IN_CONTROL.",
+      "required": ["systemManager", "gcsMain"],
+      "additionalProperties": false,
+      "properties": {
+        "systemManager": {
+          "type": "object",
+          "description": "The vehicle component that sends CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER, such as its autopilot. It is on the vehicle, on the Clients' side of the Connector.",
+          "required": ["id", "name", "systemId", "componentId"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "$ref": "#/$defs/ownId" },
+            "name": { "type": "string", "minLength": 1 },
+            "systemId": { "$ref": "#/$defs/systemId" },
+            "componentId": { "$ref": "#/$defs/componentId" }
+          }
+        },
+        "gcsMain": { "type": "integer", "minimum": 0, "maximum": 255, "description": "System ID of the GCS in control. 0: no GCS is, and other systems may send only stops, cancels and property reads." },
+        "gcsSecondary": { "type": "array", "maxItems": 10, "items": { "type": "integer", "minimum": 1, "maximum": 255 }, "description": "Multi-owner mode: further GCS that may send state-changing requests. Only gcsMain may arm, activate, or disarm or deactivate a protective function." },
+        "takeoverAllowed": { "type": "boolean", "default": true, "description": "Whether a request for control is granted without the GCS in control allowing it." }
+      }
+    },
     "clientAction": {
       "type": "object",
       "description": "What an operator does at a virtual time: request a generic or profile operation, resend or cancel an earlier request, or query reports.",
       "required": ["atMs", "client"],
-      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["profile", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["cancel"] }, { "required": ["command"] }],
+      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["profile", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["cancel"] }, { "required": ["command"] }, { "required": ["control"] }],
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
@@ -540,6 +564,7 @@
         },
         "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
         "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
+        "control": { "enum": ["request", "release"], "description": "The operator's choice to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never sends it by itself." },
         "command": {
           "type": "object",
           "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",
