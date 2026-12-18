@@ -68,7 +68,13 @@
     { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 1,
       "what": "PAYLOAD_OPERATION_REQUEST asks for a PROFILE operation: the grip action, with a typed input.",
       "why": "The verified profile gives action 1, grip, and its input: grip_force_n from 5 N to 150 N. The Client sends 80 N as JSON in input, with the binding and the profile version.",
-      "lookAt": ["operation", "action_id", "binding_id", "profile_version", "input"] },
+      "lookAt": ["operation", "action_id", "binding_id", "profile_version", "input"],
+      "quiz": { "question": "The Client has the verified profile of the Gripper. The operator wants a grip with 80 N. What comes next?",
+        "choices": ["PAYLOAD_OPERATION_REQUEST: ACTIVATE, with 80 in input",
+          "PAYLOAD_OPERATION_REQUEST: PROFILE, action 1, with grip_force_n 80 as JSON in input",
+          "COMMAND_LONG: MAV_CMD_REQUEST_MESSAGE asks for the grip action"],
+        "answer": 1, "hint": "The grip is an action of the profile, with a typed input.",
+        "reason": "A profile action uses operation PROFILE. The request names the action, the binding and the profile version, and puts the typed input as JSON in input." } },
     { "name": "Device interface: Grip {\"grip_force_n\":80}", "from": "manager",
       "what": "The Payload Manager tells the Gripper to close with 80 N.",
       "why": "The input of step 24 agrees with the input schema of the profile. The Payload Manager gives the grip to the device." },
@@ -127,6 +133,12 @@
     { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 7,
       "what": "PAYLOAD_OPERATION_STATUS: request 4 is CANCELLED, with the result CANCELLED.",
       "why": "This is the final stage of request 4. The grip never completes, so there is no output.",
-      "lookAt": ["stage", "result", "output"] }
+      "lookAt": ["stage", "result", "output"],
+      "quiz": { "question": "The Gripper stops the grip of request 4 after the cancel. What comes next for request 4?",
+        "choices": ["PAYLOAD_OPERATION_STATUS: CANCELLED, with no output",
+          "PAYLOAD_OPERATION_STATUS: COMPLETED with SUCCESS, with the output of the grip",
+          "PAYLOAD_OPERATION_CANCEL: the Client cancels request 4 again"],
+        "answer": 0, "hint": "Did the grip finish?",
+        "reason": "CANCELLED is the final stage of request 4. The grip never completes, so the status has no output. The Client sends one cancel, and CANCELLING already answered it." } }
   ]
 }
