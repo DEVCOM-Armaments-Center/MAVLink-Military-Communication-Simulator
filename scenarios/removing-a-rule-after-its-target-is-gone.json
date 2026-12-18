@@ -1,0 +1,24 @@
+{
+  "name": "Removing a Rule After Its Target Is Gone",
+  "description": "The Client streams the Strobe, function 2 of payload 10, every 100 ms; then the function is removed. The Payload Manager reports it NOT_PRESENT, publishes revision 2 of its catalogue without it (revision 5 in the diagram) and stops its schedule, but keeps the rule: removing it with -1 succeeds after the function has gone, and again when repeated.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#removing-a-rule-after-its-target-is-gone",
+  "example": "searchlight",
+  "untilMs": 3500,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 100000, "payloadId": 10, "functionId": 2 } },
+    { "atMs": 2500, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": -1, "payloadId": 10, "functionId": 2 } },
+    { "atMs": 3000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": -1, "payloadId": 10, "functionId": 2 } }
+  ],
+  "inventoryChanges": [{ "atMs": 2000, "manager": "manager", "remove": { "payloadId": 10, "functionId": 2 } }],
+  "checkpoints": [
+    { "label": "Client sets PAYLOAD_STATE every 100 ms for payload 10, function 2", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param1": "53101 (PAYLOAD_STATE)", "param2": 100000, "param3": 10, "param4": 2 } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Function 2 at 10 Hz", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 10, "function_id": 2 }, "count": 10, "withinMs": 1000 } },
+    { "label": "Function 2 removed: the Payload Manager first reports it NOT_PRESENT", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 10, "function_id": 2, "availability": "PAYLOAD_AVAILABILITY_NOT_PRESENT" } } },
+    { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS with revision 2, which no longer lists function 2", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_revision": 2, "catalogue_file_crc": 1790304138, "function_count": 1, "request_id": 0 } } },
+    { "label": "Client removes the rule with interval -1", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param2": -1, "param3": 10, "param4": 2 } } },
+    { "label": "Selectors match no current function, but the rule is still installed: COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Client sends the same removal again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param2": -1, "param3": 10, "param4": 2 } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED again", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } }
+  ]
+}

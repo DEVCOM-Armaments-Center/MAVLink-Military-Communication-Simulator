@@ -12,6 +12,7 @@ locally on 2026-12-17 against mavlink-military commit
 | `mavlink-m-0.0.0-manifest.json` | Release version, commit and the mavlink and pymavlink pins |
 | `mavlink-m-0.0.0-definitions.tar.gz` | The dialect definitions |
 | `SHA256SUMS` | The package's checksums; CI checks the files above against it |
+| `payloads.schema.json` | The catalogue schema a Catalogue Payload Manager's catalogue is validated against. Not in the release package, so not in `SHA256SUMS`: copied unmodified from `component_metadata/` at the same dialect commit |
 
 `SHA256SUMS` lists the whole package; files not needed here are left out, so check with
 `sha256sum --check --ignore-missing SHA256SUMS`.

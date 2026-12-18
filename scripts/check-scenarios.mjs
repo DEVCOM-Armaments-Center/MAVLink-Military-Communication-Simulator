@@ -1,5 +1,6 @@
 // CI check: every shipped Example, built-in Scenario and preset is valid against project.schema.json,
-// and replays with every checkpoint met. Usage: node scripts/check-scenarios.mjs
+// and replays with every checkpoint met. The engine refuses a catalogue section that fails the
+// dialect's catalogue schema (release/payloads.schema.json), so a refused Example fails here. Usage: node scripts/check-scenarios.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
