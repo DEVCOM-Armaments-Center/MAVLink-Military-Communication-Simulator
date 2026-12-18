@@ -115,7 +115,7 @@
         "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Set to true if each payload and Function stays on the same equipment after a restart of the manager. Then a generic stop that names an instance_epoch from before the restart can still stop it. If false, the manager rejects this stop with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
-          "description": "Present only for a Catalogue Payload Manager. The simulator adds a catalogue when a feature must have one. The catalogue is a document that is valid against the catalogue schema of the dialect (release/payloads.schema.json). It shows the catalogue at the first startup of the manager. When the manager publishes it, its runtime values come from the run (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest). The form edits the labels of each entry and the inventories of its Function. The schema of the dialect checks the full document.",
+          "description": "Present only for a Catalogue Payload Manager. The simulator adds a catalogue when a feature must have one. The catalogue is a document that is valid against the catalogue schema of the dialect (release/payloads.schema.json). It shows the catalogue at the first startup of the manager. When the manager publishes it, its runtime values are from the run (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest). The form edits the labels of each entry and the inventories of its Function. The schema of the dialect checks the full document.",
           "properties": {
             "payloads": { "type": "array", "items": { "$ref": "#/$defs/catalogueEntry" } }
           }
@@ -711,7 +711,7 @@
     },
     "situation": {
       "type": "object",
-      "description": "A Situation changes the Project of the Example for this run only. An entry with the id of a Client or of a Payload Manager of the Example changes that party: each key of the entry replaces the same key of the party. In a Payload Manager entry, payloads are found by payloadId and their functions by functionId, and are changed in the same way. An entry with a new id is added, and must be complete. The Project with the Situation applied must be a valid Project. A Router, operator control and Device Behaviours for one run are the router, operatorControl and deviceBehaviours of the Scenario.",
+      "description": "A Situation changes the Project of the Example for this run only. An entry with the id of a Client or of a Payload Manager of the Example changes that party. Each key of the entry replaces the same key of the party. In a Payload Manager entry, payloads are found by payloadId and their functions by functionId, and are changed in the same way. An entry with a new id is added, and must be complete. The Project with the Situation applied must be a valid Project. A Router, operator control and Device Behaviours for one run are the router, operatorControl and deviceBehaviours of the Scenario.",
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
