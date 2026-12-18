@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Laser pointer, two Clients",
-  "description": "A Runtime-only Payload Manager presenting a laser pointer: a beam that is armed before it is switched on, and a pulse that fires once per activation. A ground station and UASTool on ATAK share the Connector, each with its own MAVLink identity.",
+  "description": "A Runtime-only Payload Manager presenting a laser pointer: a beam that is armed before it is switched on, and a pulse that fires once per activation. A ground station and the second ground station share the Connector, each with its own MAVLink identity.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -36,7 +36,7 @@
   ],
   "clients": [
     { "id": "gcs", "name": "Ground station", "systemId": 255, "componentId": 190 },
-    { "id": "atak", "name": "UASTool on ATAK", "systemId": 254, "componentId": 190 }
+    { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
   ],
   "connector": { "kind": "direct" },
   "deviceBehaviours": [

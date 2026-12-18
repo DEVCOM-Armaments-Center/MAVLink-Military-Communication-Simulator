@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Linear actuator, operator control",
-  "description": "The linear actuator of its own Example on a vehicle that uses the operator control protocol of development.xml. The autopilot, the system manager, names the ground station (system 255) as the GCS in control. UASTool on ATAK (system 254) is not in control, and a companion computer is a component of the vehicle's own system (1), so it is never refused for control.",
+  "description": "The linear actuator of its own Example on a vehicle that uses the operator control protocol of development.xml. The autopilot, the system manager, names the ground station (system 255) as the GCS in control. The second ground station (system 254) is not in control, and a companion computer is a component of the vehicle's own system (1), so it is never refused for control.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -354,8 +354,8 @@
       "componentId": 190
     },
     {
-      "id": "atak",
-      "name": "UASTool on ATAK",
+      "id": "second",
+      "name": "Second ground station",
       "systemId": 254,
       "componentId": 190
     },

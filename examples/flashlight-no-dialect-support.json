@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Flashlight, a Client without dialect support",
-  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; UASTool on ATAK does not, so it can only watch the light's activation state and stop it.",
+  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; the second ground station does not, so it can only watch the light's activation state and stop it.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -29,7 +29,7 @@
   ],
   "clients": [
     { "id": "gcs", "name": "Ground station", "systemId": 255, "componentId": 190 },
-    { "id": "atak", "name": "UASTool on ATAK", "systemId": 254, "componentId": 190, "dialectSupport": "none" }
+    { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190, "dialectSupport": "none" }
   ],
   "connector": { "kind": "direct" },
   "deviceBehaviours": [
