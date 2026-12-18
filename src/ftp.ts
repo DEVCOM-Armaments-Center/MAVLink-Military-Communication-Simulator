@@ -214,3 +214,18 @@ export function describe(payloadHex: string): string {
   const req = Object.entries(OP).find(([, v]) => v === p.reqOpcode)?.[0] ?? '';
   return p.opcode === OP.ACK && p.reqOpcode === OP.ReadFile ? `ACK(${p.size} bytes at ${p.offset})` : `${name}(${req})`;
 }
+
+/** One FTP frame's header and data, named as the MAVLink FTP specification names them, for the detail area. */
+export function decode(payloadHex: string): [string, string][] {
+  const p = unpack(hex(payloadHex));
+  const op = (n: number) => {
+    const known = Object.entries(OP).find(([, v]) => v === n);
+    return known ? `${n} (${known[0]})` : String(n);
+  };
+  const text = p.data.every((b) => b >= 32 && b < 127);
+  return [
+    ['seq_number', String(p.seq)], ['session', String(p.session)], ['opcode', op(p.opcode)], ['size', String(p.size)],
+    ['req_opcode', p.reqOpcode ? op(p.reqOpcode) : '0'], ['offset', String(p.offset)],
+    ['data', !p.data.length ? '(none)' : text ? JSON.stringify(String.fromCharCode(...p.data)) : `${p.data.length} bytes`],
+  ];
+}

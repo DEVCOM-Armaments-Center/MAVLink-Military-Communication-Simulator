@@ -2,13 +2,11 @@
 // gets a control with no change here. Enums become selects, enum arrays checkboxes, object
 // arrays lists with Add and Remove, enum-keyed maps a checkbox per key; any other shape falls
 // back to a JSON text box. It edits the Project in place and reports each change.
+import { el } from './dom.ts';
+import { range } from './inputs.ts';
+
 type Schema = Record<string, any>;
 
-const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]): HTMLElementTagNameMap[K] => {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...children);
-  return e;
-};
 const words = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replace(/\bid\b/g, 'ID').replace(/ ms$/, ' (ms)');
 const title = (k: string) => words(k).replace(/^./, (c) => c.toUpperCase());
 /** The prefix every enum entry shares, up to its last underscore: PAYLOAD_CATEGORY_ for categories. */
@@ -81,7 +79,7 @@ export function projectForm(root: Schema, value: Record<string, unknown>, change
       if (s.minimum !== undefined) input.min = s.minimum;
       if (s.maximum !== undefined) input.max = s.maximum;
       input.oninput = () => { put(holder, key, input.value === '' ? (required ? null : undefined) : Number(input.value)); changed(false); };
-      return field(path, label, input, s);
+      return field(path, range(s) ? `${label} (${range(s)})` : label, input, s);
     }
     if (s.type === 'string') {
       const input = el('input', { type: 'text', value: v ?? '' });
@@ -109,6 +107,41 @@ export function projectForm(root: Schema, value: Record<string, unknown>, change
           return el('label', {}, box, ` ${e.slice(p.length)}`);
         }),
         errorAt(path));
+    }
+    // A list of named choices that may also hold other entries (an inhibition's prevents): a checkbox per
+    // choice, and the other entries, if any, as JSON beside them.
+    const choices = s.type === 'array' && items?.anyOf?.find((b: Schema) => b.enum)?.enum;
+    if (choices) {
+      const list: unknown[] = v ?? [];
+      const write = (picked: unknown[], others: unknown[]) => {
+        const next = [...choices.filter((c: unknown) => picked.includes(c)), ...others];
+        put(holder, key, next.length || required ? next : undefined);
+        changed(false);
+      };
+      const picked = () => [...set.querySelectorAll<HTMLInputElement>('input[type=checkbox]')].filter((b) => b.checked).map((b) => b.value);
+      let others = list.filter((x) => !choices.includes(x));
+      const area = el('textarea', { rows: 2, value: others.length ? JSON.stringify(others) : '' });
+      area.oninput = () => {
+        try {
+          const parsed = area.value.trim() === '' ? [] : JSON.parse(area.value);
+          if (!Array.isArray(parsed)) throw new Error();
+          others = parsed;
+          area.setCustomValidity('');
+          write(picked(), others);
+        } catch {
+          area.setCustomValidity('A JSON list, such as [{"action": 1}]');
+        }
+        area.reportValidity();
+      };
+      const set: HTMLFieldSetElement = el('fieldset', { className: 'flags' }, el('legend', { textContent: label }), ...hint(s),
+        ...choices.map((c: string) => {
+          const box = el('input', { type: 'checkbox', value: c, checked: list.includes(c) });
+          box.onchange = () => write(picked(), others);
+          return el('label', {}, box, ` ${c}`);
+        }),
+        el('div', { className: 'field' }, el('label', {}, 'Profile entries (JSON) ', area)),
+        errorAt(path));
+      return set;
     }
     if (s.type === 'array' && items?.type === 'object') {
       const list: any[] = v ?? [];

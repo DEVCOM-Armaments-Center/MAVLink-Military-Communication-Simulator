@@ -64,7 +64,7 @@ export const BLOCKS = [
   {
     type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager: the MAVLink component that presents payloads. It publishes a catalogue only when a feature you choose needs one, such as INHIBIT, MEASUREMENT, a profile or a cancellable operation.',
     message0: 'Payload Manager %1 id %2', args0: [text('NAME', 'Payload Manager'), text('ID', 'manager')],
-    message1: 'MAVLink system %1 component %2', args1: identity,
+    message1: 'MAVLink system %1 component %2 (each 1 to 255)', args1: identity,
     message2: 'clock %1', args2: [dropdown('CLOCK', [['monotonic (default)', 'default'], ['monotonic', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
     message3: 'Payloads %1', args3: [{ type: 'input_statement', name: 'PAYLOADS', check: 'payload' }],
     previousStatement: 'manager', nextStatement: 'manager',
@@ -93,7 +93,7 @@ export const BLOCKS = [
   {
     type: 'client', colour: PARTY, tooltip: 'A Client: a ground station, or the drone\'s own software. Its dialect support and TIMESYNC are in this block\'s settings.',
     message0: 'Client %1 id %2', args0: [text('NAME', 'Ground station'), text('ID', 'gcs')],
-    message1: 'MAVLink system %1 component %2', args1: [integer('SYSTEM', 255, 1, 255), integer('COMPONENT', 190, 1, 255)],
+    message1: 'MAVLink system %1 component %2 (each 1 to 255)', args1: [integer('SYSTEM', 255, 1, 255), integer('COMPONENT', 190, 1, 255)],
     previousStatement: 'client', nextStatement: 'client',
   },
   {
