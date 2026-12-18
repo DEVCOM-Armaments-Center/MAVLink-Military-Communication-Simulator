@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>About the Payload Connector Simulator</title>
+    <style>
+      body { font: 16px/1.5 system-ui, sans-serif; max-width: 50rem; margin: 0 auto; padding: 1rem; color: #1a1a1a; }
+      dt { font-weight: 600; margin-top: 0.75rem; }
+      dd { margin-left: 0; }
+    </style>
+  </head>
+  <body>
+    <p><a href="./">Back to the simulator</a></p>
+    <h1>About the Payload Connector Simulator</h1>
+    <p>
+      The simulator shows the MAVLink-M
+      <a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html">generic payload service</a>
+      between Clients and Payload Managers across a drone-payload Connector. Every message is a real MAVLink 2 frame,
+      built with the library generated from the dialect. The specification stays the source of truth: the simulator
+      illustrates it, and does not test a real implementation for conformance.
+    </p>
+
+    <h2 id="compatibility">Compatibility</h2>
+    <p>
+      The payload service uses only messages from <code>common.xml</code> and <code>minimal.xml</code>, and the dialect's
+      own messages, whose IDs lie in the block 53000 to 53999 that MAVLink reserves for the dialect. It reaches a Payload
+      Manager behind the drone on one condition:
+    </p>
+    <p><strong>Every router between a Client and a Payload Manager must either be built with the dialect, or forward the frames it cannot decode.</strong></p>
+    <ul>
+      <li>A router built with the dialect reads each message's target and routes by it.</li>
+      <li>
+        A router that forwards what it cannot decode sends every <code>PAYLOAD_*</code> message on every other link. Each
+        Payload Manager ignores a request not addressed to it, and each Client discards a status that names another
+        requester, so the service still works
+        (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#several-payload-managers-and-several-payloads">Several Payload Managers and Several Payloads</a>).
+      </li>
+      <li>
+        A router that drops what it cannot decode still passes <code>HEARTBEAT</code>, <code>COMMAND_LONG</code> and
+        <code>COMMAND_ACK</code>. A Client finds the Payload Manager and has its commands acknowledged, and no
+        <code>PAYLOAD_*</code> message ever arrives. The service does not work across such a router, and nothing on the
+        link says why. The specification has no rule for this case; it comes from firmware source.
+      </li>
+    </ul>
+
+    <h2 id="routers">Router presets</h2>
+    <p>
+      The Router select puts the drone between the Clients and the Payload Managers. Each preset is one of the three
+      behaviours above, and states how that behaviour is known. Nothing is claimed for PX4 on a signed link or for
+      ArduPilot board-specific defaults: neither was verified.
+    </p>
+    <dl id="presets"></dl>
+
+    <h2 id="out-of-scope">What the simulator does not cover</h2>
+    <ul>
+      <li>Gateways, and the rules for original system and component IDs. A Router forwards frames unchanged; a Gateway re-presents a payload under its own identity, and is not simulated.</li>
+      <li>Bound services: Camera, Gimbal v2, gripper, winch, parachute commands, distance sensor, storage information.</li>
+      <li>MAVLink 2 signing. Links are unsigned here; real deployments must sign them.</li>
+      <li>Message reordering, and more than one path between two parties.</li>
+      <li>HTTPS hosting of the catalogue and profiles.</li>
+      <li>The ArduPilot dialect, and any dialect other than military, development, common, standard and minimal.</li>
+      <li>RAM estimates. The requirements list gives factual costs only.</li>
+      <li>Normative conformance testing of real implementations.</li>
+    </ul>
+    <script type="module" src="/src/about.ts"></script>
+  </body>
+</html>
