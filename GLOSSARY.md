@@ -12,7 +12,7 @@ The component that discovers, monitors, and operates payload functions: a ground
 _Avoid_: GCS (when the drone is the client), controller, master
 
 **Payload Manager**:
-The MAVLink component that presents one or more payloads and owns their payload and function identifiers. In this simulator it sits on the payload side of the connector.
+The MAVLink component that presents one or more payloads and owns their payload and function identifiers. It sits on the payload side of the connector, as the parent connector specification requires, so demating the payload takes it down too.
 _Avoid_: payload controller, payload driver, server
 
 **Connector**:
@@ -64,5 +64,5 @@ A Project shipped with the simulator as a starting point.
 _Avoid_: template, preset (presets are Router settings), demo
 
 **Connector Fault**:
-A degradation applied to the Connector: a dropped, delayed, or duplicated message, or the link going down.
+A degradation applied to the Connector: a dropped, delayed, or duplicated message, or the link going down. A restart, a demate or a payload replacement is not a Connector Fault: it happens to the Payload Manager or its payload, and the fault list names it so.
 _Avoid_: error, failure (alone)

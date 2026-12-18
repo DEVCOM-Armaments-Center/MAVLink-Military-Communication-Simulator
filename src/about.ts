@@ -1,14 +1,37 @@
-// The about page's Router presets, listed from the presets file, each with its pinned source.
+// The About page's generated parts: who implements what, the simulator's readings, and the Router
+// presets with their pinned sources. Each comes from the data the simulator runs on, so it cannot drift.
 import presets from '../presets.json';
+import { CATALOGUE_RULES } from './catalogue.ts';
+import { EVENT_RULES } from './events.ts';
+import { FTP_RULES } from './ftp.ts';
+import { INHIBIT_RULES } from './inhibitions.ts';
+import { OBLIGATIONS, type Party, type Topic } from './obligations.ts';
 import type { Presets } from './project.ts';
+import { type Rule, RULES } from './rules.ts';
+import { STREAM_RULES } from './streams.ts';
+import { VALIDATION_RULES } from './validation.ts';
 
 const el = (tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]) => {
   const e = Object.assign(document.createElement(tag), props);
   e.append(...children);
   return e;
 };
+const $ = (id: string) => document.getElementById(id)!;
 
-document.getElementById('presets')!.replaceChildren(...(presets as Presets).routers.flatMap((p) => [
+const PARTIES: [Party, string][] = [['Client', 'Client'], ['Router', 'Router and autopilot'], ['Payload Manager', 'Payload Manager']];
+const topics = [...new Set(OBLIGATIONS.map((o) => o.topic))] as Topic[];
+const cell = (party: Party, topic: Topic) => el('td', {}, el('ul', {}, ...OBLIGATIONS.filter((o) => o.party === party && o.topic === topic)
+  .map((o) => el('li', {}, o.text, ' ', el('a', { href: o.rule.href, textContent: 'Rule' }), ...(o.notSimulated ? [` Not simulated: ${o.notSimulated}`] : [])))));
+$('responsibilities').replaceChildren(
+  el('thead', {}, el('tr', {}, el('th', { scope: 'col', textContent: 'Topic' }), ...PARTIES.map(([, label]) => el('th', { scope: 'col', textContent: label })))),
+  el('tbody', {}, ...topics.map((t) => el('tr', {}, el('th', { scope: 'row', textContent: t }), ...PARTIES.map(([p]) => cell(p, t))))),
+);
+
+const rules: Rule[] = [RULES, VALIDATION_RULES, STREAM_RULES, INHIBIT_RULES, CATALOGUE_RULES, EVENT_RULES, FTP_RULES].flatMap((set) => Object.values(set));
+const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.reading!, r])).values()];
+$('readings').replaceChildren(...readings.map((r) => el('li', {}, r.reading!, ' ', el('a', { href: r.href, textContent: r.text }))));
+
+$('presets').replaceChildren(...(presets as Presets).routers.flatMap((p) => [
   el('dt', { textContent: p.name }),
   el('dd', {}, el('p', { textContent: p.provenance }), ...(p.source ? [el('ul', {},
     el('li', { textContent: `Source: ${p.source.firmware}, commit ${p.source.commit}.` }),

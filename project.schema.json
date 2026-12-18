@@ -563,9 +563,9 @@
             "componentId": { "$ref": "#/$defs/componentId" }
           }
         },
-        "gcsMain": { "type": "integer", "minimum": 0, "maximum": 255, "description": "System ID of the GCS in control. 0: no GCS is, and other systems may send only stops, cancels and property reads." },
-        "gcsSecondary": { "type": "array", "maxItems": 10, "items": { "type": "integer", "minimum": 1, "maximum": 255 }, "description": "Multi-owner mode: further GCS that may send state-changing requests. Only gcsMain may arm, activate, or disarm or deactivate a protective function." },
-        "takeoverAllowed": { "type": "boolean", "default": true, "description": "Whether a request for control is granted without the GCS in control allowing it." }
+        "gcsMain": { "type": "integer", "minimum": 0, "maximum": 255, "description": "System ID of the ground station in control (the dialect's gcs_main). 0: no station is, and other systems may send only stops, cancels and property reads." },
+        "gcsSecondary": { "type": "array", "maxItems": 10, "items": { "type": "integer", "minimum": 1, "maximum": 255 }, "description": "Multi-owner mode: system IDs of further ground stations that may send state-changing requests (gcs_secondary). Only gcsMain may arm, activate, or disarm or deactivate a protective function." },
+        "takeoverAllowed": { "type": "boolean", "default": true, "description": "Whether a request for control is granted without the ground station in control allowing it." }
       }
     },
     "clientAction": {
