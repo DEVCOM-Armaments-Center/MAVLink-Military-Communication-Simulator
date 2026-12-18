@@ -10,17 +10,17 @@ import { projectForm } from './editor.ts';
 import { type Problem, byStep, plain, stepOf } from './problems.ts';
 
 const STEPS = [
-  { name: 'Payload Manager', lead: 'Select an Example in Run, or start a new Project. Put a Payload Manager in the Project block. Set the MAVLink identity and the clock of the Payload Manager. The simulator adds a catalogue only when a feature uses one.' },
+  { name: 'Payload Manager', lead: 'Select an Example in the top bar, or start a new Project. Put a Payload Manager in the Project block. Set the MAVLink identity and the clock of the Payload Manager. The simulator adds a catalogue only when a feature uses one.' },
   { name: 'Payloads', lead: 'Add the Payloads in a Payload Manager. Add the Functions in each Payload. Set the type, the activation pattern and the flags of each Function. Add a Device to a Function to set how the Device answers.' },
   { name: 'Clients', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed. The settings of the Connector block contain the Router, the landed state of the vehicle and operator control.' },
-  { name: 'Run', lead: 'Select a Scenario in Run. Push Play. The messages show in “Messages on the Connector”. You can also make your own Scenarios here. Your Scenarios are first in the Run list.' },
+  { name: 'Run', lead: 'Select a Scenario in the top bar. Push Play. The messages show in the Diagram, beside the blocks. You can also make your own Scenarios here. Your Scenarios are first in the Scenario list.' },
 ];
 const NOUNS: Record<string, string> = { project: 'Project', manager: 'Payload Manager', function: 'Function', function_device: 'Device', device: 'Device', client: 'Client', connector: 'Connector and vehicle', scenario: 'Scenario' };
 
 /** A reason the Project cannot run; a refusal carries the rule that forbids it. */
 export type Blocker = Problem & { rule?: Rule };
 
-type Blocks = { show(p: Project): void; step(n: number): void; mark(p: Problem[]): Problem[]; loose(): string[] };
+type Blocks = { show(p: Project): void; step(n: number): void; mark(p: Problem[]): Problem[]; loose(): string[]; resize(): void };
 
 export interface StepsContext {
   project(): Project;
@@ -112,6 +112,7 @@ export function stepsEditor(ctx: StepsContext) {
     }
     $('blocks').textContent = '';
     blocks = loaded.blockEditor($('blocks'), (p) => { ctx.edited(p); }, blockSettings);
+    new ResizeObserver(() => blocks!.resize()).observe($('blocks')); // the blocks share the pane with their settings
     blocks.step(stepNo);
     blocks.show(ctx.project());
     showProblems();

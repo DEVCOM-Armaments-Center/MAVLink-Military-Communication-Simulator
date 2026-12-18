@@ -21,6 +21,10 @@ import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
 import { canonical } from './profiles.ts';
 import { learn } from './learn.ts';
+import { type Step, lessonSteps } from './lesson.ts';
+import { playback } from './playback.ts';
+import { showBubble } from './bubble.ts';
+import { row, rowText } from './view.ts';
 
 declare const __COMMIT__: string;
 const { commit, pins, version } = manifest;
@@ -45,7 +49,7 @@ const FIRST_EXAMPLE = 'flashlight';
 
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
-const speedSelect = $('speed') as HTMLSelectElement;
+const paceSelect = $('pace') as HTMLSelectElement;
 const linkSelect = $('link') as HTMLSelectElement;
 const landedSelect = $('landed') as HTMLSelectElement;
 exampleSelect.append(el('option', { value: '', textContent: 'None: your own Project' }));
@@ -65,9 +69,14 @@ let result: Result = NO_RUN;
 /** Why the Project cannot run: schema errors and refusals. */
 let blockers: Blocker[] = [];
 let checks: ReturnType<typeof check> = [];
-let playhead = 0; // virtual ms
+let playhead = 0; // virtual ms of the newest message on show
 let selected = -1;
 let playing = false;
+/** The run as steps, one message (or MAVLink FTP transfer) each, with rule-text Bubbles: the same playback as Learn. */
+let runSteps: Step[] = [];
+let player = playback([], () => {});
+/** How many messages of the log are on show. */
+let upto = 0;
 /** An item other than a message shown in the detail area; `live` ones are rebuilt as the run plays. */
 let pinned: { key: string; live?: boolean; build: () => (string | Node)[] } | null = null;
 let shownDetail = ''; // the key of what the detail area holds, so it is rebuilt only when that changes
@@ -130,12 +139,15 @@ function load() {
     blockers = errors;
     steps.setProblems(blockers);
     result = NO_RUN;
+    setPlaying(false);
+    runSteps = [];
+    player = playback([], () => {});
+    upto = 0;
     checks = [];
     playhead = 0;
     selected = -1;
     pinned = null;
     shownDetail = '';
-    setPlaying(false);
     renderRequirements();
     return render();
   }
@@ -150,7 +162,9 @@ function load() {
   linkedScenario = undefined;
   const kept = linked >= 0 ? linked : Math.max(0, options.findIndex((s) => s.name === scenario?.name));
   scenarioSelect.value = String(kept);
+  const was = playing;
   start(options[kept]);
+  setPlaying(was); // an edit while the run plays: the new run plays from its start
   address();
 }
 
@@ -162,6 +176,10 @@ function address() {
 
 function start(s: Scenario, at = 0) {
   scenario = s;
+  setPlaying(false);
+  runSteps = [];
+  player = playback([], () => {});
+  upto = 0;
   try {
     result = run(project, scenario);
   } catch (e) {
@@ -174,24 +192,46 @@ function start(s: Scenario, at = 0) {
   blockers = result.refusals.map((r) => ({ path: r.at ?? '', message: r.text, rule: r.rule }));
   steps.setProblems(blockers);
   showRouter();
+  runSteps = lessonSteps({ title: '', scenario: '', messages: [] }, result).steps;
+  // Slow holds each step twice as long; read at each step, so a change of pace applies at once.
+  player = playback(runSteps.map((s) => ({ get holdMs() { return s.holdMs * +paceSelect.value; } })), show);
+  upto = 0;
   playhead = at;
   selected = -1; // the detail area starts on the Scenario, not on a message
   pinned = null;
   shownDetail = '';
   queued = null;
-  setPlaying(false);
   renderRequirements();
+  // A replay from `at`: show the last step before it, as it was on show.
+  const back = runSteps.filter((s) => result.log[s.entries.at(-1)!].receivedMs <= at).length - 1; // steps are in time order
+  if (at > 0 && back >= 0) goTo(back);
+  else render();
+}
+
+/** Shows step `i` of the run: its messages, its row selected, its Bubble. */
+function show(i: number) {
+  const s = runSteps[i];
+  upto = s.entries.at(-1)! + 1;
+  playhead = result.log[upto - 1].receivedMs;
+  selected = s.entries[0];
+  pinned = null;
+  if (i === runSteps.length - 1) setPlaying(false);
   render();
 }
 
-/** Below the two-column width, the detail area sits under the diagram: bring it into view. */
-const reveal = () => { if (!matchMedia('(min-width: 64rem)').matches) $('detail-pane').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+/** Goes to step `i`; it plays on from there only while the run plays. */
+function goTo(i: number) {
+  player.go(Math.max(0, Math.min(runSteps.length - 1, i)));
+  if (!playing) player.stop();
+}
+
+/** The step that shows log entry `i`. */
+const stepOfEntry = (i: number) => runSteps.findIndex((s) => s.entries.includes(i));
 
 /** Shows an item other than a message in the detail area. */
 function pin(key: string, build: () => (string | Node)[], live = false) {
   pinned = { key, live, build };
   render();
-  reveal();
 }
 
 /** A one-line item that opens its detail in the detail area. */
@@ -257,7 +297,7 @@ function replay(change: (s: Scenario, atMs: number) => Partial<Scenario>, what: 
   }, atMs);
   pinned = keep;
   // Paused, nothing shows until the run moves on: say so where the visitor acted.
-  if (!wasPlaying) queued = [shownBefore, `${what} at ${secs(atMs)}. Push Play or Step to see it.`];
+  if (!wasPlaying) queued = [shownBefore, `${what} at ${secs(atMs)}. Push Play or Next to see it.`];
   render();
   setPlaying(wasPlaying);
 }
@@ -341,35 +381,15 @@ const linkAt = (ms: number) =>
   (scenario?.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
   ?? project.connector.bitsPerSecond ?? DEFAULT_BPS;
 
-const visible = () => result.log.filter((e) => e.receivedMs <= playhead).length;
+const visible = () => upto;
 
-function step() {
-  const next = result.log[visible()];
-  if (!next) return setPlaying(false);
-  playhead = next.receivedMs;
-  selected = visible() - 1;
-  render();
-}
-
+/** Plays the run step by step from the step after the one on show, or from the start at the end; or pauses it. */
 function setPlaying(on: boolean) {
-  playing = on && playhead < result.endMs;
+  playing = on && runSteps.length > 0;
   $('play').textContent = playing ? 'Pause' : 'Play';
-  if (!playing) return;
-  let last = performance.now();
-  const tick = (t: number) => {
-    if (!playing) return;
-    const before = visible();
-    playhead = Math.min(result.endMs, playhead + (t - last) * +speedSelect.value);
-    last = t;
-    // Only a new message redraws the page: replacing the rows every frame swallows a mouse click on them.
-    if (visible() !== before) {
-      if (selected === before - 1) selected = visible() - 1; // follow the newest message only if it was selected
-      render();
-    } else renderClock();
-    if (playhead >= result.endMs) setPlaying(false);
-    else requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  if (!playing) return player.stop(); // the Bubble on show stays open
+  const i = player.index;
+  player.go(i < 0 || i >= runSteps.length - 1 ? 0 : i + 1);
 }
 
 const beliefs = beliefsView({
@@ -387,12 +407,12 @@ const firstDetail = () => blockers.length || !scenario
     el('h3', { textContent: scenario.name }),
     ...(scenario.description ? [el('p', { className: 'small', textContent: scenario.description })] : []),
     ...(scenario.rule ? [el('p', { className: 'small' }, el('a', { href: scenario.rule, textContent: 'Read the specification sequence' }))] : []),
-    el('p', { className: 'small muted', textContent: 'Push Play or Step to send the first message. Then select a message, a Function or a requirement. The details show here.' }),
+    el('p', { className: 'small muted', textContent: 'Push Play or Next to send the first message. Then select a message, a Function or a requirement. The details show here.' }),
   ];
 
 /** The diagram's text while it has no row: how to start, or why the Project cannot run, with a way to the step that fixes it. */
 function emptyDiagram(): (string | Node)[] {
-  if (!blockers.length) return [el('p', { textContent: 'There are no messages. Push Play. To send one message at a time, push Step.' })];
+  if (!blockers.length) return [el('p', { textContent: 'There are no messages. Push Play. To show one message at a time, push Next.' })];
   const first = blockers[0];
   const n = stepOf(first.path);
   return [
@@ -404,7 +424,8 @@ function emptyDiagram(): (string | Node)[] {
 /** The parts of the page that follow the playhead between messages. */
 function renderClock() {
   if (scenario) linkSelect.value = String(linkAt(playhead));
-  $('time').textContent = `${(playhead / 1000).toFixed(3)} / ${(result.endMs / 1000).toFixed(1)} s`;
+  $('time').textContent = `${player.index + 1}/${runSteps.length} · ${(playhead / 1000).toFixed(3)} s`;
+  $('time').title = `Step ${player.index + 1} of ${runSteps.length}, at ${(playhead / 1000).toFixed(3)} s of simulated time`;
   if (scenario) landedSelect.value = landedStateAt(project, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const down = linkDown(playhead);
   $('link-state').textContent = down;
@@ -413,7 +434,7 @@ function renderClock() {
 
 function render() {
   const blocked = blockers.length > 0;
-  for (const id of ['play', 'step', 'restart', 'apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
+  for (const id of ['play', 'run-back', 'run-next', 'apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
   renderClock();
   const shown = result.log.slice(0, visible());
   const name = (id: string) => partyName(result, id);
@@ -421,12 +442,14 @@ function render() {
     shown, result, selected: pinned ? -1 : selected, expanded, empty: emptyDiagram(),
     choose(i, group) {
       if (group !== undefined) expanded.has(group) ? expanded.delete(group) : expanded.add(group);
+      goTo(stepOfEntry(i)); // an earlier arrow: its Bubble again, and on from there
       selected = i;
-      pinned = null;
       render();
-      reveal();
     },
   });
+  const k = pinned ? -1 : stepOfEntry(selected);
+  const e0 = result.log[selected];
+  if (k >= 0) showBubble($('diagram'), runSteps[k], e0.transfer === undefined ? rowText(row(e0)) : `MAVLink FTP ${result.transfers[e0.transfer].path}`, () => $('detail-pane').focus());
 
   // Checkpoints, marked met once the playhead has passed the message that met them; a met one selects its message.
   let met = 0;
@@ -436,11 +459,10 @@ function render() {
     const text = `${passed ? '✓ ' : c.met ? '… ' : '✗ '}${c.label}`;
     const li = el('li', { className: passed ? 'met' : c.met ? 'pending' : 'missed' });
     li.append(passed ? el('button', { type: 'button', className: 'link', textContent: text, onclick: () => {
+      goTo(stepOfEntry(c.at!));
       selected = c.at!;
-      pinned = null;
       render();
       $('diagram').querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' });
-      reveal();
     } }) : text);
     return li;
   }));
@@ -462,19 +484,10 @@ function render() {
   for (const b of document.querySelectorAll<HTMLElement>('.item')) b.classList.toggle('selected', !!pinned && b.dataset.key === pinned.key);
 }
 
-/** The diagram and the side column fill the window below the toolbar, so the newest message is never below the fold. */
-function fitPanes() {
-  const split = document.querySelector<HTMLElement>('.split')!;
-  const top = split.getBoundingClientRect().top + scrollY;
-  document.documentElement.style.setProperty('--fit', `${Math.max(320, innerHeight - top - 16)}px`);
-}
-const above = new ResizeObserver(fitPanes);
-for (const e of [document.querySelector('.top')!, $('notice'), document.querySelector('.toolbar')!]) above.observe(e);
 new ResizeObserver(() => { if (project) render(); }).observe($('diagram'));
-addEventListener('resize', fitPanes);
 
-// Info popovers: one open at a time, closed by Escape or a click outside.
-const infos = () => [...document.querySelectorAll<HTMLDetailsElement>('details.info')];
+// Info popovers and menus: one open at a time, closed by Escape or a click outside.
+const infos = () => [...document.querySelectorAll<HTMLDetailsElement>('details.info, details.menu')];
 for (const d of infos()) d.addEventListener('toggle', () => { if (d.open) for (const o of infos()) if (o !== d) o.open = false; });
 document.addEventListener('click', (e) => { for (const d of infos()) if (d.open && !d.contains(e.target as Node)) d.open = false; });
 document.addEventListener('keydown', (e) => {
@@ -485,35 +498,44 @@ document.addEventListener('keydown', (e) => {
 /** Asks before replacing a Project the visitor has changed; an unchanged one is replaced at once. */
 const mayReplace = (what: string) => !changed() || confirm(`CAUTION: Export your Project first to keep your changes. ${what} replaces your changed Project. Select OK to continue.`);
 
-// Learn | Build: one tab on show; arrow keys move between the tabs.
-const tabs = [$('tab-learn'), $('tab-build')];
-let lessons: ReturnType<typeof learn> | undefined;
-function showTab(tab: HTMLElement) {
-  for (const t of tabs) {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    $(t.getAttribute('aria-controls')!).hidden = !on;
-  }
-  const building = tab.id === 'tab-build';
-  document.body.classList.toggle('learning', !building);
-  if (building) {
-    lessons?.pause();
-    fitPanes();
-    if (project) steps.show(project); // the blocks size themselves only while on show
-  } else lessons?.resume();
-  if (project) address();
-}
-for (const t of tabs) {
-  t.onclick = () => showTab(t);
-  t.onkeydown = (k) => {
-    const to = { ArrowRight: 1, ArrowLeft: -1 }[k.key];
-    if (to === undefined) return;
-    const next = tabs[(tabs.indexOf(t) + to + tabs.length) % tabs.length];
-    next.focus();
-    showTab(next);
+/** A tab list: one tab's panel on show; arrow keys move between the tabs. Returns the function that shows a tab. */
+function tablist(tabs: HTMLElement[], shown: (tab: HTMLElement) => void) {
+  const pick = (tab: HTMLElement) => {
+    for (const t of tabs) {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      $(t.getAttribute('aria-controls')!).hidden = !on;
+    }
+    shown(tab);
   };
+  for (const t of tabs) {
+    t.onclick = () => pick(t);
+    t.onkeydown = (k) => {
+      const to = { ArrowRight: 1, ArrowLeft: -1 }[k.key];
+      if (to === undefined) return;
+      const next = tabs[(tabs.indexOf(t) + to + tabs.length) % tabs.length];
+      next.focus();
+      pick(next);
+    };
+  }
+  return pick;
 }
+
+// Learn | Build. Only the tab on show plays.
+let lessons: ReturnType<typeof learn> | undefined;
+const showTab = tablist([$('tab-learn'), $('tab-build')], (tab) => {
+  if (tab.id === 'tab-build') {
+    lessons?.pause();
+    if (project) steps.show(project); // the blocks size themselves only while on show
+  } else {
+    setPlaying(false);
+    lessons?.resume();
+  }
+  if (project) address();
+});
+// Diagram | Requirements, beside the blocks; the detail area under both.
+tablist([$('tab-diagram'), $('tab-requirements')], () => {});
 /** A link to a Project or an Example opens Build; any other visit opens Learn. */
 const linked = /(^#|&)(url|example|project)=/.test(location.hash);
 
@@ -531,10 +553,9 @@ try {
   };
   steps.setStep(1);
   $('play').onclick = () => setPlaying(!playing);
-  $('step').onclick = () => { setPlaying(false); step(); };
-  $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
+  $('run-back').onclick = () => goTo(player.index - 1);
+  $('run-next').onclick = () => goTo(player.index + 1);
   scenarioSelect.title = 'Built-in Scenarios replay the sequences of the specification.';
-  fitPanes();
   // A link's Project first, then the one kept from the last visit, then the first Example.
   await files.openLinked();
   if (!project) {
