@@ -623,7 +623,7 @@
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
         "rule": { "type": "string", "pattern": "^https://", "description": "The sequence of the specification that this Scenario shows." },
-        "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
+        "untilMs": { "type": "integer", "minimum": 1, "maximum": 600000, "description": "Virtual time at which the run ends. The maximum is 600 s, because the page runs the full Scenario before it shows it." },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "Only for this Scenario. A Device Behaviour for a Function replaces the Device Behaviour of the Project for that Function.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
         "router": { "$ref": "#/$defs/router", "description": "Only for this Scenario. This Router replaces the Router of the Project." },
