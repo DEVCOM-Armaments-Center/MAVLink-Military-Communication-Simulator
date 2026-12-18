@@ -233,7 +233,7 @@
           <option value="MAV_LANDED_STATE_LANDING">Landing</option>
         </select></label>
         <label>Router <select id="router"></select></label>
-        <details class="info"><summary>About these settings</summary><p>When you change the link speed or the landed state, the simulator replays the run from the current time. Each Client reads the landed state from this setting, and not from EXTENDED_SYS_STATE. The simulator has no autopilot party. The Client shows the change after it receives the next message. A Router puts the drone between the Clients and the Payload Managers. The Router is part of the Project. When you change it, the run starts again. <a href="about.html#routers">Router presets</a></p></details>
+        <details class="info"><summary>About these settings</summary><p>When you change the link speed or the landed state, the simulator replays the run from the current time. The Autopilot sends the landed state in EXTENDED_SYS_STATE. Each Client reads it from that message. The Client shows the change after it receives the next message. A Router puts the drone between the Clients and the Payload Managers. The Router is part of the Project. When you change it, the run starts again. <a href="about.html#routers">Router presets</a></p></details>
       </fieldset>
       <fieldset class="group">
         <legend>Connector Faults</legend>

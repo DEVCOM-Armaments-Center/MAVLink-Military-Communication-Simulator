@@ -348,8 +348,11 @@ function setPlaying(on: boolean) {
     const before = visible();
     playhead = Math.min(result.endMs, playhead + (t - last) * +speedSelect.value);
     last = t;
-    if (visible() !== before) selected = visible() - 1;
-    render();
+    // Only a new message redraws the page: replacing the rows every frame swallows a mouse click on them.
+    if (visible() !== before) {
+      if (selected === before - 1) selected = visible() - 1; // follow the newest message only if it was selected
+      render();
+    } else renderClock();
     if (playhead >= result.endMs) setPlaying(false);
     else requestAnimationFrame(tick);
   };
@@ -385,15 +388,20 @@ function emptyDiagram(): (string | Node)[] {
   ];
 }
 
-function render() {
-  const blocked = blockers.length > 0;
-  for (const id of ['play', 'step', 'restart']) ($(id) as HTMLButtonElement).disabled = blocked;
+/** The parts of the page that follow the playhead between messages. */
+function renderClock() {
   if (scenario) linkSelect.value = String(linkAt(playhead));
   $('time').textContent = `${(playhead / 1000).toFixed(3)} / ${(result.endMs / 1000).toFixed(1)} s`;
   if (scenario) landedSelect.value = landedStateAt(project, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const down = linkDown(playhead);
   $('link-state').textContent = down;
   $('link-state').hidden = !down;
+}
+
+function render() {
+  const blocked = blockers.length > 0;
+  for (const id of ['play', 'step', 'restart', 'apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
+  renderClock();
   const shown = result.log.slice(0, visible());
   const name = (id: string) => partyName(result, id);
   renderDiagram($('diagram'), {
@@ -432,7 +440,8 @@ function render() {
   // The detail area holds one thing: the pinned item, else the selected message, else how to start.
   const e = shown[selected];
   const key = pinned ? pinned.key : e ? `message ${selected}` : `first ${blocked}`;
-  if (key !== shownDetail || pinned?.live) {
+  // A live item is not rebuilt under a field the visitor is typing in.
+  if (key !== shownDetail || (pinned?.live && !document.activeElement?.matches('#detail :is(input, select, textarea)'))) {
     $('detail').replaceChildren(...(pinned ? pinned.build() : e ? messageDetail(e, { project, name, routerPreset: routerPreset() }) : firstDetail()));
     if (key !== shownDetail) $('detail-pane').scrollTop = 0;
   }
