@@ -10,10 +10,10 @@ import { projectForm } from './editor.ts';
 import { type Problem, byStep, plain, stepOf } from './problems.ts';
 
 const STEPS = [
-  { name: 'Payload Manager', lead: 'Start from an Example under Run, or start a new Project. Put a Payload Manager in the Project block, and set its MAVLink identity and clock. A catalogue is added only when a feature needs one.' },
-  { name: 'Payloads and Functions', lead: 'Inside a Payload Manager, add its Payloads; inside a Payload, its Functions with their type, pattern and flags. Give a Function its Device to script how it answers.' },
-  { name: 'Clients and Connector', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed; its settings hold a Router, the vehicle’s landed state and operator control.' },
-  { name: 'Run and watch', lead: 'Choose a Scenario under Run and press Play: the messages appear under Messages on the Connector. Script your own Scenarios here, if you like; yours come first under Run.' },
+  { name: 'Payload Manager', lead: 'Select an Example in Run, or start a new Project. Put a Payload Manager in the Project block. Set the MAVLink identity and the clock of the Payload Manager. The simulator adds a catalogue only when a feature uses one.' },
+  { name: 'Payloads', lead: 'Add the Payloads in a Payload Manager. Add the Functions in each Payload. Set the type, the activation pattern and the flags of each Function. Add a Device to a Function to set how the Device answers.' },
+  { name: 'Clients', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed. The settings of the Connector block contain the Router, the landed state of the vehicle and operator control.' },
+  { name: 'Run', lead: 'Select a Scenario in Run. Push Play. The messages show in “Messages on the Connector”. You can also make your own Scenarios here. Your Scenarios are first in the Run list.' },
 ];
 const NOUNS: Record<string, string> = { project: 'Project', manager: 'Payload Manager', function: 'Function', function_device: 'Device', device: 'Device', client: 'Client', connector: 'Connector and vehicle', scenario: 'Scenario' };
 
@@ -47,7 +47,7 @@ export function stepsEditor(ctx: StepsContext) {
     $('step-lead').textContent = STEPS[n - 1].lead;
     $('step-start').hidden = n !== 1;
     $('step-back').hidden = n === 1;
-    $('step-next').textContent = n < 4 ? `Next: ${STEPS[n].name}` : 'Go to Play';
+    $('step-next').textContent = n < 4 ? `Next: ${STEPS[n].name}` : 'Go to the Play button';
     blocks?.step(n);
     showProblems();
     if (scroll) $('project').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -60,7 +60,7 @@ export function stepsEditor(ctx: StepsContext) {
     const loose = homes.length;
     for (const b of document.querySelectorAll<HTMLButtonElement>('#steps button')) {
       const count = problems.filter((p) => stepOf(p.path) === +b.dataset.step!).length + (+b.dataset.step! === stepNo ? loose : 0);
-      b.querySelector('.chip')!.textContent = count ? `${count} to fix` : '';
+      b.querySelector('.chip')!.textContent = count ? `${count} ${count === 1 ? 'error' : 'errors'}` : '';
     }
     const list = byStep(problems, stepNo).map((p, i) => {
       const n = stepOf(p.path);
@@ -72,8 +72,8 @@ export function stepsEditor(ctx: StepsContext) {
       };
       return el('li', {}, go);
     });
-    if (loose) list.push(el('li', { className: 'loose', textContent: `${loose === 1 ? 'One block is' : `${loose} blocks are`} not connected, so the run leaves ${loose === 1 ? 'it' : 'them'} out. ${[...new Set(homes)].join(' ')}` }));
-    $('cannot-run-title').textContent = problems.length ? 'Cannot run yet' : 'To fix';
+    if (loose) list.push(el('li', { className: 'loose', textContent: `${loose === 1 ? 'One block is' : `${loose} blocks are`} not connected. The run does not include ${loose === 1 ? 'it' : 'them'}. ${[...new Set(homes)].join(' ')}` }));
+    $('cannot-run-title').textContent = problems.length ? 'Cannot run yet' : 'Blocks to connect';
     $('step-problems').replaceChildren(...list);
     $('cannot-run').hidden = !list.length;
   }
@@ -82,9 +82,9 @@ export function stepsEditor(ctx: StepsContext) {
   function blockSettings(s: Selection | null) {
     const host = $('block-settings');
     const say = (text: string) => host.replaceChildren(el('p', { className: 'muted small', textContent: text }));
-    if (!s) return say('Select a block to edit its settings here.');
+    if (!s) return say('To edit the settings of a block, select the block.');
     const only = s.schema;
-    if (!only) return say('Everything about this block is on the block.');
+    if (!only) return say('All the settings of this block are on the block.');
     const render = () => host.replaceChildren(projectForm(only, s.data, (structural) => { s.save(s.data); if (structural) render(); }, `${NOUNS[s.type] ?? 'Step'} settings`).form);
     render();
   }
@@ -107,7 +107,7 @@ export function stepsEditor(ctx: StepsContext) {
   async function loadBlocks() {
     const loaded = await import('./block-editor.ts').catch(() => null);
     if (!loaded) {
-      $('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the full form below still edits everything.';
+      $('blocks').textContent = 'The blocks did not load. Examine your network connection. Then load the page again. You can also use the full form below to edit all settings.';
       return;
     }
     $('blocks').textContent = '';

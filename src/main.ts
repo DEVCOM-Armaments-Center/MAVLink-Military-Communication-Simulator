@@ -23,11 +23,11 @@ import { ordered } from './example-order.ts';
 declare const __COMMIT__: string;
 const { commit, pins, version } = manifest;
 
-// shortcut: the vendored package is a local rehearsal build; drop "rehearsal" when a published release is vendored.
+// shortcut: the vendored package is a local rehearsal build; drop "test build" when a published release is vendored.
 $('release').textContent =
-  `MAVLink-M ${version}: a rehearsal build of dialect commit ${commit.slice(0, 7)}, not an official release. ` +
-  `Upstream definitions pinned at mavlink ${pins.mavlink.slice(0, 7)}, generator pymavlink ${pins.pymavlink.slice(0, 7)}. ` +
-  `The manifest digest every frame carries is a stand-in for this build, not a released one. Simulator ${SIMULATOR_VERSION}, commit ${__COMMIT__}.`;
+  `MAVLink-M ${version} is a test build of dialect commit ${commit.slice(0, 7)}. It is not an official release. ` +
+  `The upstream definitions are from mavlink ${pins.mavlink.slice(0, 7)}, and the generator is from pymavlink ${pins.pymavlink.slice(0, 7)}. ` +
+  `The manifest digest in each frame is a temporary value for this build. It is not the digest of a release. Simulator ${SIMULATOR_VERSION}, commit ${__COMMIT__}.`;
 
 // Examples and built-in Scenarios are data files, listed at build time.
 const byName = <T>(files: Record<string, { default: T }>) =>
@@ -154,7 +154,7 @@ function start(s: Scenario, at = 0) {
     result = NO_RUN;
     setPlaying(false);
     render();
-    return $('requirements').replaceChildren(el('p', { textContent: `The simulator failed on this Project: ${e}` }));
+    return $('requirements').replaceChildren(el('p', { textContent: `The simulator cannot run this Project: ${e}` }));
   }
   checks = check(result, scenario.checkpoints);
   blockers = result.refusals.map((r) => ({ path: r.at ?? '', message: r.text, rule: r.rule }));
@@ -191,29 +191,29 @@ function item(key: string, label: (string | Node)[], build: () => (string | Node
 /** What each Payload Manager must implement: a summary per manager that expands to its items. */
 function renderRequirements() {
   const ruleItem = (key: string, text: string, r: Rule) =>
-    item(key, [text, ...(r.reading ? [' ', el('span', { className: 'chip warn', textContent: 'reading' })] : [])], () => [el('h3', { textContent: text }), ...ruleBlock(r)]);
+    item(key, [text, ...(r.reading ? [' ', el('span', { className: 'chip warn', textContent: 'interpretation' })] : [])], () => [el('h3', { textContent: text }), ...ruleBlock(r)]);
   if (blockers.length) {
-    return $('requirements').replaceChildren(el('p', { className: 'muted small', textContent: 'Listed once the Project can run. What stops it is under Cannot run yet, in the Project editor.' }));
+    return $('requirements').replaceChildren(el('p', { className: 'muted small', textContent: 'The requirements show when the Project can run. The errors are in "Cannot run yet", in the Project editor.' }));
   }
   const aircraft = result.requirements.filter((r) => r.manager === AIRCRAFT);
-  $('requirements').replaceChildren(el('p', { className: 'small muted', textContent: 'The Payload Manager is on the payload side of the Connector, as the parent connector specification requires: demating the payload takes it and its link down.' }), ...Object.entries(result.tiers).map(([id, tier]) => {
+  $('requirements').replaceChildren(el('p', { className: 'small muted', textContent: 'The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. When you demate the payload, the Payload Manager and its link also stop.' }), ...Object.entries(result.tiers).map(([id, tier]) => {
     const own = result.requirements.filter((r) => r.manager === id);
     const groups = [...new Set(own.map((r) => r.group))];
     const catalogue = result.catalogues[id];
     return el('details', { className: 'manager' },
-      el('summary', {}, el('h3', { textContent: result.parties.find((p) => p.id === id)?.name ?? id }), ' ', (tier === 'Runtime-only Payload Manager' ? el('a', { className: 'chip tier', href: 'docs/notes/runtime-only-payload-manager.html', title: 'The simulator’s reading: the dialect defines no such tier', textContent: `${tier} (reading)` }) : el('span', { className: 'chip tier', textContent: tier })), ' ', el('span', { className: 'muted small', textContent: `${own.length} requirements` })),
+      el('summary', {}, el('h3', { textContent: result.parties.find((p) => p.id === id)?.name ?? id }), ' ', (tier === 'Runtime-only Payload Manager' ? el('a', { className: 'chip tier', href: 'docs/notes/runtime-only-payload-manager.html', title: 'Simulator interpretation: the dialect does not define this tier.', textContent: `${tier} (interpretation)` }) : el('span', { className: 'chip tier', textContent: tier })), ' ', el('span', { className: 'muted small', textContent: `${own.length} requirements` })),
       // Only a Catalogue Payload Manager offers its catalogue; why it is needed, and its export, open in the detail area.
       ...(catalogue ? [el('ul', { className: 'items' }, item(`catalogue ${id}`, [`Catalogue: ${catalogue.bytes} bytes`], () => [
         el('h3', { textContent: `Catalogue: ${catalogue.bytes} bytes` }),
-        ...(catalogue.reasons.length ? [el('p', {}, 'Added because ', catalogue.reasons.join(' ')), ...ruleBlock(CATALOGUE_RULES.needed)] : []),
-        el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export catalogue', onclick: () => exportCatalogue(id, catalogue.json) })),
+        ...(catalogue.reasons.length ? [el('p', {}, 'The simulator added this catalogue for these reasons: ', catalogue.reasons.join(' ')), ...ruleBlock(CATALOGUE_RULES.needed)] : []),
+        el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export the catalogue', onclick: () => exportCatalogue(id, catalogue.json) })),
       ]))] : []),
       ...groups.flatMap((g) => [el('h4', { className: 'small muted', textContent: g }),
         el('ul', { className: 'items' }, ...own.filter((r) => r.group === g).map((r) => ruleItem(`requirement ${own.indexOf(r)} ${id}`, r.text, r.rule)))]),
     );
   }), el('details', { className: 'manager' }, el('summary', {}, el('h3', { textContent: 'Aircraft side' }), ' ', el('span', { className: 'muted small', textContent: `${aircraft.length} requirements` })),
     el('ul', { className: 'items' }, ...aircraft.map((r, i) => ruleItem(`requirement ${i} ${AIRCRAFT}`, r.text, r.rule)))),
-  el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export requirements (Markdown)', onclick: () => {
+  el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export the requirements (Markdown)', onclick: () => {
     const a = el('a', { href: URL.createObjectURL(new Blob([requirementsMarkdown(project, result)], { type: 'text/markdown' })), download: `${project.name}-requirements.md` });
     a.click();
     URL.revokeObjectURL(a.href);
@@ -243,7 +243,7 @@ function replay(change: (s: Scenario, atMs: number) => Partial<Scenario>, what: 
   }, atMs);
   pinned = keep;
   // Paused, nothing shows until the run moves on: say so where the visitor acted.
-  if (!wasPlaying) queued = [shownBefore, `${what} at ${secs(atMs)}. Press Play or Step to see it.`];
+  if (!wasPlaying) queued = [shownBefore, `${what} at ${secs(atMs)}. Push Play or Step to see it.`];
   render();
   setPlaying(wasPlaying);
 }
@@ -259,7 +259,7 @@ function operate(action: Operation | { bitsPerSecond: number } | { landedState: 
 
 /** The visitor applies a Connector Fault at the playhead. */
 function inject(fault: Record<string, unknown>) {
-  replay((s, atMs) => ({ faults: [...(s.faults ?? []), { atMs, ...fault } as ConnectorFault] }), 'Fault applied');
+  replay((s, atMs) => ({ faults: [...(s.faults ?? []), { atMs, ...fault } as ConnectorFault] }), 'Fault started');
 }
 
 // Each control's label, and the Connector Fault it applies. The diagram's fault notes use the same words (view.ts).
@@ -268,11 +268,11 @@ const FAULTS: [string, (manager: string, payloadId: number) => Record<string, un
   ['Drop the next message to the Payload Manager', () => ({ fault: 'drop', direction: 'uplink' })],
   ['Delay the next message to the Client by 1 s', () => ({ fault: 'delay', direction: 'downlink', delayMs: 1000 })],
   ['Duplicate the next message to the Payload Manager', () => ({ fault: 'duplicate', direction: 'uplink' })],
-  ['Take the downlink down', () => ({ fault: 'link-down', direction: 'downlink' })],
-  ['Take the uplink down', () => ({ fault: 'link-down', direction: 'uplink' })],
-  ['Bring both directions up', () => ({ fault: 'link-up', direction: 'both' })],
+  ['Stop the downlink', () => ({ fault: 'link-down', direction: 'downlink' })],
+  ['Stop the uplink', () => ({ fault: 'link-down', direction: 'uplink' })],
+  ['Start the downlink and the uplink', () => ({ fault: 'link-up', direction: 'both' })],
   ['Restart the Payload Manager', (manager) => ({ fault: 'restart', manager })],
-  ['Replace the payload behind the manager', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
+  ['Replace the payload behind the Payload Manager', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
   ['Demate the payload and its Payload Manager', (manager) => ({ fault: 'demate', manager })],
   ['Mate the payload and its Payload Manager', (manager) => ({ fault: 'mate', manager })],
 ];
@@ -293,7 +293,7 @@ function linkDown(ms: number) {
     const d = 'direction' in f && f.direction && f.direction !== 'both' ? [f.direction] as const : ['uplink', 'downlink'] as const;
     for (const x of d) down[x] = f.fault === 'link-down';
   }
-  return down.uplink && down.downlink ? 'Link down both ways' : down.uplink ? 'Uplink down' : down.downlink ? 'Downlink down' : '';
+  return down.uplink && down.downlink ? 'Downlink and uplink stopped' : down.uplink ? 'Uplink stopped' : down.downlink ? 'Downlink stopped' : '';
 }
 
 // Router presets are data (presets.json): picking one writes its Router settings into the Project.
@@ -365,21 +365,21 @@ const beliefs = beliefsView({
 
 /** Before any message is selected: what this run shows and what to do first. */
 const firstDetail = () => blockers.length || !scenario
-  ? [el('h3', { textContent: 'This Project cannot run yet' }), el('p', { className: 'small', textContent: 'Fix what is listed under Cannot run yet in the Project editor; the run starts as soon as nothing is left.' })]
+  ? [el('h3', { textContent: 'This Project cannot run yet' }), el('p', { className: 'small', textContent: 'Correct the errors in "Cannot run yet" in the Project editor. The run starts when there are no errors.' })]
   : [
     el('h3', { textContent: scenario.name }),
     ...(scenario.description ? [el('p', { className: 'small', textContent: scenario.description })] : []),
     ...(scenario.rule ? [el('p', { className: 'small' }, el('a', { href: scenario.rule, textContent: 'Read the specification sequence' }))] : []),
-    el('p', { className: 'small muted', textContent: 'Press Play or Step to send the first message, then select any message, Function or requirement to see its detail here.' }),
+    el('p', { className: 'small muted', textContent: 'Push Play or Step to send the first message. Then select a message, a Function or a requirement. The details show here.' }),
   ];
 
 /** The diagram's text while it has no row: how to start, or why the Project cannot run, with a way to the step that fixes it. */
 function emptyDiagram(): (string | Node)[] {
-  if (!blockers.length) return [el('p', { textContent: 'No message yet. Press Play, or Step to send one message at a time.' })];
+  if (!blockers.length) return [el('p', { textContent: 'There are no messages. Push Play. To send one message at a time, push Step.' })];
   const first = blockers[0];
   const n = stepOf(first.path);
   return [
-    el('p', {}, el('strong', { textContent: 'This Project cannot run yet. ' }), plain(first, project), blockers.length > 1 ? ` (and ${blockers.length - 1} more)` : ''),
+    el('p', {}, el('strong', { textContent: 'This Project cannot run yet. ' }), plain(first, project), blockers.length > 1 ? ` (and ${blockers.length - 1} more errors)` : ''),
     el('button', { type: 'button', textContent: `Go to step ${n}`, onclick: () => steps.setStep(n, true) }),
   ];
 }
@@ -460,25 +460,25 @@ document.addEventListener('keydown', (e) => {
 });
 
 /** Asks before replacing a Project the visitor has changed; an unchanged one is replaced at once. */
-const mayReplace = (what: string) => !changed() || confirm(`Replace your changed Project with ${what}? Export it first to keep it.`);
+const mayReplace = (what: string) => !changed() || confirm(`CAUTION: Export your Project first to keep your changes. ${what} replaces your changed Project. Select OK to continue.`);
 
 try {
   await mavlinkReady();
   exampleSelect.onchange = () => {
     const chosen = examples.get(exampleSelect.value);
-    if (chosen && mayReplace(`the ${chosen.name} Example`)) open(structuredClone(chosen));
+    if (chosen && mayReplace(`The ${chosen.name} Example`)) open(structuredClone(chosen));
     else exampleSelect.value = example; // nothing else changes
   };
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   landedSelect.onchange = () => operate({ landedState: landedSelect.value });
   $('new-project').onclick = () => {
-    if (mayReplace('a new, empty one')) open({ version: 2, name: 'My Project', payloadManagers: [], clients: [], connector: { kind: 'direct' } });
+    if (mayReplace('An empty Project')) open({ version: 2, name: 'My Project', payloadManagers: [], clients: [], connector: { kind: 'direct' } });
   };
   steps.setStep(1);
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
-  scenarioSelect.title = 'Built-in Scenarios replay the specification’s sequences';
+  scenarioSelect.title = 'Built-in Scenarios replay the sequences of the specification.';
   fitPanes();
   // A link's Project first, then the one kept from the last visit, then the first Example.
   await files.openLinked();

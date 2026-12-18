@@ -14,15 +14,15 @@ export type Part = 'objects' | 'parties' | 'scenarios';
 const PART: Record<string, Part> = { project: 'objects', device: 'objects', client: 'parties', connector: 'parties', scenario: 'scenarios' };
 /** Where a block that is not a top-level one belongs, for the warning on a loose one. */
 export function home(type: string): string {
-  if (type === 'manager') return 'A Payload Manager goes inside the Project block.';
-  if (type === 'payload') return 'A Payload goes inside a Payload Manager.';
-  if (type === 'function') return 'A Function goes inside a Payload.';
-  if (type === 'function_device') return 'A Device goes inside a Function.';
-  if (type === 'device_unit_event') return 'This goes inside an “it holds … units” block.';
-  if (type.startsWith('device_')) return 'This goes inside a Device block.';
-  if (type.startsWith('operator_')) return 'This goes under a Scenario’s operators.';
-  if (type.startsWith('fault_')) return 'This goes under a Scenario’s Connector.';
-  return 'Put it inside the block it belongs to.';
+  if (type === 'manager') return 'Put a Payload Manager in the Project block.';
+  if (type === 'payload') return 'Put a Payload in a Payload Manager.';
+  if (type === 'function') return 'Put a Function in a Payload.';
+  if (type === 'function_device') return 'Put a Device in a Function.';
+  if (type === 'device_unit_event') return 'Put this block in an “it has … units” block.';
+  if (type.startsWith('device_')) return 'Put this block in a Device block.';
+  if (type.startsWith('operator_')) return 'Put this block in the operators of a Scenario.';
+  if (type.startsWith('fault_')) return 'Put this block in the Connector of a Scenario.';
+  return 'Put this block in its parent block.';
 }
 const START_SCALE = 0.9;
 const MIN_SCALE = 0.7;
@@ -178,7 +178,7 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
         texts.set(b, [...(texts.get(b) ?? []), `${path.slice(at.length).replace(/^\//, '') || 'This block'}: ${message}`]);
         return false;
       });
-      for (const b of loose()) texts.set(b, [`Not connected: the run leaves it out. ${home(b.type)}`]);
+      for (const b of loose()) texts.set(b, [`This block is not connected. The run does not include it. ${home(b.type)}`]);
       for (const [b, t] of texts) b.setWarningText(t.join('\n'));
       return off;
     },

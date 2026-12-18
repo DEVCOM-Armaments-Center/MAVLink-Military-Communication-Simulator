@@ -10,14 +10,14 @@ const ajv = new Ajv({ allErrors: true });
 const validate = ajv.compile<Project>(schema);
 // The schema's patterns, said in words.
 const PATTERNS: Record<string, string> = {
-  '^[ -~]*$': 'must use printable ASCII characters only',
-  '^[a-z][a-z0-9-]*$': 'must start with a lowercase letter and hold only lowercase letters, digits and hyphens',
+  '^[ -~]*$': 'must use only printable ASCII characters',
+  '^[a-z][a-z0-9-]*$': 'must start with a lowercase letter and contain only lowercase letters, digits and hyphens',
 };
 
 /** Schema errors of a Project-shaped value, each at its JSON Pointer; empty when valid. */
 export function schemaErrors(value: unknown): { path: string; message: string }[] {
   // The schema's one `not` keeps the id router for the Router.
-  return validate(value) ? [] : validate.errors!.map((e) => ({ path: e.instancePath, message: e.keyword === 'not' ? 'must not be router, which names the Router' : PATTERNS[e.params.pattern] ?? e.message ?? 'invalid' }));
+  return validate(value) ? [] : validate.errors!.map((e) => ({ path: e.instancePath, message: e.keyword === 'not' ? 'must not be router. This ID is for the Router' : PATTERNS[e.params.pattern] ?? e.message ?? 'is not valid' }));
 }
 
 /** Reads a Project file; anything that is not a valid Project is refused with the reasons. */
@@ -26,7 +26,7 @@ export function parseProject(text: string): { project: Project } | { errors: str
   try {
     value = JSON.parse(text);
   } catch (e) {
-    return { errors: ['It is not a Project file: its text is not JSON.'] };
+    return { errors: ['This file is not a Project file. Its text is not JSON.'] };
   }
   const errors = schemaErrors(value).map((e) => plain(e, value));
   return errors.length ? { errors } : { project: value as Project };
@@ -58,6 +58,6 @@ export async function readFragment(hash: string): Promise<{ project: Project } |
     const bytes = data.startsWith('z.') ? await through(unbase64url(data.slice(2)), new DecompressionStream('deflate-raw')) : unbase64url(data);
     return parseProject(new TextDecoder().decode(bytes));
   } catch {
-    return { errors: ['The link is damaged: its Project could not be decoded.'] };
+    return { errors: ['The link is damaged. The simulator cannot decode its Project.'] };
   }
 }

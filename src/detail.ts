@@ -8,12 +8,15 @@ import { decode } from './ftp.ts';
 import { ROUTER } from './router.ts';
 import { row, rowText } from './view.ts';
 
+/** A reading without its old or new prefix, which the label in front of it replaces. */
+export const unprefixed = (t: string) => t.replace(/^(?:The simulator’s (?:reading|choice)[^:]*|Simulator interpretation): (.)/, (_, c: string) => c.toUpperCase());
+
 export const secs = (ms: number) => `${(ms / 1000).toFixed(3)} s`;
 
 /** The rule behind a message or requirement, with the simulator's reading where it has one. */
 export const ruleBlock = (r: Rule) => [
   el('p', {}, r.text, ' ', el('a', { href: r.href, textContent: 'Read the rule' })),
-  ...(r.reading ? [el('p', { className: 'reading' }, el('strong', { textContent: 'Simulator’s reading. ' }), r.reading)] : []),
+  ...(r.reading ? [el('p', { className: 'reading' }, el('strong', { textContent: 'Simulator interpretation: ' }), unprefixed(r.reading))] : []),
 ];
 
 const openParts = new Set<string>(); // the detail area's collapsed parts the visitor has opened
@@ -56,8 +59,8 @@ export function messageDetail(e: LogEntry, { project, name, routerPreset }: Mess
       ...(e.from === ROUTER && routerPreset ? [el('p', { className: 'reading' }, el('strong', { textContent: `${routerPreset.name}. ` }), routerPreset.provenance)] : [])),
     e.frame.length
       ? part(`Frame bytes (${e.frame.length}, MAVLink 2, unsigned)`, el('pre', { textContent: e.frame.map((b) => b.toString(16).padStart(2, '0')).join(' ') }))
-      : el('p', { className: 'small muted', textContent: 'No MAVLink frame: this happens off the Connector.' }),
-    part('Each Client’s belief after this message', el('pre', { textContent: JSON.stringify(e.beliefs, null, 2) })),
+      : el('p', { className: 'small muted', textContent: 'This event has no MAVLink frame. It occurs outside the Connector.' }),
+    part('The data of each Client after this message', el('pre', { textContent: JSON.stringify(e.beliefs, null, 2) })),
   ];
 }
 

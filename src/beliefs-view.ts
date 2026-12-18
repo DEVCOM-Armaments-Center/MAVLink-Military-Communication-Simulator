@@ -47,14 +47,14 @@ export function beliefsView(ctx: BeliefsContext) {
     const sections = ctx.result().parties.filter((p) => p.role === 'Client').map((c) => {
       const managers = Object.entries(beliefs[c.id] ?? {}) as [string, ManagerBelief][];
       const body: Node[] = [el('h3', { textContent: c.name })];
-      if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { className: 'small muted', textContent: 'No Function discovered yet.' }));
+      if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { className: 'small muted', textContent: 'The Client has not found a Function.' }));
       for (const [key, m] of managers) {
         if (m.noReturnPath) {
           // The Client tells its operator and offers each stop; only the operator's choice sends one.
           body.push(el('div', { className: 'alert small' },
-            el('strong', { textContent: `Nothing back from ${managerName(key)} for ${(m.noReturnPath.silentForMs / 1000).toFixed(1)} s. ` }),
-            'The simulator shows this after 3 s; the specification sets no time. ',
-            m.noReturnPath.offers.length ? 'Last reported not safe; choose whether to stop each:' : 'No Function was last reported not safe.',
+            el('strong', { textContent: `No message from ${managerName(key)} for ${(m.noReturnPath.silentForMs / 1000).toFixed(1)} s. ` }),
+            'The simulator shows this alert after 3 s. The specification does not give a time. ',
+            m.noReturnPath.offers.length ? 'These Functions were not safe in their last report. Select the Functions to stop:' : 'No Function had a "not safe" state in its last report.',
             el('br'),
             ...m.noReturnPath.offers.map((o) => {
               const [payloadId, functionId] = o.function.split('/').map(Number);
@@ -66,8 +66,8 @@ export function beliefsView(ctx: BeliefsContext) {
         const system = ctx.project().clients.find((p) => p.id === c.id)?.systemId;
         if (refused.length && m.control?.gcsMain !== system) {
           body.push(el('div', { className: 'alert small' },
-            el('strong', { textContent: `Not in control of ${managerName(key)}: request ${refused.join(', ')} rejected NOT_IN_CONTROL. ` }),
-            m.control?.request === 'SENT' ? 'Control requested; waiting for the answer.' : 'Nothing is sent until you choose.', el('br'),
+            el('strong', { textContent: `This Client does not control ${managerName(key)}. The Payload Manager rejected request ${refused.join(', ')} with NOT_IN_CONTROL. ` }),
+            m.control?.request === 'SENT' ? 'The Client sent a control request. The Client waits for the answer.' : 'The Client sends nothing until you select an action.', el('br'),
             ...(m.control?.request === 'SENT' ? [] : [el('button', { type: 'button', textContent: 'Request control', onclick: () => operate({ client: c.id, manager: managerId(key), control: 'request' }) })])));
         }
         const list = el('ul', { className: 'items' });
@@ -77,8 +77,8 @@ export function beliefsView(ctx: BeliefsContext) {
             el('span', {}, `${f.payloadLabel}: ${f.functionLabel} `),
             el('span', { className: 'chip', textContent: s.freshness === 'missing' ? 'no report' : s.activationState }), ' ',
             ...(s.freshness === 'missing' ? [] : [freshChip(s.freshness), ' ']),
-            ...(s.keptInView ? [el('span', { className: 'chip warn', textContent: `kept: ${s.keptInView.activationState}` }), ' '] : []),
-            ...(s.attention && s.attention !== 'none' ? [el('span', { className: 'chip bad', textContent: 'needs attention' })] : []),
+            ...(s.keptInView ? [el('span', { className: 'chip warn', textContent: `last known: ${s.keptInView.activationState}` }), ' '] : []),
+            ...(s.attention && s.attention !== 'none' ? [el('span', { className: 'chip bad', textContent: 'attention' })] : []),
             ...(s.caution && s.caution !== 'none' ? [el('span', { className: 'chip warn', textContent: 'caution' })] : []),
             // Only every listed record reporting a current CLEAR, under a held lease, is all clear; missing or stale never is.
             ...(f.inhibitions ? [' ', el('span', { className: `chip ${f.inhibitions.allClear ? 'good' : 'warn'}`, textContent: f.inhibitions.allClear ? 'inhibitions clear' : 'inhibitions not clear' })] : []),
@@ -86,7 +86,7 @@ export function beliefsView(ctx: BeliefsContext) {
         }
         body.push(el('p', { className: 'small muted' }, `${managerName(key)} · time basis `,
           el('span', { className: `chip ${m.time === 'no usable basis' ? 'bad' : 'good'}`, textContent: m.time }),
-          ...Object.entries(m.pendingEpochs ?? {}).map(([payloadId, epoch]) => el('span', { className: 'chip warn', textContent: `payload ${payloadId}: confirming epoch ${epoch}` })),
+          ...Object.entries(m.pendingEpochs ?? {}).map(([payloadId, epoch]) => el('span', { className: 'chip warn', textContent: `payload ${payloadId}: epoch ${epoch} not confirmed` })),
           ...(m.manifest === 'unsupported' ? [' ', el('span', { className: 'chip warn', textContent: 'manifest not supported' })] : []),
           ...(m.control ? [' ', el('span', { className: `chip ${m.control.gcsMain === system ? 'good' : 'warn'}`, textContent: m.control.gcsMain === system ? 'in control' : m.control.gcsMain ? `GCS ${m.control.gcsMain} in control` : 'no GCS in control' })] : [])), list);
       }
@@ -99,7 +99,7 @@ export function beliefsView(ctx: BeliefsContext) {
   function functionDetail(clientId: string, clientName: string, key: string, fk: string): (string | Node)[] {
     const m = beliefsNow[clientId]?.[key] as ManagerBelief | undefined;
     const f = m?.functions[fk];
-    if (!m || !f) return [el('p', { className: 'small muted', textContent: `${clientName} does not know this Function at this point of the run.` })];
+    if (!m || !f) return [el('p', { className: 'small muted', textContent: `${clientName} has not found this Function at this time in the run.` })];
     const s = f.state as any;
     const [payloadId, functionId] = fk.split('/').map(Number);
     const limited = m.manifest === 'unsupported';
@@ -108,21 +108,21 @@ export function beliefsView(ctx: BeliefsContext) {
       ['State', s.freshness === 'missing' ? 'No report' : s.activationState],
       ...(s.freshness === 'missing' ? [] : [['Report', freshChip(s.freshness)] as [string, Node]]),
       ...(s.availability ? [['Availability', `${s.availability}, ${s.health}`], ['Changed by', `${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`]] as [string, string][] : []),
-      ...(s.keptInView ? [['Kept in view', `${s.keptInView.activationState}, not current (${s.keptInView.freshness})`]] as [string, string][] : []),
-      ['Time basis', m.time === 'no usable basis' ? 'no usable basis: its reports are of unknown age, and only a stop can be stamped' : m.time],
+      ...(s.keptInView ? [['Last known state', `${s.keptInView.activationState}, not current (${s.keptInView.freshness})`]] as [string, string][] : []),
+      ['Time basis', m.time === 'no usable basis' ? 'no usable basis. The age of the reports is unknown. The Client can stamp only a stop.' : m.time],
     ];
     // PAYLOAD_RESOURCE is its own observation, with its own freshness; only a current report shows a unit as available.
     const u = f.resource;
     if (u) facts.push(['Units', u.freshness === 'missing' ? 'No report' : el('span', {}, `${u.remaining} of ${u.capacity} left, ${u.resourceState}, replenishment ${u.replenishmentEpoch} `, freshChip(u.freshness),
-      u.resourceState === 'AVAILABLE' && !u.available ? ' not known to be available now' : '')]);
+      u.resourceState === 'AVAILABLE' && !u.available ? ' availability now unknown' : '')]);
     // Each inhibition and measurement, against the catalogue inventory.
     const recordLine = (id: string, r: Record<string, any>, what: string) =>
       el('div', {}, `${id}${r.label ? ` ${r.label}` : ''}: ${what}${what ? ' ' : ''}`, r.freshness === 'current' ? freshChip('current') : el('span', { className: 'chip bad', textContent: r.freshness }),
         ...(r.unrecognised ? [' ', el('span', { className: 'chip warn', textContent: 'unrecognised' })] : []));
     const inh = f.inhibitions;
-    if (inh) facts.push(['Inhibitions', inh.inventory === 'unknown' && !Object.keys(inh.records).length ? 'inventory unknown: no current catalogue' : el('div', {},
+    if (inh) facts.push(['Inhibitions', inh.inventory === 'unknown' && !Object.keys(inh.records).length ? 'The inventory is unknown. There is no current catalogue.' : el('div', {},
       ...Object.entries(inh.records).map(([id, r]) => recordLine(id, r, r.state ? `${r.state}${r.reason && r.reason !== 'UNKNOWN' ? ` (${r.reason})` : ''}${r.countdown !== undefined && r.state !== 'CLEAR' ? `, ${r.countdown} left` : ''}` : '')),
-      el('div', { className: 'small muted', textContent: inh.allClear ? 'All expected records report clear; that does not mean safe or ready.' : inh.inventory === 'unknown' ? 'Inventory unknown: no current catalogue.' : 'Not all expected records report clear.' }))]);
+      el('div', { className: 'small muted', textContent: inh.allClear ? 'All expected records report CLEAR. This does not tell you that the Function is safe or ready.' : inh.inventory === 'unknown' ? 'The inventory is unknown. There is no current catalogue.' : 'One or more expected records do not report CLEAR.' }))]);
     if (f.measurements) facts.push(['Measurements', el('div', {}, ...Object.entries(f.measurements).map(([id, r]) =>
       recordLine(id, r, r.validity ? `${r.value ?? r.validity}${r.kind ? ` ${r.kind}` : ''}` : '')))]);
     // Its profile events as the Client shows them, in sequence order, and any it could not use or recover (GP #events).
@@ -131,13 +131,13 @@ export function beliefsView(ctx: BeliefsContext) {
     if (ev && mine.length) facts.push(['Events', el('div', {},
       ...ev.shown.filter((x) => x.function === fk).map((x) => el('div', { textContent: `${x.sequence}: ${x.name} (${Object.entries(x.data).map(([k, v]) => `${k} ${v}`).join(', ')})` })),
       ...mine.filter(([, u]) => u === 'unusable').map(([k]) => el('div', {}, `${k.slice(fk.length + 1)} `, el('span', { className: 'chip bad', textContent: 'unusable' }))),
-      el('div', { className: 'small muted', textContent: [ev.requested.length && `asked again: ${ev.requested.join(', ')}`, ev.lost.length && `lost: ${ev.lost.join(', ')}`,
-        ev.setAside.length && `set aside, another instance: ${ev.setAside.join(', ')}`].filter(Boolean).join('; ') || (ev.shown.some((x) => x.function === fk) ? '' : 'No event yet.') }))]);
+      el('div', { className: 'small muted', textContent: [ev.requested.length && `requested again: ${ev.requested.join(', ')}`, ev.lost.length && `lost: ${ev.lost.join(', ')}`,
+        ev.setAside.length && `ignored, from a different instance: ${ev.setAside.join(', ')}`].filter(Boolean).join('; ') || (ev.shown.some((x) => x.function === fk) ? '' : 'There are no events.') }))]);
     // How a protective or self-activating function is shown, from its state and the vehicle's landed state.
     const flagged = [
-      ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'alert small' }, `Needs attention: ${s.attention}`)] : []),
+      ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'alert small' }, `Attention: ${s.attention}`)] : []),
       ...(s.caution && s.caution !== 'none' ? [el('p', { className: 'reading' }, `Caution: ${s.caution}`)] : []),
-      ...(s.mayActivate ? [el('p', { className: 'small' }, 'Able to activate without a request.')] : []),
+      ...(s.mayActivate ? [el('p', { className: 'small' }, 'This Function can activate without a request.')] : []),
     ];
     if (flagged.length) flagged.at(-1)!.append(' ', el('a', { href: FLAGS_RULE, textContent: 'Read the rule' }));
 
@@ -151,7 +151,7 @@ export function beliefsView(ctx: BeliefsContext) {
       ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
       : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
     const streams = limited ? [] : [
-      el('button', { type: 'button', textContent: 'Query state', onclick: stream() }),
+      el('button', { type: 'button', textContent: 'Query the state', onclick: stream() }),
       el('button', { type: 'button', textContent: 'Stream every 1 s', onclick: stream(1000000) }),
       el('button', { type: 'button', textContent: 'Stream every 100 ms', onclick: stream(100000) }),
       el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
@@ -166,20 +166,20 @@ export function beliefsView(ctx: BeliefsContext) {
       el('h3', { textContent: `${f.payloadLabel}: ${f.functionLabel}` }),
       el('dl', { className: 'facts' }, ...facts.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', {}, v)])),
       ...flagged,
-      ...(limited ? [el('p', { className: 'reading' }, `${clientName} does not support the definition manifest of ${managerName(key)}: it reads only each function’s identity, labels, stop flags and activation state, and can send only a generic stop of a function without PROTECTIVE. `, el('a', { href: MANIFEST_RULE, textContent: 'Read the rule' }))] : []),
-      el('h4', { textContent: `Send from ${clientName}, now` }),
+      ...(limited ? [el('p', { className: 'reading' }, `${clientName} does not support the definition manifest of ${managerName(key)}. The Client reads only the identity, labels, stop flags and activation state of each function. The Client can send only a generic stop, and only to a function without PROTECTIVE. `, el('a', { href: MANIFEST_RULE, textContent: 'Read the rule' }))] : []),
+      el('h4', { textContent: `Send from ${clientName}` }),
       ...(ctx.queued() ? [el('p', { className: 'queued small', role: 'status', textContent: ctx.queued()! })] : []),
-      ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : profile.length ? [] : [el('p', { className: 'small muted', textContent: 'No operation this Client can send.' })]),
+      ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : profile.length ? [] : [el('p', { className: 'small muted', textContent: 'This Client cannot send an operation.' })]),
       ...(streams.length ? [el('div', { className: 'actions' }, ...streams)] : []),
       ...(m.control && !limited ? [el('div', { className: 'actions' }, el('button', { type: 'button', textContent: inControl ? 'Release control' : 'Request control',
         onclick: () => operate({ client: clientId, manager: managerId(key), control: inControl ? 'release' : 'request' }) }))] : []),
       ...profile,
-      ...(requests.length || m.withheld?.length ? [el('h4', { textContent: 'Its requests' }), el('ul', { className: 'small' },
-        ...(m.withheld ?? []).map((w) => el('li', { textContent: `Not sent: ${w}${limited ? '. Without a supported manifest it sends only a generic stop.' : '.'}` })),
+      ...(requests.length || m.withheld?.length ? [el('h4', { textContent: 'Requests of this Client' }), el('ul', { className: 'small' },
+        ...(m.withheld ?? []).map((w) => el('li', { textContent: `The Client did not send ${w}.${limited ? ' Without a supported manifest, the Client sends only a generic stop.' : ''}` })),
         ...requests.map(([id, r]) => el('li', {},
           // A cancel the operator asked for that ended the request reads as that, once.
           r.cancel && r.stage === 'CANCELLED'
-            ? `Request ${id}: ${r.operation}: cancelled at ${clientName}’s request`
+            ? `Request ${id}: ${r.operation}: cancelled at the request of ${clientName}`
             : `Request ${id}: ${r.operation}: ${r.stage}${r.result === 'UNKNOWN' || r.result === r.stage ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}`,
           ...(r.output ? [': ', el('code', { textContent: r.output })] : []),
           ...(r.cancel && r.stage !== 'CANCELLED' ? [`; cancel: ${r.cancel}`] : []),

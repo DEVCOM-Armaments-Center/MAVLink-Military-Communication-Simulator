@@ -46,11 +46,11 @@ export function plain({ path, message }: Problem, project: unknown): string {
     .replace(/^must be >= (\S+)$/, 'must be at least $1')
     .replace(/^must be <= (\S+)$/, 'must be at most $1')
     .replace(/^must be > (\S+)$/, 'must be above $1')
-    .replace(/^must NOT have fewer than (\d+) items?$/, 'needs at least $1')
-    .replace(/^must NOT have more than (\d+) items?$/, 'can hold at most $1')
+    .replace(/^must NOT have fewer than (\d+) items?$/, 'must have at least $1')
+    .replace(/^must NOT have more than (\d+) items?$/, 'can have at most $1')
     .replace(/^must NOT have fewer than (\d+) characters?$/, 'must not be empty')
-    .replace(/^must be equal to one of the allowed values$/, 'is not one of the allowed values')
-    .replace(/^must be (string|integer|number|boolean|array|object)$/, 'has the wrong kind of value');
+    .replace(/^must be equal to one of the allowed values$/, 'is not a permitted value')
+    .replace(/^must be (string|integer|number|boolean|array|object)$/, 'has an incorrect type of value');
   return `${owner}: ${field}${said}.`.replace(/\.\.$/, '.');
 }
 

@@ -43,7 +43,7 @@ const line = (parts: (string | object)[]) => {
   return { message: parts.map((p) => (typeof p === 'string' ? p.replace(/%/g, '%%') : `%${++n}`)).join(' '), args: parts.filter((p) => typeof p !== 'string') };
 };
 // The capability flags, a row of checkboxes per kind.
-const flagRows = [['generic operations', 'ARM', 'ACTIVATE', 'RESET', 'SELF_TEST'], ['stops', 'DISARM', 'DEACTIVATE'], ['reports', 'RESOURCE', 'INHIBIT', 'MEASUREMENT'], ['also', 'SELF_ACTIVATING', 'PROTECTIVE']]
+const flagRows = [['generic operations', 'ARM', 'ACTIVATE', 'RESET', 'SELF_TEST'], ['stops', 'DISARM', 'DEACTIVATE'], ['reports', 'RESOURCE', 'INHIBIT', 'MEASUREMENT'], ['other', 'SELF_ACTIVATING', 'PROTECTIVE']]
   .map(([words, ...names]) => line([words, ...checks(names)]));
 const PROJECT = 30;
 const MANAGER = 160;
@@ -57,27 +57,27 @@ const SCENARIO = 60;
 /** Blockly block definitions (JSON), registered by the block editor. */
 export const BLOCKS = [
   {
-    type: 'project', colour: PROJECT, tooltip: 'The Project. Put its Payload Managers inside; its description is in this block\'s settings.',
+    type: 'project', colour: PROJECT, tooltip: 'The Project block. Put the Payload Managers in this block. The description of the Project is in the settings of this block.',
     message0: 'Project %1', args0: [text('NAME', 'My Project')],
     message1: 'Payload Managers %1', args1: [{ type: 'input_statement', name: 'MANAGERS', check: 'manager' }],
   },
   {
-    type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager: the MAVLink component that presents payloads. It publishes a catalogue only when a feature you choose needs one, such as INHIBIT, MEASUREMENT, a profile or a cancellable operation.',
+    type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager is the MAVLink component that presents payloads. Some features use a catalogue, for example INHIBIT, MEASUREMENT, a profile or a cancellable operation. The Payload Manager publishes a catalogue only when you select one of these features.',
     message0: 'Payload Manager %1 id %2', args0: [text('NAME', 'Payload Manager'), text('ID', 'manager')],
     message1: 'MAVLink system %1 component %2 (each 1 to 255)', args1: identity,
-    message2: 'clock %1', args2: [dropdown('CLOCK', [['monotonic (default)', 'default'], ['monotonic', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
+    message2: 'clock %1', args2: [dropdown('CLOCK', [['monotonic (default value)', 'default'], ['monotonic (set)', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
     message3: 'Payloads %1', args3: [{ type: 'input_statement', name: 'PAYLOADS', check: 'payload' }],
     previousStatement: 'manager', nextStatement: 'manager',
   },
   {
-    type: 'payload', colour: PAYLOAD, tooltip: 'One item of equipment the Payload Manager presents.',
+    type: 'payload', colour: PAYLOAD, tooltip: 'A Payload is one item of equipment that the Payload Manager presents.',
     message0: 'Payload %1 %2', args0: [integer('ID', 1, 1, 65534), text('LABEL', 'Payload')],
     message1: 'category %1', args1: [enumOf('CATEGORY', DEFS.payload.properties.category.enum)],
     message2: 'Functions %1', args2: [{ type: 'input_statement', name: 'FUNCTIONS', check: 'function' }],
     previousStatement: 'payload', nextStatement: 'payload',
   },
   {
-    type: 'function', colour: FUNCTION, tooltip: 'One capability of the Payload: what is discovered, reported on and operated. Its capability profiles are in this block\'s settings.',
+    type: 'function', colour: FUNCTION, tooltip: 'A Function is one capability of the Payload. Clients find Functions, receive their reports and operate them. The capability profiles of the Function are in the settings of this block.',
     message0: 'Function %1 %2', args0: [integer('ID', 1, 1, 65534), text('LABEL', 'Function')],
     message1: 'type %1', args1: [enumOf('TYPE', DEFS.function.properties.type.enum)],
     message2: 'activation pattern %1', args2: [enumOf('PATTERN', DEFS.function.properties.activationPattern.enum)],
@@ -86,70 +86,70 @@ export const BLOCKS = [
     previousStatement: 'function', nextStatement: 'function',
   },
   {
-    type: 'function_device', colour: DEVICE, tooltip: 'How the Device behind this function answers, and what it does by itself. Profile actions, properties, measurements and a lost link are in this block\'s settings.',
+    type: 'function_device', colour: DEVICE, tooltip: 'This block sets how the Device behind this Function answers, and what the Device does without a request. Profile actions, properties, measurements and a lost link are in the settings of this block.',
     message0: 'its Device %1', args0: [{ type: 'input_statement', name: 'DO', check: 'device' }],
     previousStatement: 'function_device',
   },
   {
-    type: 'client', colour: PARTY, tooltip: 'A Client: a ground station, or the drone\'s own software. Its dialect support and TIMESYNC are in this block\'s settings.',
+    type: 'client', colour: PARTY, tooltip: 'A Client is a ground station or software on the drone. The dialect support and TIMESYNC of the Client are in the settings of this block.',
     message0: 'Client %1 id %2', args0: [text('NAME', 'Ground station'), text('ID', 'gcs')],
     message1: 'MAVLink system %1 component %2 (each 1 to 255)', args1: [integer('SYSTEM', 255, 1, 255), integer('COMPONENT', 190, 1, 255)],
     previousStatement: 'client', nextStatement: 'client',
   },
   {
-    type: 'connector', colour: PARTY, tooltip: 'The Connector between the drone and the payload. A Router, the vehicle\'s landed state and operator control are in this block\'s settings.',
-    message0: 'Connector at %1 bit/s (0: 57600)', args0: [integer('BPS', 0, 0, 100000000)],
+    type: 'connector', colour: PARTY, tooltip: 'This block is the Connector between the drone and the payload. The Router, the landed state of the vehicle and operator control are in the settings of this block.',
+    message0: 'Connector at %1 bit/s (0 = 57600)', args0: [integer('BPS', 0, 0, 100000000)],
   },
   {
-    type: 'device', colour: DEVICE, tooltip: 'How the Device behind one function answers, and what it does by itself.',
+    type: 'device', colour: DEVICE, tooltip: 'This block sets how the Device behind one Function answers, and what the Device does without a request.',
     message0: 'Device behind manager %1 payload %2 function %3', args0: [{ type: 'field_input', name: 'MANAGER', text: 'manager' }, id('PAYLOAD', 1), id('FUNCTION', 1)],
     message1: '%1', args1: [{ type: 'input_statement', name: 'DO', check: 'device' }],
     previousStatement: 'behaviour', nextStatement: 'behaviour',
   },
   {
-    type: 'device_operation', colour: DEVICE, tooltip: 'An operation not scripted takes 0.5 s and succeeds.',
-    message0: 'when %1 is requested, wait %2 s, it %3',
-    args0: [dropdown('OPERATION', OPERATIONS), seconds('SECONDS'), dropdown('OUTCOME', [['succeeds', 'succeeds'], ['fails', 'fails'], ['faults', 'faults']])],
+    type: 'device_operation', colour: DEVICE, tooltip: 'If you do not set an operation, it takes 0.5 s and is successful.',
+    message0: 'when a Client requests %1, the Device waits %2 s and %3',
+    args0: [dropdown('OPERATION', OPERATIONS), seconds('SECONDS'), dropdown('OUTCOME', [['is successful', 'succeeds'], ['fails', 'fails'], ['faults', 'faults']])],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_unit_fate', colour: DEVICE, tooltip: 'For a SINGLE or MULTIPLE function scripted to fail or fault on ACTIVATE. Without this block the unit is kept; an ACTIVATE that succeeds always spends it.',
-    message0: 'if ACTIVATE does not succeed, its unit is %1', args0: [dropdown('UNIT', [['spent', 'spent'], ['kept', 'reusable'], ['unknown', 'unknown']])],
+    type: 'device_unit_fate', colour: DEVICE, tooltip: 'Use this block for a SINGLE or MULTIPLE Function that you set to fail or fault on ACTIVATE. Without this block, the Device keeps the unit. An ACTIVATE that is successful always uses the unit.',
+    message0: 'if ACTIVATE is not successful, its unit is %1', args0: [dropdown('UNIT', [['spent', 'spent'], ['kept', 'reusable'], ['unknown', 'unknown']])],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_event', colour: DEVICE, tooltip: 'The function changes state without a request.',
-    message0: 'at %1 s, it becomes %2 by %3', args0: [seconds('SECONDS'), dropdown('STATE', STATES), dropdown('SOURCE', SOURCES)],
+    type: 'device_event', colour: DEVICE, tooltip: 'The Function changes state without a request.',
+    message0: 'at %1 s, it becomes %2, cause: %3', args0: [seconds('SECONDS'), dropdown('STATE', STATES), dropdown('SOURCE', SOURCES)],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_health', colour: DEVICE, tooltip: 'The Device reports a change of its health, such as a fault appearing.',
+    type: 'device_health', colour: DEVICE, tooltip: 'The Device reports a change of its health, for example a new fault.',
     message0: 'at %1 s, its health becomes %2', args0: [seconds('SECONDS'), dropdown('HEALTH', ['NOMINAL', 'DEGRADED', 'FAULT', 'UNKNOWN'].map((h) => [h, `PAYLOAD_HEALTH_${h}`]))],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_profile_event', colour: DEVICE, tooltip: 'The Device triggers a profile event; the Payload Manager sends it as EVENT when a bound profile binds it to the events service. Its data is kept as entered in the JSON.',
-    message0: 'at %1 s, it triggers profile event %2', args0: [seconds('SECONDS'), { type: 'field_input', name: 'EVENT', text: 'event' }],
+    type: 'device_profile_event', colour: DEVICE, tooltip: 'The Device starts a profile event. If a bound profile binds the event to the events service, the Payload Manager sends it as EVENT. The simulator keeps the event data as you wrote it in the JSON.',
+    message0: 'at %1 s, it starts profile event %2', args0: [seconds('SECONDS'), { type: 'field_input', name: 'EVENT', text: 'event' }],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_inhibition', colour: DEVICE, tooltip: 'An inhibition source the catalogue lists for the function sets or clears; every one starts CLEAR.',
+    type: 'device_inhibition', colour: DEVICE, tooltip: 'An inhibition source of the Function sets or clears. The catalogue lists these sources. At the start, each source is CLEAR.',
     message0: 'at %1 s, inhibition %2 becomes %3', args0: [seconds('SECONDS'), id('INHIBIT', 1), dropdown('STATE', ['ACTIVE', 'CLEAR', 'UNKNOWN', 'FAULT'].map((v) => [v, `PAYLOAD_INHIBIT_STATE_${v}`]))],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_units', colour: DEVICE, tooltip: 'The units behind a SINGLE or MULTIPLE function; one unit is one future activation.',
-    message0: 'it holds %1 units', args0: [{ type: 'field_number', name: 'CAPACITY', value: 1, min: 1, precision: 1 }],
+    type: 'device_units', colour: DEVICE, tooltip: 'This block sets the units of a SINGLE or MULTIPLE Function. One unit is one future activation.',
+    message0: 'it has %1 units', args0: [{ type: 'field_number', name: 'CAPACITY', value: 1, min: 1, precision: 1 }],
     message1: '%1', args1: [{ type: 'input_statement', name: 'EVENTS', check: 'unit' }],
     previousStatement: 'device', nextStatement: 'device',
   },
   {
-    type: 'device_unit_event', colour: DEVICE, tooltip: 'The units change without a request; a replenishment also clears a fault.',
-    message0: 'at %1 s, %2 by %3', args0: [seconds('SECONDS'), dropdown('CHANGE', [['a unit is spent', 'unit-spent'], ['it is replenished', 'replenished']]), dropdown('SOURCE', SOURCES)],
+    type: 'device_unit_event', colour: DEVICE, tooltip: 'The units change without a request. A replenishment also clears a fault.',
+    message0: 'at %1 s, %2, cause: %3', args0: [seconds('SECONDS'), dropdown('CHANGE', [['a unit is spent', 'unit-spent'], ['it is replenished', 'replenished']]), dropdown('SOURCE', SOURCES)],
     previousStatement: 'unit', nextStatement: 'unit',
   },
   {
-    type: 'scenario', colour: SCENARIO, tooltip: 'A Scenario kept in the Project; choose it under Run.',
+    type: 'scenario', colour: SCENARIO, tooltip: 'A Scenario in the Project. To run it, select it in Run.',
     message0: 'Scenario %1 runs for %2 s', args0: [{ type: 'field_input', name: 'NAME', text: 'My Scenario' }, { ...seconds('SECONDS'), value: 30 }],
     message1: 'operators %1', args1: [{ type: 'input_statement', name: 'OPERATORS', check: 'operator' }],
     message2: 'Connector %1', args2: [{ type: 'input_statement', name: 'CONNECTOR', check: 'fault' }],
@@ -166,55 +166,55 @@ export const BLOCKS = [
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_control', colour: OPERATOR, tooltip: 'The operator chooses to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never does either by itself.',
+    type: 'operator_control', colour: OPERATOR, tooltip: 'The operator requests or releases control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client does not do this without an operator action.',
     message0: 'at %1 s, %2 %3 control of the Payload Manager', args0: [seconds('SECONDS'), client, dropdown('CONTROL', [['requests', 'request'], ['releases', 'release']])],
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_cancel', colour: OPERATOR, tooltip: 'The operator chooses to stop an earlier request by cancelling it.',
+    type: 'operator_cancel', colour: OPERATOR, tooltip: 'The operator cancels an earlier request.',
     message0: 'at %1 s, %2 cancels request %3', args0: [seconds('SECONDS'), client, { type: 'field_number', name: 'REQUEST', value: 1, min: 1, precision: 1 }],
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_profile', colour: OPERATOR, tooltip: 'A request under the function\'s capability profile. Its input, if any, is in this block\'s settings.',
+    type: 'operator_profile', colour: OPERATOR, tooltip: 'A request that uses the capability profile of the Function. If the request has an input, the input is in the settings of this block.',
     message0: 'at %1 s, %2 %3 %4 of payload %5 function %6',
-    args0: [seconds('SECONDS'), client, dropdown('KIND', [['invokes action', 'action'], ['reads property', 'read'], ['writes property', 'write']]), id('ID', 1), id('PAYLOAD', 1), id('FUNCTION', 1)],
+    args0: [seconds('SECONDS'), client, dropdown('KIND', [['starts action', 'action'], ['reads property', 'read'], ['writes property', 'write']]), id('ID', 1), id('PAYLOAD', 1), id('FUNCTION', 1)],
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_query', colour: OPERATOR, tooltip: 'MAV_CMD_REQUEST_MESSAGE: reports once. A selector of 0 selects every entry.',
-    message0: 'at %1 s, %2 asks once for %3 payload %4 function %5 record %6', args0: [seconds('SECONDS'), client, message, ...selectors],
+    type: 'operator_query', colour: OPERATOR, tooltip: 'MAV_CMD_REQUEST_MESSAGE: queries the reports one time. A selector of 0 selects all entries.',
+    message0: 'at %1 s, %2 queries %3 one time: payload %4, function %5, record %6', args0: [seconds('SECONDS'), client, message, ...selectors],
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_interval', colour: OPERATOR, tooltip: 'MAV_CMD_SET_MESSAGE_INTERVAL: a positive interval schedules, -1 removes the rule, 0 restores the default. A selector of 0 selects every entry.',
-    message0: 'at %1 s, %2 asks for %3 every %4 µs payload %5 function %6 record %7',
+    type: 'operator_interval', colour: OPERATOR, tooltip: 'MAV_CMD_SET_MESSAGE_INTERVAL: a positive interval sets a schedule. -1 removes the rule. 0 sets the default again. A selector of 0 selects all entries.',
+    message0: 'at %1 s, %2 streams %3 every %4 µs payload %5 function %6 record %7',
     args0: [seconds('SECONDS'), client, message, { type: 'field_number', name: 'INTERVAL', value: 1000000, min: -1, precision: 1 }, ...selectors],
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'fault_message', colour: FAULT, tooltip: 'Acts on the next matching messages; an empty name matches any message.',
+    type: 'fault_message', colour: FAULT, tooltip: 'This fault changes the next messages that agree with the filter. If the name is empty, all messages agree.',
     message0: 'at %1 s, %2 the next %3 %4 sent %5', args0: [seconds('SECONDS'), dropdown('FAULT', [['drop', 'drop'], ['duplicate', 'duplicate']]), count, message, direction],
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_delay', colour: FAULT, tooltip: 'Holds the message and everything its sender sends after it, so nothing is reordered.',
+    type: 'fault_delay', colour: FAULT, tooltip: 'This fault holds the message and all the messages that its sender sends after it. Thus the message sequence does not change.',
     message0: 'at %1 s, delay the next %2 %3 sent %4 by %5 s', args0: [seconds('SECONDS'), count, message, direction, { ...seconds('HOLD'), value: 1, min: 0.001 }],
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_link', colour: FAULT, tooltip: 'The link stops or starts carrying messages.',
-    message0: 'at %1 s, the link goes %2 %3', args0: [seconds('SECONDS'), dropdown('FAULT', [['down', 'link-down'], ['up', 'link-up']]), direction],
+    type: 'fault_link', colour: FAULT, tooltip: 'The link stops or starts the transmission of messages.',
+    message0: 'at %1 s, the link %2 %3', args0: [seconds('SECONDS'), dropdown('FAULT', [['stops', 'link-down'], ['starts', 'link-up']]), direction],
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_restart', colour: FAULT, tooltip: 'The Payload Manager restarts under a new manager epoch.',
+    type: 'fault_restart', colour: FAULT, tooltip: 'The Payload Manager restarts with a new manager epoch.',
     message0: 'at %1 s, manager %2 restarts', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }],
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_hot_swap', colour: FAULT, tooltip: 'The payload is replaced under a new instance epoch.',
-    message0: 'at %1 s, manager %2 swaps payload %3', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }, id('PAYLOAD', 1)],
+    type: 'fault_hot_swap', colour: FAULT, tooltip: 'A new payload replaces the payload. The new payload has a new instance epoch.',
+    message0: 'at %1 s, manager %2 hot-swaps payload %3', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }, id('PAYLOAD', 1)],
     previousStatement: 'fault', nextStatement: 'fault',
   },
 ];

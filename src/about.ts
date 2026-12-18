@@ -35,7 +35,7 @@ $('responsibilities').replaceChildren(
 const rules: Rule[] = [RULES, VALIDATION_RULES, STREAM_RULES, INHIBIT_RULES, CATALOGUE_RULES, EVENT_RULES, FTP_RULES].flatMap((set) => Object.values(set));
 const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.reading!, r])).values()];
 // Each reading folded under the rule it qualifies, so the list stays one line an item; the heading says it is a reading.
-const unprefixed = (t: string) => t.replace(/^The simulator’s (reading|choice)[^:]*: (.)/, (_, _k, c: string) => c.toUpperCase());
+const unprefixed = (t: string) => t.replace(/^(?:The simulator’s (?:reading|choice)[^:]*|Simulator interpretation): (.)/, (_, c: string) => c.toUpperCase());
 $('readings').replaceChildren(...readings.map((r) => el('li', {}, el('details', {}, el('summary', { textContent: r.text }), unprefixed(r.reading!), ' ', el('a', { href: r.href, textContent: 'Read the rule' })))));
 
 // Each preset: one short line, and its pinned source folded in a details element.
@@ -60,18 +60,18 @@ const NUMBERS: [string, string][] = [
   ['PAYLOAD_STATE validity', `${VALID_MS} ms`],
   ['PAYLOAD_STATE renewal interval', `${RENEW_MS} ms`],
   ['Renewals after a function leaves a kept-current state', `${3 * VALID_MS} ms (three validity periods)`],
-  ['PAYLOAD_INHIBIT validity and renewal', `${INHIBIT_VALID_MS} ms, renewed every ${INHIBIT_RENEW_MS} ms`],
+  ['PAYLOAD_INHIBIT validity and renewal', `${INHIBIT_VALID_MS} ms, renewal every ${INHIBIT_RENEW_MS} ms`],
   ['PAYLOAD_MEASUREMENT validity', `${MEASUREMENT_VALID_MS} ms`],
   ['Reply window for a query, at the Payload Manager and the Client', `${REPLY_WINDOW_MS} ms, ${REPLY_WAIT_MS} ms`],
-  ['Periodic budget for stream rules', `${BUDGET_SHARE * 100}% of the link; the reserve has the rest`],
-  ['valid_for_msec on a Client’s request', `${VALID_FOR_MS} ms`],
-  ['Client resends a request with no final status after', `${RETRY_MS} ms of silence`],
-  ['Client treats the outcome as unknown after', `${TIMEOUT_MS} ms`],
+  ['Periodic budget for stream rules', `${BUDGET_SHARE * 100}% of the link. The reserve has the rest.`],
+  ['valid_for_msec on a request of a Client', `${VALID_FOR_MS} ms`],
+  ['Client resends a request that has no final status after', `${RETRY_MS} ms with no reply`],
+  ['The outcome is unknown to the Client after', `${TIMEOUT_MS} ms`],
   ['Round-trip allowance, and the bounded time for epoch probes', `${ROUND_TRIP_MS} ms, ${BOUNDED_MS} ms`],
-  ['Client tells its operator nothing comes back after', `${SILENCE_MS} ms (three missed HEARTBEATs)`],
-  ['Inventory lease verification period', `${LEASE_PERIOD_MS} ms`],
-  ['Link speed when the Project sets none', `${DEFAULT_BPS} bit/s, ${BITS_PER_BYTE} bits a byte`],
-  ['Clock error a Payload Manager tolerates', `${TOLERANCE_MS} ms`],
+  ['Time with no message before the Client tells its operator', `${SILENCE_MS} ms (three missed HEARTBEATs)`],
+  ['Verification period of the inventory lease', `${LEASE_PERIOD_MS} ms`],
+  ['Link speed when the Project does not set one', `${DEFAULT_BPS} bit/s, ${BITS_PER_BYTE} bits for each byte`],
+  ['Maximum clock error that a Payload Manager accepts', `${TOLERANCE_MS} ms`],
   ['time_uncertainty_usec on reports', `${REPORT_UNCERTAINTY_USEC} µs`],
   ['TIMESYNC exchange interval, estimate lifetime, drift', `${PROBE_MS} ms, ${ESTIMATE_LIFETIME_MS} ms, ${DRIFT_PPM} ppm`],
   ['CURRENT_EVENT_SEQUENCE interval', `${CURRENT_SEQUENCE_MS} ms`],

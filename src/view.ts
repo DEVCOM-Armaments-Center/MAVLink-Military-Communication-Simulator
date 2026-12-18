@@ -50,11 +50,11 @@ export function row(e: LogEntry): Row {
 /** A Connector Fault in the words of the control that applies it. */
 function fault(kind: string, f: Record<string, any>) {
   const to = f.direction === 'uplink' ? 'the Payload Manager' : f.direction === 'downlink' ? 'the Client' : 'either side';
-  const link = !f.direction || f.direction === 'both' ? 'both directions' : f.direction;
+  const link = !f.direction || f.direction === 'both' ? 'downlink and uplink' : f.direction;
   switch (kind) {
     case 'drop': case 'delay': case 'duplicate': return `${kind} the next message to ${to}`;
-    case 'link-down': return `${link} down`;
-    case 'link-up': return `${link} up`;
+    case 'link-down': return `${link} stopped`;
+    case 'link-up': return `${link} started`;
     case 'restart': return 'Payload Manager restarts';
     case 'hot-swap': return `payload ${f.payloadId} hot-swapped`;
   }
