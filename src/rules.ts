@@ -1,6 +1,8 @@
 // The rule behind each simulated behaviour, linked to the published documentation.
-const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
-const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
+/** The published documentation every rule links to. */
+export const DOCS = 'https://mavlink-m.dronecode.org/en';
+export const GP = `${DOCS}/services/generic_payload.html`;
+export const PM = `${DOCS}/services/payload_metadata.html`;
 
 export interface Rule {
   text: string;
