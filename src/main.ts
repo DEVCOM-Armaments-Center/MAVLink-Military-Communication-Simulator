@@ -527,6 +527,11 @@ const showTab = tablist([$('tab-learn'), $('tab-build')], (tab) => {
   if (project) address();
 });
 // Diagram | Requirements, beside the blocks; the detail area under both.
+$('detail-size').onclick = () => {
+  const big = $('detail-size').closest('.watch')!.classList.toggle('big-detail');
+  $('detail-size').setAttribute('aria-pressed', String(big));
+  $('detail-size').textContent = big ? 'Make smaller' : 'Make larger';
+};
 tablist([$('tab-diagram'), $('tab-requirements')], () => {});
 /** A link to a Project or an Example opens Build; any other visit opens Learn. */
 const linked = /(^#|&)(url|example|project)=/.test(location.hash);

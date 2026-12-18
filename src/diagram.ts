@@ -75,6 +75,7 @@ const secs = (ms: number) => `${(ms / 1000).toFixed(3)} s`;
 export function renderDiagram(box: HTMLElement, { shown, result, selected, expanded, choose, empty }: DiagramInput) {
   if (!shown.length) return box.replaceChildren(el('div', { className: 'empty' }, ...empty));
   const name = (id: string) => partyName(result, id);
+  const arrow = `arrow-${box.id}`; // Learn and Build each draw a diagram: an id once in the page, so that a hidden one never hides the other's arrowheads
   // A MAVLink FTP transfer is a header row at its first frame; expanded, its frames follow it, marked as its own.
   type Line = { e: LogEntry; i: number; r: Row; group?: number; framed?: boolean };
   const first = (e: LogEntry, i: number) => e.transfer !== undefined && shown.findIndex((x) => x.transfer === e.transfer) === i;
@@ -156,7 +157,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
       ...(isNote ? [] : ends.map((end) => svg('line', {
         x1: x1!, y1: y + 6, x2: e.lost ? end : end + (end > x1! ? -6 : 6), y2: y + 6, stroke: 'currentColor',
         ...(e.frame.length ? {} : { 'stroke-dasharray': '2 3' }), // no frame: the Device interface
-        ...(e.lost ? {} : { 'marker-end': 'url(#arrow)' }),
+        ...(e.lost ? {} : { 'marker-end': `url(#${arrow})` }),
       }))),
       label,
     );
@@ -176,7 +177,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
     diagram.append(g);
   });
   const defs = svg('defs', {});
-  const marker = svg('marker', { id: 'arrow', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto-start-reverse' });
+  const marker = svg('marker', { id: arrow, viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: 'auto-start-reverse' });
   marker.append(svg('path', { d: 'M0,0 L10,5 L0,10 z', fill: 'currentColor' }));
   defs.append(marker);
   diagram.prepend(defs);

@@ -156,7 +156,11 @@
       .watch .tabs { margin-right: auto; }
       #diagram-panel { flex: 3 1 0; min-height: 12rem; }
       #requirements-panel { flex: 3 1 0; min-height: 12rem; overflow: auto; }
-      #detail-pane { flex: 1 1 0; min-height: 6rem; overflow: auto; } /* the Bubble explains; the details are one click away */
+      #detail-pane { flex: 2 1 0; min-height: 10rem; overflow: auto; } /* the Bubble explains; the details are one click away */
+      /* Make larger: the details take most of the column, and the diagram keeps its minimum height. */
+      .watch.big-detail #detail-pane { flex: 6 1 0; }
+      #detail-pane .pane-head { position: sticky; top: calc(-1 * var(--s3)); z-index: 1; margin: calc(-1 * var(--s3)) 0 0; padding-top: var(--s3); background: var(--page); }
+      #detail-size { font-size: var(--small); color: var(--accent); }
       #beliefs-pane[open] { flex: 2 1 0; max-height: none; }
       #beliefs-pane { flex: 0 0 auto; overflow: auto; }
       #beliefs-pane > summary { cursor: pointer; }
@@ -441,7 +445,10 @@
           <div id="requirements"></div>
         </section>
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading" tabindex="-1">
-          <h2 id="detail-heading" class="muted small">Details</h2>
+          <div class="pane-head">
+            <h2 id="detail-heading" class="muted small">Details</h2>
+            <button type="button" class="link" id="detail-size" aria-pressed="false">Make larger</button>
+          </div>
           <div id="detail" class="detail">The MAVLink library loads…</div>
         </section>
         <details class="pane" id="beliefs-pane">
