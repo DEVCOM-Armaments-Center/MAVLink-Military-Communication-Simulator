@@ -29,7 +29,8 @@ $('responsibilities').replaceChildren(
 
 const rules: Rule[] = [RULES, VALIDATION_RULES, STREAM_RULES, INHIBIT_RULES, CATALOGUE_RULES, EVENT_RULES, FTP_RULES].flatMap((set) => Object.values(set));
 const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.reading!, r])).values()];
-$('readings').replaceChildren(...readings.map((r) => el('li', {}, r.reading!, ' ', el('a', { href: r.href, textContent: r.text }))));
+// Each reading folded under the rule it qualifies, so the list stays one line an item.
+$('readings').replaceChildren(...readings.map((r) => el('li', {}, el('details', {}, el('summary', { textContent: r.text }), r.reading!, ' ', el('a', { href: r.href, textContent: 'Read the rule' })))));
 
 // Each preset: one short line, and its pinned source folded in a details element.
 const where = (url: string) => url.replace(/^.*\/blob\/[0-9a-f]+\//, '').replace(/#L(\d+)-L(\d+)$/, ':$1-$2');
