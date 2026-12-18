@@ -1,0 +1,27 @@
+{
+  "name": "Grip, Then a Cancelled Grip",
+  "description": "This is the simulator's own Scenario for Lesson 7. The Client downloads the catalogue and the capability profile of the gripper over MAVLink FTP, and verifies the profile. Then it grips with 80 N as typed input, and the grip completes with the achieved force. The operator then grips again with 120 N and cancels this grip while it runs. The gripper stops, and the Payload Manager reports CANCELLED.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#typed-profile-operation",
+  "example": "gripper",
+  "untilMs": 6000,
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 30, "functionId": 1,
+      "actions": [{ "actionId": 1, "durationMs": 1500, "outcome": "succeeds", "progressPct": 40, "result": { "achieved_force_n": 79, "closed": true }, "cancel": [{ "decision": "stops", "decideMs": 100, "stopMs": 300 }] }],
+      "properties": [{ "propertyId": 1, "value": 79 }] }
+  ],
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 3500, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 120 } } },
+    { "atMs": 4000, "client": "gcs", "cancel": 4 }
+  ],
+  "checkpoints": [
+    { "label": "Client verifies the capability profile the catalogue references", "belief": { "client": "gcs", "expect": { "1/25": { "profiles": { "com.example.gripper.basic/2": "verified" } } } } },
+    { "label": "Client grips with 80 N: PROFILE, action 1, typed input", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "action_id": 1, "request_id": 3 } } },
+    { "label": "The grip completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client grips again with 120 N (request 4)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "action_id": 1, "request_id": 4 } } },
+    { "label": "Client cancels request 4", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 4 } } },
+    { "label": "Payload Manager reports CANCELLING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLING" } } },
+    { "label": "Payload Manager reports CANCELLED, CANCELLED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_CANCELLED" } } },
+    { "label": "The second grip never completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" }, "absent": true } }
+  ]
+}
