@@ -12,6 +12,8 @@ export interface Project {
   /** Present: the drone stands between the Clients and the Payload Managers as a Router, each party on its own link to it. */
   router?: RouterDecl;
   deviceBehaviours?: DeviceBehaviour[];
+  /** The visitor's own Scenarios, run against this Project; scripted with blocks or the form. */
+  scenarios?: Scenario[];
   /**
    * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
    * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.

@@ -75,6 +75,26 @@ const STORE = 'payload-connector-sim:project';
 function open(p: Project) {
   project = p;
   editProject();
+  blocks?.show(project);
+}
+
+// Blocks: another view of the Project, loaded on first use. While it is shown the form is hidden, so only one edits at a time.
+let blocks: { show(p: Project): void; resize(): void } | undefined;
+async function showBlocks(on: boolean) {
+  $('view-forms').setAttribute('aria-pressed', String(!on));
+  $('view-blocks').setAttribute('aria-pressed', String(on));
+  $('editor').hidden = on;
+  $('blocks').hidden = !on;
+  if (!on) return editProject(); // the form shows what the blocks wrote
+  if (!blocks) {
+    $('blocks').textContent = 'Loading blocks…';
+    const loaded = await import('./block-editor.ts').catch(() => null);
+    if (!loaded) return void ($('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the forms still edit everything.');
+    const { blockEditor } = loaded;
+    $('blocks').textContent = '';
+    blocks = blockEditor($('blocks'), (p) => { project = p; editProject(); });
+  }
+  blocks.show(project);
 }
 
 /** Renders the form for the Project; adding or removing items renders it again. */
@@ -105,10 +125,13 @@ function load() {
   for (const m of needing) m.catalogue = catalogueDocument(m, m.payloads, 1);
   if (needing.length) return editProject();
   // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
-  const options = [...scenarios.filter((s) => s.example === example), FREE_RUN];
+  // The Project's own Scenarios come first; the one running stays chosen while the Project is edited.
+  const options = [...(project.scenarios ?? []), ...scenarios.filter((s) => s.example === example), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
-  start(options[0]);
+  const kept = Math.max(0, options.findIndex((s) => s.name === scenario?.name));
+  scenarioSelect.value = String(kept);
+  start(options[kept]);
 }
 
 function start(s: Scenario, at = 0) {
@@ -694,6 +717,8 @@ try {
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   landedSelect.onchange = () => operate({ landedState: landedSelect.value });
   wireFiles();
+  $('view-forms').onclick = () => showBlocks(false);
+  $('view-blocks').onclick = () => showBlocks(true);
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
