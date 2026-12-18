@@ -1,0 +1,53 @@
+# Payload Connector Simulator
+
+A browser simulator of the MAVLink-M generic payload protocol across a drone-to-payload connector. It shows each MAVLink message that goes between a Client and a Payload Manager, frame by frame, with the rule that causes it.
+
+Use it to see how the protocol works and what each side must implement. It is not a library to build on.
+
+## Use the simulator
+
+1. Open the site and select an Example.
+2. Push **Play**, or step one message at a time.
+3. Select a message to see its fields, its bytes and its rule.
+4. Change the Project with the blocks, in four steps: Payload Manager, Payloads, Clients, Run.
+5. Add Connector Faults during a run to see recovery.
+
+The **About** page gives the compatibility statement, the firmware presets and what is out of scope. [GLOSSARY.md](GLOSSARY.md) defines the terms.
+
+## Run it locally
+
+Node 24 or later is necessary.
+
+```sh
+npm ci
+npm run dev
+```
+
+## Checks
+
+CI runs these checks before it builds the site:
+
+| Command | Checks |
+| --- | --- |
+| `npm run check:library` | The generated MAVLink library agrees with the vendored release. |
+| `npm run check:scenarios` | Each Example runs, and each built-in Scenario meets its checkpoints. |
+| `npm run check:obligations` | Each implementation item of the specification has a requirement in the simulator. |
+| `npm run check:blocks` | Each Example and Scenario goes through the blocks with no change. |
+| `npm run build` | The TypeScript compiles and the site builds. |
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `index.html`, `about.html` | The pages. |
+| `src/` | The engine (parties, request processing, streams, faults) and the page (diagram, detail, blocks). |
+| `examples/` | Example Projects, one JSON file each. |
+| `scenarios/` | Built-in Scenarios with their checkpoints. |
+| `presets.json` | Router and firmware presets. |
+| `project.schema.json` | The schema of a Project. |
+| `mavlink/` | The generated MAVLink library. See [mavlink/README.md](mavlink/README.md). |
+| `release/` | The vendored MAVLink-M release files and their checksums. |
+| `scripts/` | The CI checks. |
+| `docs/notes/` | Notes that the site publishes. |
+
+To add an Example or change a preset, edit its JSON file. The page reads these files when it builds.
