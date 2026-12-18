@@ -1,0 +1,36 @@
+// What a sequence diagram row shows: the message's name and one short status cue. Everything
+// else about a message (fields, bytes, rule) belongs in the detail area.
+import type { LogEntry } from './engine.ts';
+import { describe } from './ftp.ts';
+
+/** `bad` marks a refusal, a failure or a loss; the cue's text says which, so colour is never the only signal. */
+export interface Row { name: string; cue?: string; bad?: boolean }
+
+const short = (v: unknown) => String(v).replace(/^(MAV_RESULT|MAV_CMD|PAYLOAD_[A-Z]+_(STATE|STAGE|RESULT|SOURCE)|PAYLOAD_OPERATION)_/, '');
+const BAD = /^(DENIED|FAILED|UNSUPPORTED|TEMPORARILY_REJECTED|REJECTED|CANCELLED|TIMED_OUT|EXPIRED|PREEMPTED|STALE_INSTANCE|WRONG_STATE)$/;
+
+export function row(e: LogEntry): Row {
+  if (e.lost) return { ...row({ ...e, lost: undefined }), cue: `lost: ${e.lost}`, bad: true };
+  const f = e.fields as Record<string, any>;
+  const cue = (c: unknown, bad = BAD.test(short(c))) => ({ name: e.name, cue: short(c), bad });
+  switch (e.name) {
+    case 'COMMAND_LONG': return { name: short(f.command), cue: String(f.param1).replace(/^\d+ \((.*)\)$/, '$1') };
+    case 'COMMAND_ACK': return cue(f.result);
+    case 'PAYLOAD_OPERATION_REQUEST': return cue(f.operation);
+    case 'PAYLOAD_OPERATION_STATUS': {
+      const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
+      return { ...cue(`${short(f.stage)}${result}`), bad: BAD.test(short(f.stage)) || (!!result && !result.endsWith('SUCCESS')) };
+    }
+    case 'PAYLOAD_STATE': return cue(f.activation_state);
+    case 'PAYLOAD_CATALOGUE_STATUS': return cue(f.catalogue_state);
+    case 'PAYLOAD_RESOURCE': return cue(f.resource_state);
+    case 'FILE_TRANSFER_PROTOCOL': return { name: e.name, cue: describe(f.payload), bad: /^NAK/.test(describe(f.payload)) };
+    case 'COMPONENT_METADATA': return { name: e.name, cue: f.uri };
+    case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);
+  }
+  if (e.name.startsWith('Connector Fault')) return { name: e.name, cue: f.direction };
+  return { name: e.name };
+}
+
+/** One line for the row's accessible name and tooltip. */
+export const rowText = (r: Row) => (r.cue ? `${r.name} · ${r.cue}` : r.name);
