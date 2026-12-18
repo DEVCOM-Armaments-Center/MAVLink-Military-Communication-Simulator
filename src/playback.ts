@@ -25,14 +25,16 @@ export type Playback = ReturnType<typeof playback>;
 export function playback(steps: { holdMs: number }[], show: (i: number) => void) {
   let index = -1;
   let paused = false;
+  let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => clearTimeout(timer);
   const hold = () => {
     stop();
-    if (!paused && index >= 0 && index < steps.length - 1) timer = setTimeout(() => go(index + 1), steps[index].holdMs * (slow ? SLOW : 1));
+    if (!paused && !held && index >= 0 && index < steps.length - 1) timer = setTimeout(() => go(index + 1), steps[index].holdMs * (slow ? SLOW : 1));
   };
   const go = (i: number) => {
     index = Math.max(0, Math.min(steps.length - 1, i));
+    held = false;
     show(index);
     hold();
   };
@@ -44,5 +46,8 @@ export function playback(steps: { holdMs: number }[], show: (i: number) => void)
     get paused() { return paused; },
     /** Paused, the step on show stays; played again, its hold starts again. */
     set paused(p: boolean) { paused = p; hold(); },
+    /** A Quiz mode question holds the step on show until it is answered or skipped; showing a step ends the hold. */
+    get held() { return held; },
+    set held(h: boolean) { held = h; hold(); },
   };
 }

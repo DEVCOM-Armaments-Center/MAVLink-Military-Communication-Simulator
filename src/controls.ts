@@ -20,8 +20,8 @@ export function playbackControls(player: () => Playback | undefined) {
   function update() {
     const p = player();
     back.disabled = !p || p.index <= 0;
-    // Nothing plays on from the last step.
-    next.disabled = toggle.disabled = !p || p.index >= p.last;
+    // Nothing plays on from the last step, or past a question that waits for its answer.
+    next.disabled = toggle.disabled = !p || p.index >= p.last || p.held;
     toggle.textContent = p?.paused ? 'Play' : 'Pause';
     count.textContent = p && p.index >= 0 ? `Step ${p.index + 1} of ${p.last + 1}` : '';
   }

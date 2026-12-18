@@ -11,6 +11,7 @@ import { type Playback, playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { lessonAddress, parseAddress, readProgress, startAt } from './progress.ts';
 import { row, rowText } from './view.ts';
+import { quizCard, quizScore } from './quiz.ts';
 
 type Keyed = Lesson & { key: string };
 const files = import.meta.glob<{ default: Lesson }>('../lessons/*.json', { eager: true });
@@ -24,14 +25,35 @@ const ARRIVED = location.hash;
 export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[]) {
   const box = $('learn-diagram');
   let player: Playback | undefined;
-  let draw = (_i: number) => {};
+  let draw = (_i: number, _ask?: HTMLElement) => {};
+  let asking: HTMLElement | undefined; // the question card on show
   let kept: string | null = null;
   try {
     kept = localStorage.getItem(STORE);
   } catch {} // site data blocked: each visit is a first visit
   const progress = readProgress(kept);
   const controls = playbackControls(() => player);
-  $('lesson-heading').after(controls.node);
+  const save = () => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(progress));
+    } catch {} // site data blocked: the Lesson still plays
+  };
+  // Quiz mode: off by default; the score counts the answered questions of every Lesson.
+  const total = MAIN.flatMap((l) => lessonParts(l).flatMap((p) => p.messages)).filter((m) => m.quiz).length;
+  const score = el('span', { className: 'count' });
+  const showScore = () => {
+    const { right, answered } = quizScore(progress.answers);
+    score.textContent = progress.quiz ? `Correct: ${right} of ${answered} answered, ${total} questions` : '';
+  };
+  const quiz = el('input', { type: 'checkbox', checked: progress.quiz, onchange: () => {
+    progress.quiz = quiz.checked;
+    save();
+    showScore();
+    // Off while a question waits: show its message and play on.
+    if (!quiz.checked && player?.held) { draw(player.index); player.held = false; controls.update(); }
+  } });
+  showScore();
+  $('lesson-heading').after(controls.node, el('div', { className: 'group quiz-mode' }, el('label', {}, quiz, 'Quiz'), score));
 
   const buttons = new Map(MAIN.map((l, n) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
     el('span', { className: 'muted', textContent: `${n + 1}.` }), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓' }))]));
@@ -60,11 +82,25 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     });
     $('lesson-heading').textContent = `${MAIN.indexOf(lesson) + 1}. ${lesson.title}`;
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
-    draw = (i) => {
+    const passed = new Set<number>(); // questions answered or skipped while this Lesson is open
+    /** Step i, or with `ask`, the arrows before it and its question. */
+    draw = (i, ask) => {
       const step = steps[i];
       const { scenario, project, result, name } = step;
       const e = result.log[step.entries[0]];
       const label = e.transfer === undefined ? rowText(row(e)) : `MAVLink FTP ${result.transfers[e.transfer].path}`;
+      asking = ask;
+      if (ask) {
+        const fresh = !ask.isConnected;
+        renderDiagram(box, { shown: result.log.slice(0, step.entries[0]), result, selected: -1, expanded: new Set(), empty: [], choose: () => {} });
+        box.append(ask);
+        if (fresh) {
+          ask.scrollIntoView({ block: 'nearest' });
+          ask.querySelector('input')!.focus({ preventScroll: true });
+        }
+        $('learn-detail').replaceChildren(el('p', { className: 'muted small', textContent: 'Answer the question, or skip it, to see the next message.' }));
+        return;
+      }
       farthest = Math.max(farthest, i);
       // Back in an earlier Scenario of the Lesson, the arrows of that whole Scenario played.
       const shownTo = steps[farthest].result === result ? steps[farthest] : steps.filter((s) => s.result === result).at(-1)!;
@@ -77,23 +113,37 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       $('learn-detail-pane').scrollTop = 0;
     };
     player = playback(steps, (i) => {
-      draw(i);
+      const q = steps[i].quiz;
+      const key = q && `${lesson.key}:${q.question}`;
+      if (progress.quiz && q && key && !progress.answers[key] && !passed.has(i)) {
+        player!.held = true;
+        draw(i, quizCard(q, (o) => {
+          passed.add(i);
+          if (o) progress.answers[key] = o;
+          save();
+          showScore();
+        }, () => {
+          draw(i);
+          player!.held = false;
+          controls.update();
+        }));
+      } else draw(i);
       controls.update();
       progress.lesson = lesson.key;
       progress.step = i + 1;
       if (i === steps.length - 1 && !progress.done.includes(lesson.key)) progress.done.push(lesson.key);
       outline(lesson.key);
+      save();
       try {
-        localStorage.setItem(STORE, JSON.stringify(progress));
         history.replaceState(null, '', lessonAddress(lesson.key, i + 1));
-      } catch {} // site data blocked, or a browser's limit on address changes: the Lesson still plays
+      } catch {} // a browser's limit on address changes: the Lesson still plays
     });
     player.paused = hold;
     player.go(at - 1);
   }
 
   // The lanes follow the pane's width: draw the step on show again, without a restart of its hold.
-  new ResizeObserver(() => { if (player && player.index >= 0 && box.clientWidth) draw(player.index); }).observe(box);
+  new ResizeObserver(() => { if (player && player.index >= 0 && box.clientWidth) draw(player.index, player.held ? asking : undefined); }).observe(box);
   // shortcut: an address typed into the open page loads the page again, open the step in place if links inside the site need it.
   addEventListener('hashchange', () => { if (parseAddress(location.hash)) location.reload(); });
 

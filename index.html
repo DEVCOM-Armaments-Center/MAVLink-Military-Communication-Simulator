@@ -62,6 +62,23 @@
       .bubble.brief p { margin: 0; }
       @media (prefers-reduced-motion: no-preference) { .bubble { animation: bubble-in 150ms ease-out; } }
       @keyframes bubble-in { from { opacity: 0; } }
+      /* Quiz mode: the question waits below the last arrow, where the next message will be. */
+      .quiz-mode { margin-top: var(--s2); }
+      .quiz-mode .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; }
+      .quiz { margin: var(--s3) var(--s2); max-width: 40rem; padding: var(--s4); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--page); font-size: var(--small); }
+      .quiz fieldset { border: 0; margin: 0; padding: 0; }
+      .quiz legend { font-size: 16px; font-weight: 600; margin-bottom: var(--s3); padding: 0; }
+      .quiz .choice { display: flex; align-items: start; gap: var(--s2); padding: var(--s2) var(--s3); margin-top: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+      .quiz .choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+      .quiz .choice:has(input:disabled) { cursor: default; }
+      .quiz .choice.right { border-color: var(--good); background: var(--good-soft); }
+      .quiz .choice input { margin-top: 3px; }
+      .quiz .choice span { overflow-wrap: anywhere; }
+      .quiz .feedback:empty { display: none; }
+      .quiz .feedback { margin: var(--s3) 0 0; padding: var(--s2) var(--s3); border-left: 3px solid var(--line-strong); background: var(--soft); border-radius: var(--radius); }
+      .quiz .feedback.wrong { border-left-color: var(--warn); background: var(--warn-soft); }
+      .quiz .feedback.right { border-left-color: var(--good); background: var(--good-soft); }
+      .quiz .actions { display: flex; gap: var(--s2); margin-top: var(--s3); }
       .fields tr.look td { background: var(--accent-soft); }
       .fields tr.look td:first-child code { font-weight: 700; }
       .lead { margin: 0; color: var(--muted); font-size: var(--small); }

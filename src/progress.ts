@@ -1,4 +1,5 @@
 // Learn's addresses and saved progress: where a link or a return visit opens a Lesson.
+import type { Outcome } from './quiz.ts';
 
 /** The address of a Lesson step (from 1), for a link from a document. */
 export const lessonAddress = (lesson: string, step: number) => `#lesson=${lesson}&step=${step}`;
@@ -12,8 +13,11 @@ export function parseAddress(hash: string): { lesson: string; step: number } | u
   return lesson ? { lesson, step: stepNumber(Number(q.get('step'))) } : undefined;
 }
 
-/** What the browser keeps between visits: the Lesson and step (from 1) last on show, and the finished Lessons. */
-export interface Progress { lesson?: string; step: number; done: string[] }
+/**
+ * What the browser keeps between visits: the Lesson and step (from 1) last on show, the finished Lessons,
+ * the Quiz setting and each answered question's outcome, by `lesson:question`.
+ */
+export interface Progress { lesson?: string; step: number; done: string[]; quiz: boolean; answers: Record<string, Outcome> }
 
 /** The kept progress from its stored text; a store that is damaged or absent is no progress. */
 export function readProgress(raw: string | null): Progress {
@@ -25,6 +29,8 @@ export function readProgress(raw: string | null): Progress {
     ...(typeof kept?.lesson === 'string' && { lesson: kept.lesson }),
     step: stepNumber(kept?.step),
     done: Array.isArray(kept?.done) ? kept.done.filter((d: unknown) => typeof d === 'string') : [],
+    quiz: kept?.quiz === true,
+    answers: Object.fromEntries(Object.entries(kept?.answers ?? {}).filter(([, a]) => a === 'right' || a === 'wrong')) as Record<string, Outcome>,
   };
 }
 
