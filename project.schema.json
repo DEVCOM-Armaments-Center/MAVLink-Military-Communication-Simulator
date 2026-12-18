@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, Clients, and a direct Connector.",
+  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, Clients, a direct Connector, and an optional Router.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
@@ -10,22 +10,60 @@
     "version": { "const": 2, "description": "2 added Device Behaviours, and operator actions and Device Behaviours in Scenarios." },
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
-    "payloadManagers": { "type": "array", "minItems": 1, "maxItems": 1, "items": { "$ref": "#/$defs/payloadManager" } },
+    "payloadManagers": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity and its own namespace of payload IDs.", "items": { "$ref": "#/$defs/payloadManager" } },
     "clients": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity: two Clients with the same system and component ID cannot be told apart, and the Project is then refused.", "items": { "$ref": "#/$defs/client" } },
     "connector": {
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "const": "direct", "description": "One shared Connector: every party receives every frame the others send, whoever it is addressed to." },
+        "kind": { "const": "direct", "description": "One shared Connector: without a Router, every party receives every frame the others send, whoever it is addressed to." },
         "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" }
       }
     },
+    "router": { "$ref": "#/$defs/router", "description": "Present: the drone stands between the Clients and the Payload Managers as a Router. Absent: the Clients are on the Connector themselves." },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
     "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log." },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log. The Router's is router." },
+    "ownId": { "$ref": "#/$defs/id", "not": { "const": "router" }, "description": "Names this party in Scenarios and in the log; router is kept for the Router." },
+    "router": {
+      "type": "object",
+      "description": "Router settings: how the drone forwards each frame, unchanged, between the links. Each party has its own link to the Router; a Payload Manager's is the Connector.",
+      "required": ["behaviour"],
+      "additionalProperties": false,
+      "properties": {
+        "behaviour": {
+          "enum": ["route-by-target", "broadcast-undecodable", "drop-undecodable"],
+          "description": "route-by-target: built with the dialect, it reads every message's target. The other two know only the upstream definitions (common, standard, minimal) and route those by target; a frame with any other message ID is forwarded on every other link (broadcast-undecodable) or dropped (drop-undecodable)."
+        },
+        "preset": { "$ref": "#/$defs/id", "description": "The id of the Router preset in presets.json that these settings were taken from." }
+      }
+    },
+    "presets": {
+      "type": "object",
+      "description": "The presets file, presets.json: Router settings for named firmware.",
+      "required": ["routers"],
+      "additionalProperties": false,
+      "properties": {
+        "$schema": { "type": "string" },
+        "routers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "name", "router", "provenance"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "name": { "type": "string", "minLength": 1 },
+              "router": { "$ref": "#/$defs/router" },
+              "provenance": { "type": "string", "minLength": 1, "description": "How the behaviour is known: where it was read, when, and whether it was tested." }
+            }
+          }
+        }
+      }
+    },
     "systemId": { "type": "integer", "minimum": 1, "maximum": 255 },
     "componentId": { "type": "integer", "minimum": 1, "maximum": 255 },
     "bitsPerSecond": { "type": "integer", "minimum": 300, "description": "Link speed, used for every transfer time at 10 bits a frame byte. 57600 when absent." },
@@ -39,7 +77,7 @@
       "required": ["id", "name", "systemId", "componentId", "payloads"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": { "$ref": "#/$defs/ownId" },
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
         "componentId": { "$ref": "#/$defs/componentId" },
@@ -99,7 +137,7 @@
       "required": ["id", "name", "systemId", "componentId"],
       "additionalProperties": false,
       "properties": {
-        "id": { "$ref": "#/$defs/id" },
+        "id": { "$ref": "#/$defs/ownId" },
         "name": { "type": "string", "minLength": 1 },
         "systemId": { "$ref": "#/$defs/systemId" },
         "componentId": { "$ref": "#/$defs/componentId" },
@@ -365,6 +403,7 @@
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
         "client": { "$ref": "#/$defs/id" },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager the action is for; left out, the first one the Client discovered." },
         "operation": { "$ref": "#/$defs/genericOperation" },
         "payloadId": { "$ref": "#/$defs/logicalId" },
         "functionId": { "$ref": "#/$defs/logicalId" },
@@ -395,6 +434,7 @@
         "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+        "router": { "$ref": "#/$defs/router", "description": "For this Scenario only: the Router, in place of the Project's." },
         "linkSpeeds": {
           "type": "array",
           "description": "The Connector's link speed changes at virtual times.",

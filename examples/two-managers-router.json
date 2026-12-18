@@ -1,0 +1,61 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Two Payload Managers behind a Router",
+  "description": "The specification's Several Payload Managers and Several Payloads: two ground stations reach Payload Managers 1/1 and 1/191 through the drone, a Router that cannot decode the dialect and forwards what it cannot decode on every link. Each manager owns its own payload 10.",
+  "payloadManagers": [
+    {
+      "id": "manager-a",
+      "name": "Manager 1/1",
+      "systemId": 1,
+      "componentId": 1,
+      "payloads": [
+        {
+          "payloadId": 10,
+          "label": "Searchlight",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Light",
+              "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "manager-b",
+      "name": "Manager 1/191",
+      "systemId": 1,
+      "componentId": 191,
+      "payloads": [
+        {
+          "payloadId": 10,
+          "label": "Marker light",
+          "category": "PAYLOAD_CATEGORY_EFFECTOR",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Strobe",
+              "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [
+    { "id": "gcs-a", "name": "Ground station A", "systemId": 255, "componentId": 190 },
+    { "id": "gcs-b", "name": "Ground station B", "systemId": 254, "componentId": 190 }
+  ],
+  "connector": { "kind": "direct" },
+  "router": { "behaviour": "broadcast-undecodable" },
+  "deviceBehaviours": [
+    { "manager": "manager-a", "payloadId": 10, "functionId": 1, "operations": { "PAYLOAD_OPERATION_RUN_SELF_TEST": { "durationMs": 400, "outcome": "succeeds" } } }
+  ]
+}

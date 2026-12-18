@@ -1,0 +1,17 @@
+{
+  "name": "Payload messages dropped by a Router",
+  "description": "The simulator's own Scenario, not a specification sequence; the specification has a router that cannot decode the dialect forward on every link. Here the drone is a Router that drops a frame whose message ID it cannot decode, as ArduPilot does with its default link options. HEARTBEAT, COMMAND_LONG and COMMAND_ACK are common messages and pass, so the Client finds the Payload Manager and has its request for PAYLOAD_CATALOGUE_STATUS acknowledged ACCEPTED. No PAYLOAD_* message arrives, so the Client learns neither the release nor any function.",
+  "example": "flashlight",
+  "untilMs": 3000,
+  "router": { "preset": "ardupilot-default", "behaviour": "drop-undecodable" },
+  "checkpoints": [
+    { "label": "The Router forwards the Payload Manager's HEARTBEAT to the Client", "message": { "name": "HEARTBEAT", "from": "router", "to": "gcs" } },
+    { "label": "The Payload Manager announces PAYLOAD_CATALOGUE_STATUS, and the Router drops it", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "router", "lost": true, "fields": { "request_id": 0 } } },
+    { "label": "The Router drops the announced PAYLOAD_INFO too", "message": { "name": "PAYLOAD_INFO", "from": "router", "lost": true } },
+    { "label": "The Client's request for PAYLOAD_CATALOGUE_STATUS is a COMMAND_LONG, and reaches the Payload Manager", "message": { "name": "COMMAND_LONG", "from": "router", "to": "manager", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)" } } },
+    { "label": "The Payload Manager's COMMAND_ACK ACCEPTED reaches the Client: it confirms the request, not the delivery of the report", "message": { "name": "COMMAND_ACK", "from": "router", "to": "gcs", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "The Payload Manager sends the requested PAYLOAD_CATALOGUE_STATUS, and the Router drops it", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "router", "lost": true, "fields": { "request_id": 1, "requester_system_id": 255 } } },
+    { "label": "No PAYLOAD_CATALOGUE_STATUS ever reaches the Client", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "to": "gcs", "absent": true } },
+    { "label": "The Client knows the Payload Manager is there, and nothing about its release or its functions", "belief": { "client": "gcs", "expect": { "1/25": { "manifest": "unknown", "functions": {} } } } }
+  ]
+}

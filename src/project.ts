@@ -1,4 +1,4 @@
-// The Project and Scenario documents (project.schema.json, version 2). The Project JSON
+// The Project and Scenario documents (project.schema.json, version 2), and the presets file. The Project JSON
 // is the only contract between the editors and the engine.
 
 export interface Project {
@@ -9,12 +9,30 @@ export interface Project {
   clients: ClientDecl[];
   /** bitsPerSecond: the link speed used for every transfer time (engine.ts DEFAULT_BPS when absent). */
   connector: { kind: 'direct'; bitsPerSecond?: number };
+  /** Present: the drone stands between the Clients and the Payload Managers as a Router, each party on its own link to it. */
+  router?: RouterDecl;
   deviceBehaviours?: DeviceBehaviour[];
   /**
    * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
    * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
    */
   landedState?: string;
+}
+
+/** Router settings. A preset (presets.json) is one of these for a named firmware. */
+export interface RouterDecl {
+  /**
+   * route-by-target: built with the dialect, it reads every target. The other two know only the upstream
+   * definitions, and broadcast or drop a frame whose message ID they cannot decode.
+   */
+  behaviour: 'route-by-target' | 'broadcast-undecodable' | 'drop-undecodable';
+  /** The id of the preset these settings were taken from. */
+  preset?: string;
+}
+
+/** presets.json: Router settings for named firmware, each stating how its behaviour is known. */
+export interface Presets {
+  routers: { id: string; name: string; router: RouterDecl; provenance: string }[];
 }
 
 /** How the Device behind one function answers each operation, and what it does by itself. */
@@ -123,6 +141,8 @@ export interface Scenario {
   untilMs: number;
   /** What each Client's operator does, at virtual times. */
   actions?: ClientAction[];
+  /** The Router for this Scenario, in place of the Project's. */
+  router?: RouterDecl;
   /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
@@ -151,8 +171,11 @@ export type ConnectorFault = { atMs: number } & (
 );
 export type Direction = 'uplink' | 'downlink' | 'both';
 
-/** An operator requests a generic operation, or resends an earlier request unchanged. */
-export type ClientAction = { atMs: number; client: string } & (
+/**
+ * An operator requests a generic operation, or resends an earlier request unchanged.
+ * `manager`: the id of the Payload Manager it is for; left out, the first one the Client discovered.
+ */
+export type ClientAction = { atMs: number; client: string; manager?: string } & (
   | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
   | { resend: number } // request_id
   | { command: ReportCommand }

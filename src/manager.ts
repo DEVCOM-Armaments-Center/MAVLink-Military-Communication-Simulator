@@ -375,7 +375,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const { srcSystem, srcComponent } = asked._header;
     io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
   };
-  // shortcut: one output path, the Connector; a Router (ticket 12) adds paths of its own.
+  // One output path, the Connector. Behind a Router it is the manager's link to the Router, so every Client shares its rules, budget and reserve.
   const queries = streams({
     now: () => io.now,
     bitsPerSecond: () => io.bitsPerSecond,
