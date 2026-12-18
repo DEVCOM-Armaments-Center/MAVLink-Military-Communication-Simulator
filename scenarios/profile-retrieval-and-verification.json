@@ -298,7 +298,7 @@
     { "label": "Client reads the recorder's profile over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
     { "label": "Its SHA-256 does not match the catalogue's reference: the profile fails", "belief": { "client": "gcs", "expect": { "1/25": { "profiles": { "com.example.survey.recorder/1": "failed" } } } } },
     { "label": "The Client sends no profile operation for the recording action", "belief": { "client": "gcs", "expect": { "1/25": { "withheld": ["PROFILE action 1 of function 12/2: no verified profile declares it"] } } } },
-    { "label": "No PROFILE request goes out", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE" }, "absent": true } },
+    { "label": "The Client sends no PROFILE request", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE" }, "absent": true } },
     { "label": "The generic self-test still completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
   ]
 }

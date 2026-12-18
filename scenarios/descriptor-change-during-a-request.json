@@ -23,7 +23,7 @@
     { "label": "The next grip still names descriptor 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 5, "descriptor_revision": 1 } } },
     { "label": "Step 10: REJECTED with PROFILE_MISMATCH, before any side effect", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_PROFILE_MISMATCH" } } },
     { "label": "The Client reads PAYLOAD_INFO again: descriptor 2", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 1, "descriptor_revision": 2 } } },
-    { "label": "The Client holds descriptor 2", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "30/1": { "descriptorRevision": 2 } } } } } },
+    { "label": "The Client has descriptor 2", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "30/1": { "descriptorRevision": 2 } } } } } },
     { "label": "The operator's next grip names descriptor 2", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 7, "descriptor_revision": 2 } } },
     { "label": "It completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 7, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
   ]

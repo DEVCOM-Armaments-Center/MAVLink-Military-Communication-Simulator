@@ -15,6 +15,6 @@
   "checkpoints": [
     { "label": "Payload Manager reports the grip EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
     { "label": "The cancel is lost on the uplink", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3 }, "lost": true } },
-    { "label": "After cancelResponseMsec plus the round trip, the Client holds the cancel's outcome unknown, and the grip still EXECUTING, not stopped", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "EXECUTING", "cancel": "UNKNOWN" } } } } } }
+    { "label": "After cancelResponseMsec plus the round trip, the Client shows the outcome of the cancel as unknown, and the grip still EXECUTING, not stopped", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "EXECUTING", "cancel": "UNKNOWN" } } } } } }
   ]
 }

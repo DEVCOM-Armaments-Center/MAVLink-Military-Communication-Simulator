@@ -39,7 +39,7 @@
     { "label": "The second station's DISARM stays outstanding: the arming is still on the device", "belief": { "client": "second", "expect": { "1/25": { "requests": { "2": { "operation": "DISARM", "stage": "ACCEPTED" } } } } } },
     { "label": "The late arming shows ARMED, from the ground station's ARM", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
     { "label": "The second station's DISARM completes with SUCCESS from the device's own answer", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "target_system": 254 } } },
-    { "label": "The ground station believes the light DISARMED by the second station's request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } },
-    { "label": "The second station believes the same", "belief": { "client": "second", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } }
+    { "label": "The ground station shows the light DISARMED by the second station's request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } },
+    { "label": "The second station shows the same data", "belief": { "client": "second", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } }
   ]
 }

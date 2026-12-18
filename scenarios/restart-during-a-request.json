@@ -19,7 +19,7 @@
   "actions": [{ "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 }],
   "faults": [{ "atMs": 1500, "fault": "restart", "manager": "manager" }],
   "checkpoints": [
-    { "label": "Client requests ACTIVATE of the pulse (request 2), naming instance 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "instance_epoch": "1" } } },
+    { "label": "Client requests ACTIVATE of the pulse (request 2) with instance 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "instance_epoch": "1" } } },
     { "label": "Payload Manager passes the ACTIVATE to the Device", "message": { "name": "Device interface: activate", "from": "manager" } },
     { "label": "The reporting process restarts", "message": { "name": "Payload Manager restarts", "from": "manager" } },
     { "label": "No status ever answers request 2, and the Client does not resend it", "message": { "name": "PAYLOAD_OPERATION_STATUS", "fields": { "request_id": 2 }, "absent": true } },

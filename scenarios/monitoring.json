@@ -1,6 +1,6 @@
 {
   "name": "Monitoring",
-  "description": "The Payload Manager of the Gripper also has payload 10, a cargo winch. Function 1 is the winch motor and function 2 is the hook release. This is the specification's Monitoring sequence. The winch motor becomes too hot. The Payload Manager reports PAYLOAD_STATE with health DEGRADED, and inhibition 4 ACTIVE with reason HEALTH, each when it changes. The operator streams measurement 1, the motor temperature, every 250 ms. Each report is valid for 500 ms. The Payload Manager does not send a new temperature outside the schedule. Then the link to the payload is lost, and no new report comes. After 500 ms, the Client shows measurement 1 as stale. It never shows the inhibition as clear or the function as healthy.",
+  "description": "The Payload Manager of the Gripper also has payload 10, a cargo winch. Function 1 is the winch motor and function 2 is the hook release. This is the specification's Monitoring sequence. The winch motor becomes too hot. The Payload Manager reports PAYLOAD_STATE with health DEGRADED, and inhibition 4 ACTIVE with reason HEALTH, each when it changes. The operator streams measurement 1, the motor temperature, every 250 ms. Each report is valid for 500 ms. The Payload Manager does not send a new temperature outside the schedule. Then the link to the payload is lost, and no new report arrives. After 500 ms, the Client shows measurement 1 as stale. It never shows the inhibition as clear or the function as healthy.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#monitoring",
   "example": "gripper",
   "situation": {
@@ -278,7 +278,7 @@
       }
     },
     {
-      "label": "No new report of the motor comes",
+      "label": "No new report of the motor arrives",
       "message": {
         "name": "PAYLOAD_MEASUREMENT",
         "from": "manager",
@@ -316,7 +316,7 @@
       }
     },
     {
-      "label": "Once every report is stale, the inhibition is still not shown clear and the motor not shown healthy",
+      "label": "When all reports are stale, the Client does not show the inhibition clear or the motor healthy",
       "belief": {
         "client": "gcs",
         "expect": {

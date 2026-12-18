@@ -33,6 +33,6 @@
     { "label": "Ground station B never receives a status: each is addressed to A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "to": "gcs-b", "absent": true } },
     { "label": "PAYLOAD_STATE names no target, so it still reaches ground station B", "message": { "name": "PAYLOAD_STATE", "from": "router", "to": "gcs-b", "fields": { "payload_id": 1, "function_id": 1, "original_component_id": 1, "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
     { "label": "The Router forwards the COMPLETED status to ground station A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "target_system": 255, "target_component": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Ground station A holds its request 3 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/1": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+    { "label": "Ground station A shows its request 3 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/1": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
   ]
 }

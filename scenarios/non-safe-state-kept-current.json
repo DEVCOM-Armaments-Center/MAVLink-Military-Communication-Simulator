@@ -26,13 +26,13 @@
     { "label": "The Client shows the light ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
     { "label": "The link's capacity falls: the rule is suspended, with a STATUSTEXT", "message": { "name": "STATUSTEXT", "from": "manager", "fields": { "text": "STATE */* 1000ms suspended" } } },
     { "label": "PAYLOAD_STATE(ARMED) is still renewed from the reserve", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
-    { "label": "and once a second after that, within half its validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 }, "count": 1, "withinMs": 1000 } },
+    { "label": "and one time each second after that, within half its validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 }, "count": 1, "withinMs": 1000 } },
     { "label": "The link fails", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "both" } } },
     { "label": "Renewals are lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "After 3 s ARMED is still shown, marked as not current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "freshness": "stale", "keptInView": { "activationState": "ARMED", "freshness": "stale" } } } } } } } },
     { "label": "The link returns", "message": { "name": "Connector Fault: link-up" } },
     { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "A newer report showing DISARMED ends the armed view", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
+    { "label": "A newer report that shows DISARMED ends the armed view", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
     { "label": "Renewals end three validity periods after the light left ARMED: DISARMED is then stale", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "stale" } } } } } } }
   ],
   "linkSpeeds": [

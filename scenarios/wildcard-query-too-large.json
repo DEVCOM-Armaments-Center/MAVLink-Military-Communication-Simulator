@@ -194,7 +194,7 @@
       }
     },
     {
-      "label": "The replies would take longer than the reply window: COMMAND_ACK(TEMPORARILY_REJECTED), and nothing is sent",
+      "label": "The replies take longer than the reply window: COMMAND_ACK(TEMPORARILY_REJECTED), and the Payload Manager sends no reply",
       "message": {
         "name": "COMMAND_ACK",
         "from": "manager",

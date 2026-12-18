@@ -124,6 +124,6 @@
     { "label": "After three failed attempts the Client waits a verification period: no FTP request for 10 s", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "gcs", "count": 1, "withinMs": 10000 } },
     { "label": "The link recovers", "message": { "name": "Connector Fault: link-up" } },
     { "label": "The first attempt of the next series reads the catalogue", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
-    { "label": "The catalogue validates and the lease is held", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 }, "lease": "held" } } } }
+    { "label": "The catalogue validates, and the Client has the lease", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 }, "lease": "held" } } } }
   ]
 }

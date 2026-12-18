@@ -29,6 +29,6 @@
     { "label": "The resend is answered from the record with the current stage, EXECUTING, and does not run again", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
     { "label": "Request 3 completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
     { "label": "A new ARM (request 4) of the ARMED light completes with SUCCESS and changes nothing", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Client believes the light ARMED, and holds each request's outcome", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } }, "requests": { "2": { "stage": "REJECTED", "result": "WRONG_STATE" }, "3": { "stage": "COMPLETED" }, "4": { "stage": "COMPLETED" } } } } } }
+    { "label": "Client shows the light ARMED, and the outcome of each request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } }, "requests": { "2": { "stage": "REJECTED", "result": "WRONG_STATE" }, "3": { "stage": "COMPLETED" }, "4": { "stage": "COMPLETED" } } } } } }
   ]
 }

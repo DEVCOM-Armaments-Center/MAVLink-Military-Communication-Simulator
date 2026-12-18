@@ -24,7 +24,7 @@
   ],
   "checkpoints": [
     { "label": "Payload Manager passes A's grip at 80 N to the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":80}", "from": "manager" } },
-    { "label": "Client B asks for 60 N", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "station-b", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "input": "{\"grip_force_n\":60}" } } },
+    { "label": "Client B requests 60 N", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "station-b", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "input": "{\"grip_force_n\":60}" } } },
     { "label": "Payload Manager refuses B's grip with WRONG_STATE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "station-b", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_WRONG_STATE" } } },
     { "label": "B's force never reaches the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":60}", "from": "manager", "absent": true } },
     { "label": "A's grip completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }

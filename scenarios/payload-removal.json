@@ -424,6 +424,6 @@
     { "label": "Function 2 reported NOT_PRESENT", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 13, "function_id": 2, "availability": "PAYLOAD_AVAILABILITY_NOT_PRESENT" } } },
     { "label": "PAYLOAD_CATALOGUE_STATUS AVAILABLE, revision 2, with only the Gripper: one payload and one function", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "payload_count": 1, "function_count": 1 } } },
     { "label": "Client fetches the new catalogue over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "gcs" } },
-    { "label": "Client holds revision 2, without payload 13 and the dual-actuator constraint", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 2 } } } } }
+    { "label": "Client has revision 2, without payload 13 and the dual-actuator constraint", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 2 } } } } }
   ]
 }

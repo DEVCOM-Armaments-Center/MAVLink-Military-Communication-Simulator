@@ -430,7 +430,7 @@
     { "label": "Client writes 250 through write binding 4", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 4, "property_id": 2, "binding_id": 4, "input_len": 3, "input": "250" } } },
     { "label": "Payload Manager rejects it INVALID_INPUT: above the 200 N maximum", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_INVALID_INPUT" } } },
     { "label": "Client writes 120", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 5, "property_id": 2, "binding_id": 4, "input_len": 3, "input": "120" } } },
-    { "label": "Payload Manager sets it on the Device; the rejected write never reached it", "message": { "name": "Device interface: write Holding force 120", "from": "manager" } },
+    { "label": "Payload Manager sets it on the Device. The rejected write never reached the Device", "message": { "name": "Device interface: write Holding force 120", "from": "manager" } },
     { "label": "Payload Manager answers COMPLETED, SUCCESS with no output", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "output_len": 0 } } },
     { "label": "A write changes no lifecycle state, so no PAYLOAD_STATE follows", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" }, "absent": true } }
   ]

@@ -1,6 +1,6 @@
 {
   "name": "Lost Replies and Lost Link",
-  "description": "This is the simulator's own Scenario. The light arms, but the Connector drops the final status of the ARM. The Client resends the identical request under the same key, and the Payload Manager answers from its record. Then the downlink fails. Requests still reach the Payload Manager, but nothing comes back. The renewals stop, so the Client keeps ARMED in view, marks it as not current, tells its operator and offers the DISARM of the light. The operator selects it. The DISARM is a stop, and the Payload Manager does it, but its status is lost. When the downlink returns, a current PAYLOAD_STATE shows DISARMED. The DISARM is not confirmed yet, so the Client resends it without changes, and the record confirms it.",
+  "description": "This is the simulator's own Scenario. The light arms, but the Connector drops the final status of the ARM. The Client resends the identical request under the same key, and the Payload Manager answers from its record. Then the downlink fails. Requests still reach the Payload Manager, but no reply arrives. The renewals stop, so the Client keeps ARMED in view, marks it as not current, tells its operator and offers the DISARM of the light. The operator selects it. The DISARM is a stop, and the Payload Manager does it, but its status is lost. When the downlink returns, a current PAYLOAD_STATE shows DISARMED. The DISARM is not confirmed yet, so the Client resends it without changes, and the record confirms it.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#lost-replies-and-one-way-links",
   "example": "flashlight",
   "situation": {
@@ -26,11 +26,11 @@
     { "label": "The final status of the ARM (request 2), COMPLETED with SUCCESS, is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
     { "label": "Client resends the identical request under the same key", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "session_id": 7, "operation": "PAYLOAD_OPERATION_ARM" } } },
     { "label": "Payload Manager answers COMPLETED with SUCCESS from the record", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "The downlink fails; requests still reach the manager", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
+    { "label": "The downlink fails. Requests still reach the manager", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
     { "label": "A renewal of ARMED is lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "The Client keeps ARMED in view, marked stale, and offers the light's DISARM", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "stale" } } }, "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM", "instanceEpoch": "1", "descriptorRevision": 1 }] } } } } },
-    { "label": "The operator chooses: Client requests DISARM (request 3)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_DISARM" } } },
-    { "label": "The DISARM is carried out", "message": { "name": "Device interface: disarm succeeds", "from": "manager-device" } },
+    { "label": "The operator selects it: Client requests DISARM (request 3)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_DISARM" } } },
+    { "label": "The Payload Manager does the DISARM", "message": { "name": "Device interface: disarm succeeds", "from": "manager-device" } },
     { "label": "Its COMPLETED status is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
     { "label": "The downlink returns", "message": { "name": "Connector Fault: link-up" } },
     { "label": "PAYLOAD_STATE(DISARMED) arrives", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },

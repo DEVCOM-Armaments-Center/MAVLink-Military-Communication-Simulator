@@ -1,6 +1,6 @@
 {
   "name": "Catalogue Retrieval",
-  "description": "The Payload Manager of the Gripper also has payload 10, a searchlight. Function 1 is the lamp and function 2 is the strobe. This is the specification's Catalogue Retrieval sequence against a Catalogue Payload Manager. The manager itself hosts the catalogue over MAVLink FTP, because the simulator hosts no file server. The first revision of the manager is 1, where the diagram shows 3. The reply to request 1 comes before the Client validates a file. Thus the inventory lease starts only with the reply to request 2.",
+  "description": "The Payload Manager of the Gripper also has payload 10, a searchlight. Function 1 is the lamp and function 2 is the strobe. This is the specification's Catalogue Retrieval sequence against a Catalogue Payload Manager. The manager itself hosts the catalogue over MAVLink FTP, because the simulator hosts no file server. The first revision of the manager is 1, where the diagram shows 3. The reply to request 1 arrives before the Client validates a file. Thus the inventory lease starts only with the reply to request 2.",
   "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-retrieval",
   "example": "gripper",
   "situation": {
@@ -132,11 +132,11 @@
         }
       }
     },
-    { "label": "The manifest digest is supported, so the runtime messages can be interpreted; no lease yet", "belief": { "client": "gcs", "expect": { "1/25": { "manifest": "supported", "catalogue": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "lease": "none" } } } },
+    { "label": "The manifest digest is supported, so the Client can interpret the runtime messages. The Client has no lease yet", "belief": { "client": "gcs", "expect": { "1/25": { "manifest": "supported", "catalogue": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "lease": "none" } } } },
     { "label": "Client reads the 1595-byte catalogue over MAVLink FTP and validates it against the status", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1, "crc": 3278610996, "bytes": 1595 }, "lease": "none" } } } },
     { "label": "Client requests PAYLOAD_CATALOGUE_STATUS again, with request 2", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 2, "param5": 7 } } },
     { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 1 and the same CRC, session 7, request 2", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 1, "catalogue_file_crc": 3278610996, "session_id": 7, "request_id": 2 } } },
-    { "label": "The reply matches a waiting request and the validated file, so the lease starts", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held" } } } }
+    { "label": "The reply agrees with a request that waits for it and the validated file, so the lease starts", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held" } } } }
   ]
 }

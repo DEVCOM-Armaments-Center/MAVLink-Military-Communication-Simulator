@@ -20,19 +20,19 @@
   ],
   "checkpoints": [
     { "label": "The ground station's operator requests control of the Payload Manager and does not allow takeover (param2 0)", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "param1": 1, "param2": 0, "param4": 255 } } },
-    { "label": "Granted: the Payload Manager publishes its own CONTROL_STATUS naming 255, without the takeover flag", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 255, "flags": 0 } } },
+    { "label": "Granted: the Payload Manager publishes its own CONTROL_STATUS that names 255, without the takeover flag", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 255, "flags": 0 } } },
     { "label": "The second station requests control (param4 254)", "message": { "name": "COMMAND_LONG", "from": "second", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "param1": 1, "param4": 254 } } },
-    { "label": "Takeover needs permission: COMMAND_ACK FAILED", "message": { "name": "COMMAND_ACK", "from": "router", "to": "second", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "result": "MAV_RESULT_FAILED" } } },
+    { "label": "Takeover is not permitted: COMMAND_ACK FAILED", "message": { "name": "COMMAND_ACK", "from": "router", "to": "second", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "result": "MAV_RESULT_FAILED" } } },
     { "label": "The Payload Manager sends the same command to the GCS in control, to tell it of the request", "message": { "name": "COMMAND_LONG", "from": "router", "to": "gcs", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "target_system": 255, "param4": 254 } } },
     { "label": "The ground station acknowledges it with ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "result": "MAV_RESULT_ACCEPTED", "target_system": 1, "target_component": 25 } } },
-    { "label": "The ground station shows its operator that 254 asks for control", "belief": { "client": "gcs", "expect": { "1/25": { "control": { "gcsMain": 255, "takeoverAllowed": false, "takeoverAskedBy": 254 } } } } },
+    { "label": "The ground station shows its operator that 254 requests control", "belief": { "client": "gcs", "expect": { "1/25": { "control": { "gcsMain": 255, "takeoverAllowed": false, "takeoverAskedBy": 254 } } } } },
     { "label": "The second station shows its request FAILED and 255 still in control", "belief": { "client": "second", "expect": { "1/25": { "control": { "gcsMain": 255, "request": "FAILED" } } } } },
-    { "label": "The operator decides: the ground station requests control again, now allowing takeover", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "param1": 1, "param2": 1, "param4": 255 } } },
+    { "label": "The operator decides: the ground station requests control again, and now permits takeover", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "param1": 1, "param2": 1, "param4": 255 } } },
     { "label": "CONTROL_STATUS names 255 with the takeover flag", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 255, "flags": 2 } } },
     { "label": "The second station's operator requests control again", "message": { "name": "COMMAND_LONG", "from": "second", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "param4": 254 } } },
     { "label": "Granted: COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "router", "to": "second", "fields": { "command": "MAV_CMD_REQUEST_OPERATOR_CONTROL", "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "CONTROL_STATUS names 254", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 254 } } },
-    { "label": "The Payload Manager repeats it at about 1 Hz while 254 holds control", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 254 } } },
+    { "label": "The Payload Manager repeats it at about 1 Hz while 254 has control", "message": { "name": "CONTROL_STATUS", "from": "manager", "fields": { "gcs_main": 254 } } },
     { "label": "The second station shows itself in control", "belief": { "client": "second", "expect": { "1/25": { "control": { "gcsMain": 254, "from": "Payload Manager", "request": "ACCEPTED" } } } } }
   ]
 }

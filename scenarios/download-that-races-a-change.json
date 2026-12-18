@@ -124,8 +124,8 @@
   "checkpoints": [
     { "label": "Revision 2 is announced", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_revision": 2, "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE" } } },
     { "label": "Revision 3 is published, and its status is lost", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "lost": true, "fields": { "catalogue_revision": 3 } } },
-    { "label": "The bytes received are revision 3, not the CRC the Client holds: the check fails, and it requests the status again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)" } } },
-    { "label": "The failed file is not used: the Client still holds revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 } } } } },
+    { "label": "The bytes received are revision 3, not the CRC that the Client has. The check fails, and the Client requests the status again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)" } } },
+    { "label": "The Client does not use the failed file. It still has revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 } } } } },
     { "label": "The status names revision 3", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "to": "gcs", "fields": { "catalogue_revision": 3, "requester_system_id": 255 } } },
     { "label": "The Client fetches revision 3 again, the CRC matches, and it validates", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 3 } } } } }
   ]

@@ -10,8 +10,8 @@
   "checkpoints": [
     { "label": "PAYLOAD_INFO announces the safe-and-arm function", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_type": "PAYLOAD_FUNCTION_TYPE_ELECTRONIC_SAFE_AND_ARM", "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE" } } },
     { "label": "PAYLOAD_STATE reports the store ARMED", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
-    { "label": "Client believes the store ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "ARMED" } } } } } } },
+    { "label": "Client shows the store ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "ARMED" } } } } } } },
     { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Client believes the store DISARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "DISARMED" } } } } } } }
+    { "label": "Client shows the store DISARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "DISARMED" } } } } } } }
   ]
 }

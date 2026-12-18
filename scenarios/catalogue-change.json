@@ -125,16 +125,16 @@
     }
   ],
   "checkpoints": [
-    { "label": "Client holds the lease on revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "catalogueFile": { "revision": 1 } } } } },
+    { "label": "Client has the lease on revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "catalogueFile": { "revision": 1 } } } } },
     {
       "label": "Payload 16 attached: the Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 2, unsolicited (request 0)",
       "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "catalogue_file_crc": 2646000986, "payload_count": 3, "function_count": 4, "request_id": 0 } }
     },
-    { "label": "Different revision: the lease is stale at once", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "stale", "catalogueFile": { "revision": 1 } } } } },
+    { "label": "Different revision: the lease is stale immediately", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "stale", "catalogueFile": { "revision": 1 } } } } },
     { "label": "Client reads the catalogue again over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
     { "label": "Client validates the 1778-byte revision 2", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "stale", "catalogueFile": { "revision": 2, "crc": 2646000986, "bytes": 1778 } } } } },
     { "label": "Client requests PAYLOAD_CATALOGUE_STATUS with request 3, session 7", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 3, "param5": 7 } } },
-    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED (the diagram leaves it out; every command gets one)", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED (the diagram does not show it. Each command receives one)", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 2, session 7, request 3", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "session_id": 7, "request_id": 3 } } },
     { "label": "Solicited confirmation of the new file renews the lease", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "catalogueFile": { "revision": 2 } } } } }
   ]

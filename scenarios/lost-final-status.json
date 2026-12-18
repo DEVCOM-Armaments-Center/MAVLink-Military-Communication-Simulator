@@ -25,7 +25,7 @@
     { "label": "The final status, COMPLETED with SUCCESS, is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
     { "label": "No final status within the retry time: the Client resends the identical request, same session and request ID", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "session_id": 7, "operation": "PAYLOAD_OPERATION_ARM" } } },
     { "label": "Payload Manager replays COMPLETED with SUCCESS from the record", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Client holds request 2 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "Client shows request 2 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
     { "label": "The Device is not contacted again", "message": { "name": "Device interface: arm", "absent": true } }
   ]
 }
