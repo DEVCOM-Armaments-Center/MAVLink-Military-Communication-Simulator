@@ -63,6 +63,32 @@ _Avoid_: config, workspace, save file
 A Project shipped with the simulator as a starting point.
 _Avoid_: template, preset (presets are Router settings), demo
 
+**Situation**:
+A change that a Scenario makes to its Example's Project for that run only, such as a second Client, a Router in front, or a Client without TIMESYNC. Edge cases come from Situations, not from extra Examples.
+_Avoid_: variant, override, mode
+
 **Connector Fault**:
 A degradation applied to the Connector: a dropped, delayed, or duplicated message, or the link going down. A restart, a demate or a payload replacement is not a Connector Fault: it happens to the Payload Manager or its payload, and the fault list names it so.
 _Avoid_: error, failure (alone)
+
+## Guidance
+
+**Learn**:
+The part of the site that plays Lessons with explanations. It is always one tab away from Build.
+_Avoid_: tutorial mode, course page
+
+**Build**:
+The part of the site where a visitor makes a Project with blocks and watches its run beside them, with the engineer's tools (faults, vehicle settings, requirements, export).
+_Avoid_: sandbox, editor (alone), playground
+
+**Lesson**:
+A guided run of one Scenario in Learn, with a written explanation of what each message is and why it is sent. A main Lesson can have short "More cases" Lessons under it.
+_Avoid_: tutorial, module, chapter
+
+**Bubble**:
+The explanation anchored to the message arrow that is playing: the message name, what it is and why it is sent.
+_Avoid_: tooltip, popup, card
+
+**Quiz mode**:
+An optional setting in Learn that stops a Lesson before key messages and asks the visitor to predict what comes next.
+_Avoid_: test, exam, assessment
