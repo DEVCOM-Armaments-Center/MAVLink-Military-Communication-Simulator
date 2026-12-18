@@ -50,6 +50,16 @@ export const BLOCKS = [
     previousStatement: 'device', nextStatement: 'device',
   },
   {
+    type: 'device_health', colour: DEVICE, tooltip: 'The Device reports a change of its health, such as a fault appearing.',
+    message0: 'at %1 s, its health becomes %2', args0: [seconds('SECONDS'), dropdown('HEALTH', ['NOMINAL', 'DEGRADED', 'FAULT', 'UNKNOWN'].map((h) => [h, `PAYLOAD_HEALTH_${h}`]))],
+    previousStatement: 'device', nextStatement: 'device',
+  },
+  {
+    type: 'device_inhibition', colour: DEVICE, tooltip: 'An inhibition source the catalogue lists for the function sets or clears; every one starts CLEAR.',
+    message0: 'at %1 s, inhibition %2 becomes %3', args0: [seconds('SECONDS'), id('INHIBIT', 1), dropdown('STATE', ['ACTIVE', 'CLEAR', 'UNKNOWN', 'FAULT'].map((v) => [v, `PAYLOAD_INHIBIT_STATE_${v}`]))],
+    previousStatement: 'device', nextStatement: 'device',
+  },
+  {
     type: 'device_units', colour: DEVICE, tooltip: 'The units behind a SINGLE or MULTIPLE function; one unit is one future activation.',
     message0: 'it holds %1 units', args0: [{ type: 'field_number', name: 'CAPACITY', value: 1, min: 1, precision: 1 }],
     message1: '%1', args1: [{ type: 'input_statement', name: 'EVENTS', check: 'unit' }],
@@ -134,7 +144,7 @@ const rest = (o: object, shown: string[]) => {
 const restOf = (b: Block) => (b.data ? JSON.parse(b.data) : {});
 
 const deviceBlock = (d: DeviceBehaviour): Block => ({
-  type: 'device', ...rest(d, ['manager', 'payloadId', 'functionId', 'operations', 'events', 'resource']),
+  type: 'device', ...rest(d, ['manager', 'payloadId', 'functionId', 'operations', 'events', 'resource', 'inhibitions']),
   fields: { MANAGER: d.manager, PAYLOAD: d.payloadId, FUNCTION: d.functionId },
   ...inputs({
     DO: chain([
@@ -142,7 +152,10 @@ const deviceBlock = (d: DeviceBehaviour): Block => ({
         { type: 'device_operation', fields: { OPERATION: op, SECONDS: o.durationMs / 1000, OUTCOME: o.outcome } },
         ...(o.unit ? [{ type: 'device_unit_fate', fields: { UNIT: o.unit } }] : []),
       ]),
-      ...(d.events ?? []).map((e) => ({ type: 'device_event', fields: { SECONDS: e.atMs / 1000, STATE: e.activationState, SOURCE: e.changeSource } })),
+      ...(d.events ?? []).map((e) => (e.activationState
+        ? { type: 'device_event', ...rest(e, ['atMs', 'activationState', 'changeSource']), fields: { SECONDS: e.atMs / 1000, STATE: e.activationState, SOURCE: e.changeSource } }
+        : { type: 'device_health', ...rest(e, ['atMs', 'health']), fields: { SECONDS: e.atMs / 1000, HEALTH: e.health } })),
+      ...(d.inhibitions ?? []).map((i) => ({ type: 'device_inhibition', ...rest(i, ['atMs', 'inhibitId', 'inhibitState']), fields: { SECONDS: i.atMs / 1000, INHIBIT: i.inhibitId, STATE: i.inhibitState } })),
       ...(d.resource ? [{
         type: 'device_units', fields: { CAPACITY: d.resource.capacity }, ...rest(d.resource, ['capacity', 'events']),
         ...inputs({ EVENTS: chain((d.resource.events ?? []).map((e) => ({ type: 'device_unit_event', fields: { SECONDS: e.atMs / 1000, CHANGE: e.change, SOURCE: e.changeSource } }))) }),
@@ -156,12 +169,15 @@ function deviceOf(b: Block): DeviceBehaviour {
   const d: DeviceBehaviour = { manager: String(f.MANAGER), payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   const operations: NonNullable<DeviceBehaviour['operations']> = {};
   const events: NonNullable<DeviceBehaviour['events']> = [];
+  const inhibitions: NonNullable<DeviceBehaviour['inhibitions']> = [];
   for (const s of unchain(b.inputs?.DO)) {
     const g = s.fields!;
     if (s.type === 'device_operation') operations[String(g.OPERATION)] = { durationMs: ms(g.SECONDS), outcome: g.OUTCOME as any };
     const activate = operations.PAYLOAD_OPERATION_ACTIVATE;
     if (s.type === 'device_unit_fate' && activate) activate.unit = g.UNIT as any; // shortcut: ignored without an ACTIVATE block; warn on the block if visitors trip on it
-    if (s.type === 'device_event') events.push({ atMs: ms(g.SECONDS), activationState: String(g.STATE), changeSource: g.SOURCE as any });
+    if (s.type === 'device_event') events.push({ atMs: ms(g.SECONDS), activationState: String(g.STATE), changeSource: g.SOURCE as any, ...restOf(s) });
+    if (s.type === 'device_health') events.push({ atMs: ms(g.SECONDS), health: String(g.HEALTH), ...restOf(s) });
+    if (s.type === 'device_inhibition') inhibitions.push({ atMs: ms(g.SECONDS), inhibitId: Number(g.INHIBIT), inhibitState: String(g.STATE), ...restOf(s) });
     if (s.type === 'device_units') {
       const unitEvents = unchain(s.inputs?.EVENTS).map((e) => ({ atMs: ms(e.fields!.SECONDS), change: e.fields!.CHANGE as any, changeSource: e.fields!.SOURCE as any }));
       d.resource = { capacity: Number(g.CAPACITY), ...(unitEvents.length ? { events: unitEvents } : {}), ...restOf(s) };
@@ -169,13 +185,14 @@ function deviceOf(b: Block): DeviceBehaviour {
   }
   const resource = d.resource;
   delete d.resource; // keep the schema's key order
-  return { ...d, ...(Object.keys(operations).length ? { operations } : {}), ...(events.length ? { events } : {}), ...(resource ? { resource } : {}), ...restOf(b) };
+  return { ...d, ...(Object.keys(operations).length ? { operations } : {}), ...(events.length ? { events } : {}), ...(resource ? { resource } : {}), ...(inhibitions.length ? { inhibitions } : {}), ...restOf(b) };
 }
 
 const at = (o: { atMs: number }) => ({ SECONDS: o.atMs / 1000 });
 const omit = (o: Record<string, unknown>, defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && v !== defaults[k]));
 
-function actionBlock(a: ClientAction): Block {
+const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'payloadId', 'functionId', 'resend', 'command']) });
+function actionFields(a: ClientAction): Block {
   const base = { ...at(a), CLIENT: a.client };
   if ('operation' in a) return { type: 'operator_request', fields: { ...base, OPERATION: a.operation, PAYLOAD: a.payloadId, FUNCTION: a.functionId } };
   if ('resend' in a) return { type: 'operator_resend', fields: { ...base, REQUEST: a.resend } };
@@ -183,7 +200,11 @@ function actionBlock(a: ClientAction): Block {
   const sel = { MESSAGE: c.message, PAYLOAD: c.payloadId ?? 0, FUNCTION: c.functionId ?? 0, RECORD: c.recordId ?? 0 };
   return c.name === 'MAV_CMD_REQUEST_MESSAGE' ? { type: 'operator_query', fields: { ...base, ...sel } } : { type: 'operator_interval', fields: { ...base, ...sel, INTERVAL: c.intervalUs ?? 0 } };
 }
-function actionOf(b: Block): ClientAction | undefined {
+const actionOf = (b: Block): ClientAction | undefined => {
+  const a = actionFrom(b);
+  return a && { ...a, ...restOf(b) };
+};
+function actionFrom(b: Block): ClientAction | undefined {
   const f = b.fields!;
   const base = { atMs: ms(f.SECONDS), client: String(f.CLIENT) };
   const sel = () => omit({ payloadId: f.PAYLOAD, functionId: f.FUNCTION, recordId: f.RECORD }, { payloadId: 0, functionId: 0, recordId: 0 });
