@@ -70,8 +70,10 @@
       .bubble { scroll-margin-bottom: var(--s2); }
       .bubble::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: var(--s2); }
       .bubble::before { content: ''; position: absolute; top: -7px; left: var(--tip, 24px); width: 12px; height: 12px; background: var(--page); border-left: 1px solid var(--accent); border-top: 1px solid var(--accent); transform: rotate(45deg); }
-      .bubble-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
-      .bubble-head strong { overflow-wrap: anywhere; }
+      /* A long message name takes the line, and the chips go under it: the name breaks only between words. */
+      .bubble-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s1) var(--s2); }
+      .bubble-head strong { overflow-wrap: break-word; min-width: 0; }
+      .bubble-head .meta { display: flex; align-items: baseline; gap: var(--s2); margin-left: auto; }
       .bubble p { margin: var(--s1) 0 0; }
       /* The timer circle empties over the hold before the next step. */
       .bubble .timer { flex: none; align-self: flex-start; width: 16px; height: 16px; margin-top: 3px; }

@@ -41,9 +41,9 @@ export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'l
   const at = (row.querySelector('line') ?? row.querySelector('text:not(.time)'))!.getBoundingClientRect();
   const frame = box.getBoundingClientRect();
   const b = el('div', { className: `bubble${step.brief ? ' brief' : ''}`, role: 'region', ariaLabel: `About ${name}` },
-    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), ...(step.count > 1 && result.log[step.entries[0]].transfer === undefined ? [el('span', { className: 'chip', title: 'How many times the run sent this message, up to this step', textContent: `Sent ${step.count} times${step.entries.length > 1 ? ` (${step.entries.length} here)` : ''}` })] : []),
+    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), el('span', { className: 'meta' }, ...(step.count > 1 && result.log[step.entries[0]].transfer === undefined ? [el('span', { className: 'chip', title: 'How many times the run sent this message, up to this step', textContent: `Sent ${step.count} times${step.entries.length > 1 ? ` (${step.entries.length} here)` : ''}` })] : []),
       el('span', { className: 'chip', title: 'Simulated time after the previous message', textContent: sinceLast(step.deltaMs) }),
-      el('span', { className: 'timer', title: 'Time before the next step', innerHTML: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="1"/><circle cx="8" cy="8" r="6" pathLength="1"/></svg>' })),
+      el('span', { className: 'timer', title: 'Time before the next step', innerHTML: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="1"/><circle cx="8" cy="8" r="6" pathLength="1"/></svg>' }))),
     ...(tag ? [el('p', { className: 'tag', textContent: tag })] : []),
     ...(step.what ? [el('p', { textContent: step.what })] : []),
     ...(step.why ? [el('p', { className: 'why', textContent: step.why })] : []),
