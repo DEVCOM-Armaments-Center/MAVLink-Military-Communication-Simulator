@@ -31,7 +31,8 @@ export const VALIDATION_RULES = {
 export function refusals(project: Project): { text: string; rule: Rule }[] {
   const out: { text: string; rule: Rule }[] = [];
   // Payload Managers first, so that a pair of Clients keeps the rule about telling their requests apart.
-  const components = [...project.payloadManagers.map((m) => ({ ...m, noun: 'component', rule: VALIDATION_RULES.componentIdentity })), ...project.clients.map((c) => ({ ...c, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
+  const components = [...project.payloadManagers.map((m) => ({ ...m, noun: 'component', rule: VALIDATION_RULES.componentIdentity })),
+    ...(project.operatorControl ? [{ ...project.operatorControl.systemManager, noun: 'component', rule: VALIDATION_RULES.componentIdentity }] : []), ...project.clients.map((c) => ({ ...c, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
   components.forEach((c, i) => {
     for (const earlier of components.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
       out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each ${earlier.noun} its own system or component ID.`, rule: earlier.rule });

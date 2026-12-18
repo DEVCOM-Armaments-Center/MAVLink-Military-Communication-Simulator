@@ -1,0 +1,29 @@
+{
+  "name": "Never Refused for Control",
+  "description": "What operator control never refuses at step 5. The ground station (system 255) is in control. UASTool on ATAK (system 254) reads the holding force, a property read, and it completes; its move, an action that activates, is rejected NOT_IN_CONTROL. The ground station starts a move, then UASTool's operator takes control of the Payload Manager. The ground station, no longer in control, still cancels its own move, since a cancel is never refused for control, and a new move from it is rejected. The companion computer is a component of the vehicle's own system (1), so its move is accepted whoever is in control. Stops are shown in Request From a Station Not in Control. Not a sequence of the specification: it draws the exceptions of its Operator Control rules. Request IDs are each Client's own.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control",
+  "example": "linear-actuator-operator-control",
+  "untilMs": 11500,
+  "actions": [
+    { "atMs": 5000, "client": "atak", "payloadId": 13, "functionId": 1, "profile": { "read": 2 } },
+    { "atMs": 5300, "client": "atak", "payloadId": 13, "functionId": 1, "profile": { "action": 1, "input": { "position": 0.3, "speed": 0.05 } } },
+    { "atMs": 5600, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "action": 1, "input": { "position": 0.3, "speed": 0.05 } } },
+    { "atMs": 6000, "client": "atak", "control": "request" },
+    { "atMs": 6300, "client": "gcs", "cancel": 3 },
+    { "atMs": 8000, "client": "companion", "payloadId": 13, "functionId": 2, "profile": { "action": 1, "input": { "position": 0.1, "speed": 0.05 } } },
+    { "atMs": 9000, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "action": 1, "input": { "position": 0.2, "speed": 0.05 } } }
+  ],
+  "checkpoints": [
+    { "label": "UASTool, not in control, reads the holding force (property 2, no input)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "atak", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "property_id": 2, "input_len": 0, "request_id": 3 } } },
+    { "label": "A property read is never refused for control: COMPLETED with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "atak", "fields": { "requester_system_id": 254, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Its move, an action that activates, is REJECTED NOT_IN_CONTROL", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "atak", "fields": { "requester_system_id": 254, "request_id": 4, "action_id": 1, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_NOT_IN_CONTROL" } } },
+    { "label": "The ground station's move is accepted and executes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "requester_system_id": 255, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "UASTool's operator takes control of the Payload Manager", "message": { "name": "CONTROL_STATUS", "from": "manager", "to": "gcs", "fields": { "gcs_main": 254 } } },
+    { "label": "The ground station, no longer in control, cancels its move", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "requester_system_id": 255, "request_id": 3 } } },
+    { "label": "A cancel is never refused for control: CANCELLED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "requester_system_id": 255, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_CANCELLED" } } },
+    { "label": "The companion computer (1/191), of the vehicle's own system, moves axis B", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "companion", "fields": { "requester_system_id": 1, "requester_component_id": 191, "function_id": 2, "action_id": 1 } } },
+    { "label": "Its own system is never refused for control: the move is accepted", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "companion", "fields": { "requester_system_id": 1, "function_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "A new move from the ground station is now REJECTED NOT_IN_CONTROL", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "requester_system_id": 255, "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_NOT_IN_CONTROL" } } },
+    { "label": "The companion computer's move completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "companion", "fields": { "requester_system_id": 1, "function_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

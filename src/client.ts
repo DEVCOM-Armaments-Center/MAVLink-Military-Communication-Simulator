@@ -3,6 +3,7 @@
 import { type Report, type StateBelief, freshness, observe, observeResource, resourceView, view } from './beliefs.ts';
 import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
 import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
+import { type Control, readStatus } from './control.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { EVENTS_TYPE, EVENT_RULES, defined, definesEvent, unpackArgs } from './events.ts';
@@ -48,6 +49,11 @@ export interface ManagerBelief {
   withheld?: string[];
   /** Profile events, when the manager's general metadata lists events metadata (GP #events). */
   events?: EventsBelief;
+  /**
+   * Who controls the manager, from the latest CONTROL_STATUS: its own while a GCS holds control of it, else its system manager's.
+   * `request`: the result of the operator's latest MAV_CMD_REQUEST_OPERATOR_CONTROL to it.
+   */
+  control?: { gcsMain: number; from: 'Payload Manager' | 'system manager'; takeoverAllowed: boolean; request?: string };
 }
 export interface EventsBelief {
   /** The events metadata file, read over MAVLink FTP once the catalogue's profiles are. */
@@ -556,6 +562,19 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     });
   };
 
+  /** The latest CONTROL_STATUS of each system's system manager, by system ID, and of each component about itself, by `system/component`. */
+  const systemControl = new Map<number, Control>();
+  const ownControl = new Map<string, Control>();
+  /** The result of the operator's latest control request to each manager. */
+  const controlRequests = new Map<string, string>();
+  const controlOf = (key: string): Pick<ManagerBelief, 'control'> => {
+    const own = ownControl.get(key);
+    const system = systemControl.get(Number(key.split('/')[0]));
+    const c = own?.main || !system ? own : system;
+    if (!c && !controlRequests.has(key)) return {};
+    return { control: { gcsMain: c?.main ?? 0, from: c === own ? 'Payload Manager' : 'system manager', takeoverAllowed: c?.takeover ?? false, ...(controlRequests.has(key) && { request: controlRequests.get(key) }) } };
+  };
+
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => {
@@ -581,12 +600,25 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       })),
       ...noReturnPath(key, b, nowMs),
       ...pendingOf(key),
+      ...controlOf(key),
     }];
     })),
     start() {},
     act(action: ClientAction, io, manager = Object.keys(belief)[0]) {
       if ('command' in action) return command(io, action.command, manager);
       if ('cancel' in action) return cancel(io, action.cancel);
+      if ('control' in action) {
+        const b = belief[manager];
+        if (!b) return;
+        // MAV_CMD_REQUEST_OPERATOR_CONTROL is a development.xml command: without a supported manifest it is not sent either.
+        if (b.manifest !== 'supported') return void (b.withheld ??= []).push(`MAV_CMD_REQUEST_OPERATOR_CONTROL to ${manager}`);
+        const [system, component] = manager.split('/').map(Number);
+        controlRequests.set(manager, 'SENT');
+        return io.send('COMMAND_LONG', {
+          target_system: system, target_component: component, command: mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL,
+          param1: action.control === 'request' ? 1 : 0, param2: 1, param3: 10, param4: decl.systemId,
+        }, RULES.requestControl);
+      }
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
@@ -617,6 +649,12 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
       heard.set(key, io.now);
+      if (m._name === 'CONTROL_STATUS') {
+        const s = readStatus(m);
+        if (s.systemManager) systemControl.set(from.srcSystem, s.control);
+        else ownControl.set(key, s.control);
+        return;
+      }
       if (m._name === 'HEARTBEAT' && !known) {
         belief[key] = { manifest: 'unknown', time: 'no usable basis', lease: 'none', functions: {}, requests: {} };
         clocks[key] = { probes: 0 };
@@ -636,6 +674,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const epochs = Object.fromEntries([...adopted].filter(([k]) => k.startsWith(`${key}/`)).map(([k, e]) => [k.slice(key.length + 1), String(e)]));
         c.estimate = estimate(c.sent.ms, io.now, tc1, epochs);
         c.sent = undefined;
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL) {
+        if (controlRequests.has(key)) controlRequests.set(key, display(m).result!.toString().replace('MAV_RESULT_', ''));
       } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
         // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one.
         if (m.result === mavlink20.MAV_RESULT_ACCEPTED) awaitingGeneral.add(key);

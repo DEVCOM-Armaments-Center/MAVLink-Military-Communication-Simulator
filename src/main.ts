@@ -76,6 +76,26 @@ const STORE = 'payload-connector-sim:project';
 function open(p: Project) {
   project = p;
   editProject();
+  blocks?.show(project);
+}
+
+// Blocks: another view of the Project, loaded on first use. While it is shown the form is hidden, so only one edits at a time.
+let blocks: { show(p: Project): void; resize(): void } | undefined;
+async function showBlocks(on: boolean) {
+  $('view-forms').setAttribute('aria-pressed', String(!on));
+  $('view-blocks').setAttribute('aria-pressed', String(on));
+  $('editor').hidden = on;
+  $('blocks').hidden = !on;
+  if (!on) return editProject(); // the form shows what the blocks wrote
+  if (!blocks) {
+    $('blocks').textContent = 'Loading blocks…';
+    const loaded = await import('./block-editor.ts').catch(() => null);
+    if (!loaded) return void ($('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the forms still edit everything.');
+    const { blockEditor } = loaded;
+    $('blocks').textContent = '';
+    blocks = blockEditor($('blocks'), (p) => { project = p; editProject(); });
+  }
+  blocks.show(project);
 }
 
 /** Renders the form for the Project; adding or removing items renders it again. */
@@ -106,10 +126,13 @@ function load() {
   for (const m of needing) m.catalogue = catalogueDocument(m, m.payloads, 1);
   if (needing.length) return editProject();
   // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
-  const options = [...scenarios.filter((s) => s.example === example), FREE_RUN];
+  // The Project's own Scenarios come first; the one running stays chosen while the Project is edited.
+  const options = [...(project.scenarios ?? []), ...scenarios.filter((s) => s.example === example), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
-  start(options[0]);
+  const kept = Math.max(0, options.findIndex((s) => s.name === scenario?.name));
+  scenarioSelect.value = String(kept);
+  start(options[kept]);
 }
 
 function start(s: Scenario, at = 0) {
@@ -496,6 +519,15 @@ function renderBeliefs(beliefs: Record<string, any>) {
             return el('button', { type: 'button', textContent: `${o.operation === 'DISARM' ? 'Disarm' : 'Deactivate'} function ${o.function} (instance ${o.instanceEpoch})`, onclick: () => operate({ client: c.id, manager: managerId(key), operation: `PAYLOAD_OPERATION_${o.operation}`, payloadId, functionId }) });
           })));
       }
+      // NOT_IN_CONTROL is shown to the operator, who alone chooses whether to request control (GP #operator-control).
+      const refused = Object.entries(m.requests).filter(([, r]) => r.result === 'NOT_IN_CONTROL').map(([id]) => id);
+      const system = project.clients.find((p) => p.id === c.id)?.systemId;
+      if (refused.length && m.control?.gcsMain !== system) {
+        body.push(el('div', { className: 'alert small' },
+          el('strong', { textContent: `Not in control of manager ${key}: request ${refused.join(', ')} rejected NOT_IN_CONTROL. ` }),
+          m.control?.request === 'SENT' ? 'Control requested; waiting for the answer.' : 'Nothing is sent until you choose.', el('br'),
+          ...(m.control?.request === 'SENT' ? [] : [el('button', { type: 'button', textContent: 'Request control', onclick: () => operate({ client: c.id, manager: managerId(key), control: 'request' }) })])));
+      }
       const list = el('ul', { className: 'items' });
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
@@ -513,7 +545,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
       body.push(el('p', { className: 'small muted' }, `Manager ${key} · time basis `,
         el('span', { className: `chip ${m.time === 'no usable basis' ? 'bad' : 'good'}`, textContent: m.time }),
         ...Object.entries(m.pendingEpochs ?? {}).map(([payloadId, epoch]) => el('span', { className: 'chip warn', textContent: `payload ${payloadId}: confirming epoch ${epoch}` })),
-        ...(m.manifest === 'unsupported' ? [' ', el('span', { className: 'chip warn', textContent: 'manifest not supported' })] : [])), list);
+        ...(m.manifest === 'unsupported' ? [' ', el('span', { className: 'chip warn', textContent: 'manifest not supported' })] : []),
+        ...(m.control ? [' ', el('span', { className: `chip ${m.control.gcsMain === system ? 'good' : 'warn'}`, textContent: m.control.gcsMain === system ? 'in control' : m.control.gcsMain ? `GCS ${m.control.gcsMain} in control` : 'no GCS in control' })] : [])), list);
     }
     return el('section', {}, ...body);
   });
@@ -585,6 +618,7 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
   ];
   const requests = Object.entries(m.requests).filter(([, r]) => r.function === fk);
   const profile = limited ? [] : profileForms(clientId, m, key, payloadId, functionId);
+  const inControl = m.control?.gcsMain === project.clients.find((p) => p.id === clientId)?.systemId;
   const outstanding = (stage: string) => !['COMPLETED', 'FAILED', 'CANCELLED', 'REJECTED', 'UNKNOWN', 'TIMED_OUT'].includes(stage);
   return [
     el('h3', { textContent: `${f.payloadLabel}: ${f.functionLabel}` }),
@@ -594,6 +628,8 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
     el('h4', { textContent: `Send from ${clientName}, now` }),
     ...(operations.length ? [el('div', { className: 'actions' }, ...operations)] : profile.length ? [] : [el('p', { className: 'small muted', textContent: 'No operation this Client can send.' })]),
     ...(streams.length ? [el('div', { className: 'actions' }, ...streams)] : []),
+    ...(m.control && !limited ? [el('div', { className: 'actions' }, el('button', { type: 'button', textContent: inControl ? 'Release control' : 'Request control',
+      onclick: () => operate({ client: clientId, manager: managerId(key), control: inControl ? 'release' : 'request' }) }))] : []),
     ...profile,
     ...(requests.length || m.withheld?.length ? [el('h4', { textContent: 'Its requests' }), el('ul', { className: 'small' },
       ...(m.withheld ?? []).map((w) => el('li', { textContent: `Not sent: ${w}${limited ? '. Without a supported manifest it sends only a generic stop.' : '.'}` })),
@@ -716,6 +752,8 @@ try {
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   landedSelect.onchange = () => operate({ landedState: landedSelect.value });
   wireFiles();
+  $('view-forms').onclick = () => showBlocks(false);
+  $('view-blocks').onclick = () => showBlocks(true);
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };

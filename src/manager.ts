@@ -5,6 +5,7 @@
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
 import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
 import { REPORT_UNCERTAINTY_USEC, TOLERANCE_MS, managerClock } from './clock.ts';
+import { type Control, readStatus, statusFields } from './control.ts';
 import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
@@ -340,13 +341,35 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const send = (fields: Fields, to: Op['source'], rule: Rule) =>
     io.send('PAYLOAD_OPERATION_STATUS', { ...fields, target_system: to.system, target_component: to.component }, rule);
 
+  /** Operator control: the system manager's latest CONTROL_STATUS, and the GCS in control of this component itself. */
+  let systemControl: Control | undefined;
+  let ownControl: Control | undefined;
+  /** Its own controlling GCS while one holds that control, else the system manager's; undefined while it applies none. */
+  const control = () => (ownControl?.main || !systemControl ? ownControl : systemControl);
+  /** MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to this component: it supports control of its own component. */
+  const requestControl = (m: any) => {
+    const requester = m._header.srcSystem;
+    // The sender must be the GCS it asks control for. shortcut: no ranges of GCS system IDs.
+    if (m.param4 !== requester) return ack(mavlink20.MAV_RESULT_DENIED, RULES.controlGranted);
+    const current = control();
+    if (m.param1 === 0) { // a release: back to the system manager's controlling GCS
+      if (ownControl && ownControl.main === requester) ownControl.main = 0;
+    } else if (current?.main && current.main !== requester && !current.takeover) {
+      return ack(mavlink20.MAV_RESULT_FAILED, RULES.controlGranted); // shortcut: the GCS in control is not asked to allow takeover
+    } else {
+      ownControl = { main: requester, secondary: systemControl?.secondary ?? [], takeover: m.param2 === 1 };
+    }
+    ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.controlGranted);
+    io.send('CONTROL_STATUS', statusFields(ownControl ?? { main: 0, secondary: [], takeover: true }, false), RULES.controlGranted);
+  };
+
   const operationRequest = (m: any) => {
     const request = named(m) as Fields & { operation: any; time_basis: string };
     const source = { system: m._header.srcSystem, component: m._header.srcComponent };
     const fn = find(request.payload_id as number, request.function_id as number);
     const verdict = processRequest(request, source, {
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
-      clock: clk,
+      clock: clk, control: control(),
       lookup: () => fn && {
         traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision, profiles: fn.f.profiles ?? [],
         replacedSince: (epoch) => replacedSince(fn.p.payloadId, epoch),
@@ -364,7 +387,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         return status(fn, op, { ...e, rule: RULES.repeat });
       }
       case 'reject':
-        return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result });
+        return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result, ...(verdict.result === 'NOT_IN_CONTROL' && { rule: RULES.notInControl }) });
       case 'check-condition': {
         const accepted: Op = { ...op, operation: verdict.operation, record: verdict.record, stop: verdict.stop, profile: verdict.profile };
         if (verdict.record) outstanding.set(verdict.record, { fn: fn!, op: accepted, cancel: cancelDeclaration(fn!, accepted) });
@@ -399,7 +422,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     if (rec.finalMs !== undefined) return send({ ...rec.status, cancel_time_usec: timeUsec }, source, CANCEL_RULE);
     const target = outstanding.get(rec)!;
     const answer = (result: string) => status(target.fn, target.op, { stage: target.op.stage!, result, cancelTime: timeUsec, rule: CANCEL_RULE });
-    // 4. Every requester may cancel. shortcut: no authorisation (ticket 13 brings operator control, which never refuses a cancel).
+    // 4. Every requester may cancel: operator control never refuses a cancel (GP #operator-control). shortcut: no authorisation.
     // 5. Freshness, as step 9 judges a request.
     const stamped = clk.stampedMs(c);
     const valid = c.valid_for_msec as number;
@@ -595,8 +618,15 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         }
         return;
       }
+      // Only its own system's system manager sets the system's controlling GCS.
+      if (m._name === 'CONTROL_STATUS') {
+        const s = readStatus(m);
+        if (s.systemManager && m._header.srcSystem === decl.systemId) systemControl = s.control;
+        return;
+      }
       if (m._name !== 'COMMAND_LONG' || m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
       asked = m;
+      if (m.command === mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL) return requestControl(m);
       if (decl.catalogue && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && m.param1 === mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA) {
         ack(mavlink20.MAV_RESULT_ACCEPTED, CATALOGUE_RULES.metadata);
         return io.send('COMPONENT_METADATA', { time_boot_ms: io.now, file_crc: crc32(general), uri: `mftp://${GENERAL_PATH}` }, CATALOGUE_RULES.metadata);

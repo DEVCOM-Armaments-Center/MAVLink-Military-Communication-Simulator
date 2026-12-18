@@ -5,6 +5,7 @@ import { catalogueDocument, catalogueReasons, fileBytes, withCatalogues } from '
 import { matches } from './checkpoints.ts';
 import { type Fields, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
+import { systemManager } from './control.ts';
 import { type Transfer, transfers } from './ftp.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, ConnectorFault, InventoryChange, Project, Scenario } from './project.ts';
@@ -51,7 +52,8 @@ export interface LogEntry {
 export interface Party {
   id: string;
   name: string;
-  role: 'Client' | 'Payload Manager';
+  /** A System Manager is on the vehicle, on the Clients' side of the Connector. */
+  role: 'Client' | 'Payload Manager' | 'System Manager';
   /** Its MAVLink endpoint (identity and outgoing sequence). */
   tx: any;
   start(io: Io): void;
@@ -105,6 +107,7 @@ export function run(declared: Project, scenario: Scenario): Result {
   const parties: Party[] = [
     ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
     ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
+    ...(project.operatorControl ? [systemManager(project.operatorControl)] : []),
   ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
@@ -185,16 +188,17 @@ export function run(declared: Project, scenario: Scenario): Result {
       const frame = encode(party.tx, name, fields);
       const others = parties.filter((p) => p !== party);
       // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
-      if (!drone) return carry(party.id, frame, name, rule, others, party.role === 'Client' ? 'uplink' : 'downlink');
+      const managerSide = party.role === 'Payload Manager';
+      if (!drone) return carry(party.id, frame, name, rule, others, managerSide ? 'downlink' : 'uplink');
       // With a Router each party has its own link to it; a Payload Manager's is the Connector.
-      carry(party.id, frame, name, rule, [], party.role === 'Client' ? undefined : 'downlink', () => {
+      carry(party.id, frame, name, rule, [], managerSide ? 'downlink' : undefined, () => {
         const { to, rule: why, lost } = drone.forward(frame, party.id, parties.map((p) => p.id));
         if (lost) return log.push({ sentMs: now, receivedMs: now, from: ROUTER, to: [], name, fields: display(parse(frame)), frame, rule: why, beliefs: beliefs(), lost });
         const onward = others.filter((p) => to.includes(p.id));
         // shortcut: one transmission to the Payload Managers and one to the Clients, so the links on a side share a queue; queue each link by itself if their load ever differs enough to show.
-        const managers = onward.filter((p) => p.role !== 'Client');
+        const managers = onward.filter((p) => p.role === 'Payload Manager');
         if (managers.length) carry(ROUTER, frame, name, why, managers, 'uplink');
-        if (managers.length < onward.length) carry(ROUTER, frame, name, why, onward.filter((p) => p.role === 'Client'));
+        if (managers.length < onward.length) carry(ROUTER, frame, name, why, onward.filter((p) => p.role !== 'Payload Manager'));
       });
     },
   });
@@ -228,11 +232,12 @@ export function run(declared: Project, scenario: Scenario): Result {
     tiers: tiers(project),
     catalogues,
     transfers: transfers(shown, speedAt),
-    // One column per party: each Client, the Router, then each Payload Manager beside its Device.
+    // One column per party: each Client, the Router, the system manager, then each Payload Manager beside its Device.
     parties: [
       ...parties.filter((p) => p.role === 'Client').map(({ id, name, role }) => ({ id, name, role })),
       ...(drone ? [{ id: ROUTER, name: 'Router', role: 'Router' as const }] : []),
-      ...parties.filter((p) => p.role !== 'Client').flatMap(({ id, name, role }) => [{ id, name, role }, { id: `${id}-device`, name: 'Device', role: 'Device' as const }]),
+      ...parties.filter((p) => p.role === 'System Manager').map(({ id, name, role }) => ({ id, name, role })),
+      ...parties.filter((p) => p.role === 'Payload Manager').flatMap(({ id, name, role }) => [{ id, name, role }, { id: `${id}-device`, name: 'Device', role: 'Device' as const }]),
     ],
     log: shown,
     endMs: scenario.untilMs,
