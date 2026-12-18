@@ -6,7 +6,7 @@
   "payloadManagers": [
     {
       "id": "manager-a",
-      "name": "Payload Manager 1/1",
+      "name": "Manager 1/1",
       "systemId": 1,
       "componentId": 1,
       "payloads": [
@@ -28,7 +28,7 @@
     },
     {
       "id": "manager-b",
-      "name": "Payload Manager 1/191",
+      "name": "Manager 1/191",
       "systemId": 1,
       "componentId": 191,
       "payloads": [

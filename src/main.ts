@@ -1,9 +1,11 @@
 import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json';
 import { check } from './checkpoints.ts';
-import { type LogEntry, type Result, landedStateAt, run } from './engine.ts';
+import { type LogEntry, type Result, landedStateAt, routerOf, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
-import type { ClientAction, ConnectorFault, Project, Scenario } from './project.ts';
+import type { ClientAction, ConnectorFault, Presets, Project, Scenario } from './project.ts';
+import { ROUTER } from './router.ts';
+import presets from '../presets.json';
 import { DEFAULT_BPS } from './engine.ts';
 import type { Rule } from './rules.ts';
 import { projectForm } from './editor.ts';
@@ -100,6 +102,7 @@ function start(s: Scenario, at = 0) {
     return $('requirements').replaceChildren(el('p', { textContent: `The simulator failed on this Project: ${e}` }));
   }
   checks = check(result, scenario.checkpoints);
+  showRouter();
   $('scenario-about').replaceChildren(
     ...(scenario.description ? [scenario.description, ' '] : []),
     ...(scenario.rule ? [el('a', { href: scenario.rule, textContent: 'Specification sequence' })] : []),
@@ -177,9 +180,36 @@ const FAULTS: [string, (manager: string, payloadId: number) => Record<string, un
 const faultSelect = $('fault') as HTMLSelectElement;
 faultSelect.replaceChildren(...FAULTS.map(([label], i) => el('option', { value: String(i), textContent: label })));
 $('apply-fault').onclick = () => {
-  const m = project.payloadManagers[0];
+  const m = project.payloadManagers[0]; // shortcut: a restart or hot-swap is of the first Payload Manager; let the visitor pick once Projects with several are common
   inject(FAULTS[+faultSelect.value][1](m.id, m.payloads[0].payloadId));
 };
+
+// Router presets are data (presets.json): picking one writes its Router settings into the Project.
+const ROUTERS = (presets as Presets).routers;
+const routerSelect = $('router') as HTMLSelectElement;
+/** The preset the run's Router was taken from, when its settings are still that preset's. */
+const routerPreset = () => {
+  const r = routerOf(project, scenario);
+  return ROUTERS.find((p) => p.id === r?.preset && p.router.behaviour === r.behaviour);
+};
+routerSelect.onchange = () => {
+  const preset = ROUTERS.find((p) => p.id === routerSelect.value);
+  if (preset) project.router = { ...preset.router, preset: preset.id };
+  else delete project.router;
+  editProject();
+};
+/** Shows the run's Router: none, a preset (its provenance on hover), or settings that are no preset's. */
+function showRouter() {
+  const r = routerOf(project, scenario);
+  const preset = routerPreset();
+  routerSelect.replaceChildren(
+    el('option', { value: '', textContent: 'None: direct Connector' }),
+    ...ROUTERS.map((p) => el('option', { value: p.id, textContent: p.name })),
+    ...(r && !preset ? [el('option', { value: 'custom', textContent: `Custom: ${r.behaviour.replace(/-/g, ' ')}` })] : []),
+  );
+  routerSelect.value = preset?.id ?? (r ? 'custom' : '');
+  routerSelect.title = preset?.provenance ?? '';
+}
 
 /** The link speed at the playhead. */
 const linkAt = (ms: number) =>
@@ -305,9 +335,10 @@ function render() {
   for (const [k, v] of Object.entries(e.fields)) table.append(el('tr', {}, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', { textContent: String(v) }))));
   $('detail').replaceChildren(
     el('h3', { textContent: e.to.length ? `${e.name}: ${e.from} → ${e.to.join(', ')}` : e.name }),
-    el('p', { textContent: e.lost ? `Sent at ${(e.sentMs / 1000).toFixed(3)} s, and lost on the Connector: ${e.lost}.` : `Sent at ${(e.sentMs / 1000).toFixed(3)} s, received at ${(e.receivedMs / 1000).toFixed(3)} s.` }),
+    el('p', { textContent: e.lost && e.from === ROUTER ? `Reached the Router at ${(e.sentMs / 1000).toFixed(3)} s and went no further: ${e.lost}.` : e.lost ? `Sent at ${(e.sentMs / 1000).toFixed(3)} s, and lost on the Connector: ${e.lost}.` : `Sent at ${(e.sentMs / 1000).toFixed(3)} s, received at ${(e.receivedMs / 1000).toFixed(3)} s.` }),
     el('p', {}, 'Rule: ', e.rule.text, ' ', el('a', { href: e.rule.href, textContent: 'Read the rule' })),
     ...(e.rule.reading ? [el('div', { role: 'note' }, el('strong', { textContent: 'Simulator’s reading. ' }), e.rule.reading)] : []),
+    ...(e.from === ROUTER && routerPreset() ? [el('p', { textContent: `Router preset: ${routerPreset()!.name}. ${routerPreset()!.provenance}` })] : []),
     el('h4', { textContent: 'Decoded fields' }), table,
     ...(e.frame.length ? [
       el('h4', { textContent: `Frame bytes (${e.frame.length}, MAVLink 2, unsigned)` }),
@@ -331,6 +362,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
     const body: Node[] = [el('h3', { textContent: c.name })];
     if (!managers.some(([, m]) => Object.keys(m.functions).length)) body.push(el('p', { textContent: 'No function discovered yet.' }));
     for (const [key, m] of managers) {
+      const manager = project.payloadManagers.find((pm) => `${pm.systemId}/${pm.componentId}` === key)?.id;
       body.push(el('p', {}, `Time basis for manager ${key}: `, el('span', { className: `fresh ${m.time === 'no usable basis' ? 'missing' : 'current'}` }, m.time),
         m.time === 'no usable basis' ? '. Its reports are of unknown age, and only a stop can be stamped.' : ''));
       if (m.noReturnPath) {
@@ -340,7 +372,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
           m.noReturnPath.offers.length ? 'Last reported not safe; choose whether to stop each: ' : 'No function was last reported not safe.',
           ...m.noReturnPath.offers.map((o) => {
             const [payloadId, functionId] = o.function.split('/').map(Number);
-            return el('button', { type: 'button', textContent: `${o.operation === 'DISARM' ? 'Disarm' : 'Deactivate'} function ${o.function} (instance ${o.instanceEpoch})`, onclick: () => operate({ client: c.id, operation: `PAYLOAD_OPERATION_${o.operation}`, payloadId, functionId }) });
+            return el('button', { type: 'button', textContent: `${o.operation === 'DISARM' ? 'Disarm' : 'Deactivate'} function ${o.function} (instance ${o.instanceEpoch})`, onclick: () => operate({ client: c.id, manager, operation: `PAYLOAD_OPERATION_${o.operation}`, payloadId, functionId }) });
           })));
       }
       for (const [payloadId, epoch] of Object.entries(m.pendingEpochs ?? {})) {
@@ -364,8 +396,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
         // Without a supported manifest a Client sends only stops, so never the disarm or deactivate of a protective function, and no query.
         const offered = limited && f.capabilityFlags.includes('PROTECTIVE') ? [] : f.capabilityFlags.split(' | ');
         const buttons = offered.map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
-          .map(([op, verb]) => el('button', { type: 'button', textContent: removes(op) ? `${verb} (removes a protection, not a stop)` : verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
-        const stream = (intervalUs?: number) => () => operate({ client: c.id, command: intervalUs === undefined
+          .map(([op, verb]) => el('button', { type: 'button', textContent: removes(op) ? `${verb} (removes a protection, not a stop)` : verb, onclick: () => operate({ client: c.id, manager, operation: op, payloadId, functionId }) }));
+        const stream = (intervalUs?: number) => () => operate({ client: c.id, manager, command: intervalUs === undefined
           ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
           : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
         if (!limited) buttons.push(
