@@ -155,7 +155,7 @@ function managerRequirements(m: PayloadManagerDecl, project: Project): Requireme
 
   add('Processing order', 'Steps 1 to 3: ignore a request for another component, one whose requester IDs differ from its packet source, and one with requester or session_id 0, with no status.', RULES.processingOrder, 'GP: PAYLOAD_OPERATION_REQUEST, classified and checked');
   add('Processing order', 'Step 4: answer a repeat under a recorded key from its record; TEMPORARILY_REJECTED when the requester’s share of records is full.', RULES.repeat);
-  add('Processing order', 'Step 5: DENIED for a requester that is not authorised, and NOT_IN_CONTROL where operator control does not let it request the operation. Authentication (step 2) and authorisation are the TDP’s to define.', RULES.notInControl);
+  add('Processing order', `Step 5: DENIED for a requester that is not authorised${m.authorisedSystems ? ` (here every system but ${m.authorisedSystems.join(', ')})` : ''}, and NOT_IN_CONTROL where operator control does not let it request the operation. Authentication (step 2) and authorisation are the TDP’s to define.`, RULES.notInControl);
   add('Processing order', 'Steps 6 to 12: reject a malformed request, an unknown target, a stale instance_epoch, an expired request, a stale descriptor, an operation not advertised, and invalid profile input, each with its result.', RULES.processingOrder);
   add('Processing order', 'Step 13: reject WRONG_STATE, UNAVAILABLE, FAULT or INHIBITED when the function’s condition prevents the operation.', RULES.lifecycle);
   add('Processing order', 'Stops: carried out without a record when there is no room, never rejected NOT_IN_CONTROL, acting on the current instance unless the payload is known replaced since the epoch named, rejected EXPIRED only when their lifetime has demonstrably ended, and never rejected at step 13.', RULES.stop);
@@ -169,8 +169,11 @@ function managerRequirements(m: PayloadManagerDecl, project: Project): Requireme
   add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with the selectors and results of the Command Results table.', { text: 'How to Implement the Payload Manager Interface', href: IMPLEMENT }, 'GP: MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with');
   if (project.operatorControl) {
     add('Messages to handle', 'CONTROL_STATUS from its own system’s system manager, keeping the latest until a newer one replaces it, to reject requests from other systems with NOT_IN_CONTROL. Build with the development.xml the release pins: CONTROL_STATUS is not in common.xml.', RULES.systemControl, 'GP: CONTROL_STATUS, where the system uses');
-    add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, if it supports control of its own component: grant or refuse it, then publish its own CONTROL_STATUS without the system manager flag. Optional.', RULES.controlGranted);
-    sent.push('CONTROL_STATUS');
+    if (m.ownControl === false) add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, answered UNSUPPORTED: it does not support control of its own component, so only the system manager’s control applies.', RULES.controlGranted);
+    else {
+      add('Messages to handle', 'MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to it, as it supports control of its own component (optional): grant it, or refuse it and ask the station in control, then publish its own CONTROL_STATUS without the system manager flag.', RULES.controlGranted);
+      sent.push('CONTROL_STATUS', 'COMMAND_LONG');
+    }
   }
   if (!catalogue) {
     add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered UNSUPPORTED: there is no catalogue to point to.', RULES.unsupported);
