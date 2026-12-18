@@ -1,0 +1,184 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Gripper",
+  "description": "A Catalogue Payload Manager presenting payload 30, a cargo gripper operated through its capability profile, the dialect's example gripper profile: grip takes the grip force as typed input and returns the force achieved, and is cancellable within 1000 ms; release takes no input and cannot be cancelled. Both activate the function, which reports ACTIVATING while one runs.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 30,
+          "label": "Gripper",
+          "category": "PAYLOAD_CATEGORY_DELIVERY",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Jaws",
+              "type": "PAYLOAD_FUNCTION_TYPE_CARGO_GRIPPER",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
+              "capabilityFlags": [],
+              "profiles": [
+                {
+                  "profileSchemaVersion": 1,
+                  "profileId": "com.example.gripper.basic",
+                  "profileVersion": 2,
+                  "name": "Basic gripper",
+                  "description": "Grip/release action pair with the grip force carried as typed action input.",
+                  "properties": [
+                    {
+                      "propertyId": 1,
+                      "propertyKey": "grip_force_n",
+                      "name": "Grip force",
+                      "description": "Force applied by the most recently completed grip. Read-only: it reports the last achieved_force_n, and does not accept a separate write ahead of a grip.",
+                      "valueType": "number",
+                      "units": "N",
+                      "minimum": 5,
+                      "maximum": 150,
+                      "readable": true,
+                      "writable": false,
+                      "bindings": [
+                        {
+                          "bindingId": 1,
+                          "bindingKey": "grip-force-read",
+                          "service": "payload-operation",
+                          "interfaceVersion": "1",
+                          "role": "read",
+                          "requestMessage": "PAYLOAD_OPERATION_REQUEST",
+                          "responseMessage": "PAYLOAD_OPERATION_STATUS",
+                          "correlation": "request_id/session_id/requester identity; property_id identifies grip_force_n, binding_id this read binding"
+                        }
+                      ]
+                    }
+                  ],
+                  "actions": [
+                    {
+                      "actionId": 1,
+                      "actionKey": "grip",
+                      "name": "Grip",
+                      "description": "Closes the gripper at the requested grip_force_n and reports the achieved force. The intended force is validated and applied together with execution, so no concurrent write from another client can change it in between.",
+                      "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                          "grip_force_n": {
+                            "type": "number",
+                            "title": "Grip force",
+                            "units": "N",
+                            "minimum": 5,
+                            "maximum": 150
+                          }
+                        },
+                        "required": [
+                          "grip_force_n"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "resultSchema": {
+                        "type": "object",
+                        "properties": {
+                          "achieved_force_n": {
+                            "type": "number"
+                          },
+                          "closed": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "achieved_force_n",
+                          "closed"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "reporting": "progress-and-ack",
+                      "lifecycleEffect": "activate",
+                      "cancellable": true,
+                      "cancelResponseMsec": 1000,
+                      "bindings": [
+                        {
+                          "bindingId": 2,
+                          "bindingKey": "grip-action",
+                          "service": "payload-operation",
+                          "interfaceVersion": "1",
+                          "role": "request",
+                          "requestMessage": "PAYLOAD_OPERATION_REQUEST",
+                          "responseMessage": "PAYLOAD_OPERATION_STATUS",
+                          "correlation": "request_id/session_id/requester identity; action_id identifies grip, binding_id this binding"
+                        }
+                      ]
+                    },
+                    {
+                      "actionId": 2,
+                      "actionKey": "release",
+                      "name": "Release",
+                      "description": "Opens the gripper.",
+                      "reporting": "progress-and-ack",
+                      "lifecycleEffect": "activate",
+                      "cancellable": false,
+                      "bindings": [
+                        {
+                          "bindingId": 3,
+                          "bindingKey": "release-action",
+                          "service": "payload-operation",
+                          "interfaceVersion": "1",
+                          "role": "request",
+                          "requestMessage": "PAYLOAD_OPERATION_REQUEST",
+                          "responseMessage": "PAYLOAD_OPERATION_STATUS",
+                          "correlation": "request_id/session_id/requester identity"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "id": "gcs",
+      "name": "Client",
+      "systemId": 255,
+      "componentId": 190
+    }
+  ],
+  "connector": {
+    "kind": "direct"
+  },
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 30,
+      "functionId": 1,
+      "actions": [
+        {
+          "actionId": 1,
+          "durationMs": 1500,
+          "outcome": "succeeds",
+          "progressPct": 40,
+          "result": {
+            "achieved_force_n": 79,
+            "closed": true
+          }
+        },
+        {
+          "actionId": 2,
+          "durationMs": 1500,
+          "outcome": "succeeds",
+          "progressPct": 30
+        }
+      ],
+      "properties": [
+        {
+          "propertyId": 1,
+          "value": 79
+        }
+      ]
+    }
+  ]
+}

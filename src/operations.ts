@@ -123,7 +123,8 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
       if (unit === 'spent') units!.remaining = Math.max(0, units!.remaining - 1);
       if (unit === 'unknown') units!.known = false;
       if (result === 'succeeds') {
-        setState(outcome(op.operation, traits, fn.state, spent()), 'REQUEST', requesterOf(op));
+        // A write, or an action whose lifecycleEffect is none, moves no lifecycle state.
+        if (op.operation !== 'PROFILE') setState(outcome(op.operation, traits, fn.state, spent()), 'REQUEST', requesterOf(op));
         const t = op.profile;
         if (t?.property) values.set(t.property.propertyId, t.input); // a write
         const result = t?.action && behaviour?.actions?.find((a) => a.actionId === t.action.actionId)?.result;

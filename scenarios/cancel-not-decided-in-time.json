@@ -1,0 +1,23 @@
+{
+  "name": "Cancel Not Decided in Time",
+  "description": "The specification's Cancel Not Decided in Time: pay out is cancellable within 500 ms, but the winch controller needs two seconds to decide whether its brake can hold the load. At the bound the Payload Manager answers CANCEL_REFUSED; when the controller then stops the winch, CANCELLING and CANCELLED follow, and the Client applies them whatever cancel_time_usec they carry.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancel-not-decided-in-time",
+  "example": "winch",
+  "untilMs": 9000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 40, "functionId": 1, "profile": { "action": 1, "input": { "length_m": 12 } } },
+    { "atMs": 5500, "client": "gcs", "cancel": 3 }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager passes pay out to the Device", "message": { "name": "Device interface: Pay out {\"length_m\":12}", "from": "manager" } },
+    { "label": "Payload Manager reports request 3 EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING", "result": "PAYLOAD_OPERATION_RESULT_UNKNOWN" } } },
+    { "label": "Client cancels at T1", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3, "request_time_usec": "5485397" } } },
+    { "label": "Payload Manager asks the Device to stop", "message": { "name": "Device interface: stop", "from": "manager" } },
+    { "label": "No decision within cancelResponseMsec 500: EXECUTING, CANCEL_REFUSED with T1 (5485397), exactly at the bound", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING", "result": "PAYLOAD_OPERATION_RESULT_CANCEL_REFUSED", "cancel_time_usec": "5485397" } } },
+    { "label": "Client applies the refusal", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "EXECUTING", "cancel": "CANCEL_REFUSED" } } } } } },
+    { "label": "The winch starts stopping, 2 s after the cancel", "message": { "name": "Device interface: stopping", "from": "manager-device" } },
+    { "label": "Payload Manager reports CANCELLING with T1", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLING", "cancel_time_usec": "5485397" } } },
+    { "label": "Payload Manager reports CANCELLED, CANCELLED with T1", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_CANCELLED", "cancel_time_usec": "5485397" } } },
+    { "label": "Client applies both", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "CANCELLED", "result": "CANCELLED", "cancel": "CANCELLED" } } } } } }
+  ]
+}

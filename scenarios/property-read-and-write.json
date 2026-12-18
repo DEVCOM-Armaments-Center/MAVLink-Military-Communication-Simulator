@@ -1,0 +1,23 @@
+{
+  "name": "Property Read and Write",
+  "description": "The specification's Property Read and Write: the linear actuator's holding force is read with no input, then written. A value outside the property's range is rejected before the Device is contacted. Request IDs are the Client's own.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#property-read-and-write",
+  "example": "linear-actuator",
+  "untilMs": 7000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "read": 2 } },
+    { "atMs": 5500, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "write": 2, "input": 250 } },
+    { "atMs": 6000, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "write": 2, "input": 120 } }
+  ],
+  "checkpoints": [
+    { "label": "Client reads the holding force: property 2, read binding 3, no input", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_PROFILE", "profile_version": 1, "property_id": 2, "binding_id": 3, "input_len": 0 } } },
+    { "label": "Payload Manager reads it from the Device", "message": { "name": "Device interface: read Holding force", "from": "manager" } },
+    { "label": "Payload Manager answers COMPLETED, SUCCESS with output 50", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "output_len": 2, "output": "50" } } },
+    { "label": "Client writes 250 through write binding 4", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 4, "property_id": 2, "binding_id": 4, "input_len": 3, "input": "250" } } },
+    { "label": "Payload Manager rejects it INVALID_INPUT: above the 200 N maximum", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_INVALID_INPUT" } } },
+    { "label": "Client writes 120", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 5, "property_id": 2, "binding_id": 4, "input_len": 3, "input": "120" } } },
+    { "label": "Payload Manager sets it on the Device; the rejected write never reached it", "message": { "name": "Device interface: write Holding force 120", "from": "manager" } },
+    { "label": "Payload Manager answers COMPLETED, SUCCESS with no output", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "output_len": 0 } } },
+    { "label": "A write changes no lifecycle state, so no PAYLOAD_STATE follows", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" }, "absent": true } }
+  ]
+}
