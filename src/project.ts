@@ -27,23 +27,47 @@ export interface DeviceBehaviour {
   events?: DeviceEvent[];
   /** The units behind a SINGLE or MULTIPLE function. A SINGLE function always has one; a MULTIPLE function with none declared has one. */
   resource?: { capacity: number; events?: ResourceEvent[] };
+  /** The Device's inhibition sources change. Every listed inhibition starts CLEAR. */
+  inhibitions?: InhibitionEvent[];
+  /** The Device's readings. Every listed measurement starts NOT_AVAILABLE. */
+  measurements?: MeasurementEvent[];
+  /** The Payload Manager loses its link to this function's Device: it has nothing new to report of it. */
+  linkLostAtMs?: number;
+}
+
+export interface InhibitionEvent {
+  atMs: number;
+  inhibitId: number;
+  inhibitState: string; // PAYLOAD_INHIBIT_STATE entry name
+  inhibitReason?: string; // PAYLOAD_INHIBIT_REASON entry name
+  measurementId?: number;
+  measurementRole?: string; // PAYLOAD_INHIBIT_MEASUREMENT_ROLE entry name
+}
+
+export interface MeasurementEvent {
+  atMs: number;
+  measurementId: number;
+  value?: number;
+  measurementValidity?: string; // PAYLOAD_MEASUREMENT_VALIDITY entry name, VALID when absent
+  health?: string; // PAYLOAD_HEALTH entry name, NOMINAL when absent
 }
 export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
 /** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
 export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
-/** The function changes state without a request, at a virtual time. */
+/** The function changes state, or its health changes, without a request, at a virtual time. */
 export interface DeviceEvent {
   atMs: number;
-  activationState: string; // PAYLOAD_ACTIVATION_STATE entry name
-  changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+  activationState?: string; // PAYLOAD_ACTIVATION_STATE entry name
+  changeSource?: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+  health?: string; // PAYLOAD_HEALTH entry name
 }
 
 /** The Device's units change without a request, at a virtual time. */
 export interface ResourceEvent {
   atMs: number;
   change: 'unit-spent' | 'replenished';
-  changeSource: DeviceEvent['changeSource'];
+  changeSource: NonNullable<DeviceEvent['changeSource']>;
 }
 
 /** A Payload Manager described by its runtime declarations; with a catalogue, a Catalogue Payload Manager. */

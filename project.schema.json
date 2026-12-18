@@ -112,6 +112,7 @@
         }
       }
     },
+    "health": { "enum": ["PAYLOAD_HEALTH_NOMINAL", "PAYLOAD_HEALTH_DEGRADED", "PAYLOAD_HEALTH_FAULT", "PAYLOAD_HEALTH_UNKNOWN"] },
     "genericOperation": {
       "enum": ["PAYLOAD_OPERATION_ARM", "PAYLOAD_OPERATION_DISARM", "PAYLOAD_OPERATION_ACTIVATE", "PAYLOAD_OPERATION_DEACTIVATE", "PAYLOAD_OPERATION_RESET", "PAYLOAD_OPERATION_RUN_SELF_TEST"]
     },
@@ -162,19 +163,56 @@
             }
           }
         },
+        "inhibitions": {
+          "type": "array",
+          "description": "The Device's inhibition sources change, at virtual times. Every inhibition the catalogue lists for the function starts CLEAR.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "inhibitId", "inhibitState"],
+            "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
+              "inhibitId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "An inhibitId the catalogue lists for the function." },
+              "inhibitState": { "enum": ["PAYLOAD_INHIBIT_STATE_ACTIVE", "PAYLOAD_INHIBIT_STATE_CLEAR", "PAYLOAD_INHIBIT_STATE_UNKNOWN", "PAYLOAD_INHIBIT_STATE_FAULT"] },
+              "inhibitReason": { "enum": ["PAYLOAD_INHIBIT_REASON_UNKNOWN", "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK", "PAYLOAD_INHIBIT_REASON_HEALTH", "PAYLOAD_INHIBIT_REASON_RESOURCE", "PAYLOAD_INHIBIT_REASON_ENVIRONMENT", "PAYLOAD_INHIBIT_REASON_COMMUNICATION", "PAYLOAD_INHIBIT_REASON_EXTERNAL_PERMISSION", "PAYLOAD_INHIBIT_REASON_LOCKOUT"] },
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurement of the same function that the inhibition links." },
+              "measurementRole": { "enum": ["PAYLOAD_INHIBIT_MEASUREMENT_ROLE_EVIDENCE", "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"], "description": "Required with measurementId." }
+            },
+            "dependentRequired": { "measurementId": ["measurementRole"], "measurementRole": ["measurementId"] }
+          }
+        },
+        "measurements": {
+          "type": "array",
+          "description": "The Device's readings, at virtual times. Every measurement the catalogue lists for the function starts NOT_AVAILABLE. A new value alone is reported only on request or schedule.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "measurementId"],
+            "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the reading." },
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurementId the catalogue lists for the function." },
+              "value": { "type": "number", "description": "In the canonical unit of the measurement's kind." },
+              "measurementValidity": { "enum": ["PAYLOAD_MEASUREMENT_VALIDITY_VALID", "PAYLOAD_MEASUREMENT_VALIDITY_INVALID", "PAYLOAD_MEASUREMENT_VALIDITY_NOT_AVAILABLE", "PAYLOAD_MEASUREMENT_VALIDITY_OUT_OF_RANGE", "PAYLOAD_MEASUREMENT_VALIDITY_UNKNOWN"], "default": "PAYLOAD_MEASUREMENT_VALIDITY_VALID" },
+              "health": { "$ref": "#/$defs/health", "default": "PAYLOAD_HEALTH_NOMINAL", "description": "Health of the sensor or measurement source." }
+            }
+          }
+        },
+        "linkLostAtMs": { "type": "integer", "minimum": 0, "description": "Virtual time at which the Payload Manager loses its link to this function's Device. It then has nothing new to observe, so it sends no new report of the function." },
         "events": {
           "type": "array",
           "items": {
             "type": "object",
-            "description": "The function changes state without a request.",
-            "required": ["atMs", "activationState", "changeSource"],
+            "description": "The function changes state, or its health changes, without a request.",
+            "required": ["atMs"],
+            "anyOf": [{ "required": ["activationState", "changeSource"] }, { "required": ["health"] }],
             "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
               "activationState": {
                 "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
               },
-              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] }
+              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
+              "health": { "$ref": "#/$defs/health", "description": "The function's health from this time, reported in PAYLOAD_STATE." }
             }
           }
         }

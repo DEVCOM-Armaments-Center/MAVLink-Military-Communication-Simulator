@@ -1,0 +1,289 @@
+{
+  "name": "Arming Lockout Countdown",
+  "description": "The specification's Arming Lockout Countdown sequence. The hook release cannot be armed until a lockout after launch has passed: inhibition 5 is ACTIVE with reason LOCKOUT, and links measurement 3 with the role REMAINING_UNTIL_CLEAR, so the Client shows that measurement as a countdown while the operator streams it every 250 ms. An ARM sent during the lockout is rejected INHIBITED. When the countdown reaches 0 the inhibition is still ACTIVE, so nothing is clear; only the CLEAR report that follows clears it, and a new ARM is then accepted. The Client's request IDs 3 and 6 (its lease polls take 4 and 5) stand for the diagram's 60 and 61, and the Device's readings come every 5 s.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#arming-lockout-countdown",
+  "example": "cargo-winch",
+  "untilMs": 23500,
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 10,
+      "functionId": 2,
+      "inhibitions": [
+        {
+          "atMs": 0,
+          "inhibitId": 5,
+          "inhibitState": "PAYLOAD_INHIBIT_STATE_ACTIVE",
+          "inhibitReason": "PAYLOAD_INHIBIT_REASON_LOCKOUT",
+          "measurementId": 3,
+          "measurementRole": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"
+        },
+        {
+          "atMs": 21500,
+          "inhibitId": 5,
+          "inhibitState": "PAYLOAD_INHIBIT_STATE_CLEAR"
+        }
+      ],
+      "measurements": [
+        {
+          "atMs": 1000,
+          "measurementId": 3,
+          "value": 20
+        },
+        {
+          "atMs": 6000,
+          "measurementId": 3,
+          "value": 15
+        },
+        {
+          "atMs": 11000,
+          "measurementId": 3,
+          "value": 10
+        },
+        {
+          "atMs": 16000,
+          "measurementId": 3,
+          "value": 5
+        },
+        {
+          "atMs": 21000,
+          "measurementId": 3,
+          "value": 0
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "atMs": 1000,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_SET_MESSAGE_INTERVAL",
+        "message": "PAYLOAD_MEASUREMENT",
+        "intervalUs": 250000,
+        "payloadId": 10,
+        "functionId": 2,
+        "recordId": 3
+      }
+    },
+    {
+      "atMs": 2500,
+      "client": "gcs",
+      "operation": "PAYLOAD_OPERATION_ARM",
+      "payloadId": 10,
+      "functionId": 2
+    },
+    {
+      "atMs": 22500,
+      "client": "gcs",
+      "operation": "PAYLOAD_OPERATION_ARM",
+      "payloadId": 10,
+      "functionId": 2
+    }
+  ],
+  "checkpoints": [
+    {
+      "label": "PAYLOAD_INHIBIT(inhibit_id=5, ACTIVE, reason=LOCKOUT, measurement_id=3, measurement_role=REMAINING_UNTIL_CLEAR)",
+      "message": {
+        "name": "PAYLOAD_INHIBIT",
+        "from": "manager",
+        "fields": {
+          "payload_id": 10,
+          "function_id": 2,
+          "inhibit_id": 5,
+          "inhibit_state": "PAYLOAD_INHIBIT_STATE_ACTIVE",
+          "inhibit_reason": "PAYLOAD_INHIBIT_REASON_LOCKOUT",
+          "measurement_id": 3,
+          "measurement_role": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"
+        }
+      }
+    },
+    {
+      "label": "Measurement 3 streams on its schedule: MAV_CMD_SET_MESSAGE_INTERVAL(PAYLOAD_MEASUREMENT, 250 ms, payload 10, function 2, measurement 3)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53104 (PAYLOAD_MEASUREMENT)",
+          "param2": 250000,
+          "param3": 10,
+          "param4": 2,
+          "param5": 3
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=3, DURATION_REMAINING_S, value=20)",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "measurement_id": 3,
+          "measurement_kind": "PAYLOAD_MEASUREMENT_KIND_DURATION_REMAINING_S",
+          "measurement_validity": "PAYLOAD_MEASUREMENT_VALIDITY_VALID",
+          "value": 20
+        }
+      }
+    },
+    {
+      "label": "Client shows a countdown of 20 s on the ACTIVE inhibition",
+      "belief": {
+        "client": "gcs",
+        "expect": {
+          "1/25": {
+            "functions": {
+              "10/2": {
+                "inhibitions": {
+                  "allClear": false,
+                  "records": {
+                    "5": {
+                      "state": "ACTIVE",
+                      "reason": "LOCKOUT",
+                      "countdown": 20
+                    }
+                  }
+                },
+                "measurements": {
+                  "3": {
+                    "value": 20,
+                    "freshness": "current"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_OPERATION_REQUEST(request=3, ARM)",
+      "message": {
+        "name": "PAYLOAD_OPERATION_REQUEST",
+        "from": "gcs",
+        "fields": {
+          "request_id": 3,
+          "operation": "PAYLOAD_OPERATION_ARM"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_OPERATION_STATUS(request=3, REJECTED, INHIBITED)",
+      "message": {
+        "name": "PAYLOAD_OPERATION_STATUS",
+        "from": "manager",
+        "fields": {
+          "request_id": 3,
+          "stage": "PAYLOAD_OPERATION_STAGE_REJECTED",
+          "result": "PAYLOAD_OPERATION_RESULT_INHIBITED"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=3, DURATION_REMAINING_S, value=0)",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "measurement_id": 3,
+          "value": 0
+        }
+      }
+    },
+    {
+      "label": "The countdown has ended, but the inhibition is still ACTIVE: not all expected records report clear",
+      "belief": {
+        "client": "gcs",
+        "expect": {
+          "1/25": {
+            "functions": {
+              "10/2": {
+                "inhibitions": {
+                  "allClear": false,
+                  "records": {
+                    "5": {
+                      "state": "ACTIVE",
+                      "freshness": "current",
+                      "countdown": 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "Device interface: lockout ended",
+      "message": {
+        "name": "Device interface: inhibition 5 clear",
+        "from": "manager-device"
+      }
+    },
+    {
+      "label": "PAYLOAD_INHIBIT(inhibit_id=5, CLEAR)",
+      "message": {
+        "name": "PAYLOAD_INHIBIT",
+        "from": "manager",
+        "fields": {
+          "inhibit_id": 5,
+          "inhibit_state": "PAYLOAD_INHIBIT_STATE_CLEAR"
+        }
+      }
+    },
+    {
+      "label": "Only the current CLEAR report clears it",
+      "belief": {
+        "client": "gcs",
+        "expect": {
+          "1/25": {
+            "functions": {
+              "10/2": {
+                "inhibitions": {
+                  "allClear": true,
+                  "records": {
+                    "5": {
+                      "state": "CLEAR"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_OPERATION_REQUEST(request=6, ARM)",
+      "message": {
+        "name": "PAYLOAD_OPERATION_REQUEST",
+        "from": "gcs",
+        "fields": {
+          "request_id": 6,
+          "operation": "PAYLOAD_OPERATION_ARM"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_OPERATION_STATUS(request=6, ACCEPTED)",
+      "message": {
+        "name": "PAYLOAD_OPERATION_STATUS",
+        "from": "manager",
+        "fields": {
+          "request_id": 6,
+          "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED"
+        }
+      }
+    }
+  ]
+}
