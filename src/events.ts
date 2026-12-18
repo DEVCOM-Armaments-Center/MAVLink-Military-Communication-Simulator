@@ -2,10 +2,8 @@
 // events metadata file (libevents format) that defines them, and the EVENT arguments that carry them.
 // GP #events; PM #event-bindings; https://mavlink.io/en/services/events.html
 import type { FunctionDecl, PayloadDecl, PayloadManagerDecl } from './project.ts';
-import type { Rule } from './rules.ts';
+import { GP, PM, type Rule } from './rules.ts';
 
-const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
-const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
 
 export const EVENTS_TYPE = 4; // COMP_METADATA_TYPE_EVENTS
 export const EVENTS_PATH = '/component_metadata/events.json';

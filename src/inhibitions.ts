@@ -6,10 +6,8 @@ import type { Reading } from './clock.ts';
 import type { Fields } from './codec.ts';
 import { freshness, type Report } from './beliefs.ts';
 import type { Operation } from './lifecycle.ts';
-import type { Rule } from './rules.ts';
+import { GP, PM, type Rule } from './rules.ts';
 
-const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
-const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
 
 const NUMBERS =
   'The simulator’s numbers: the specification lets the Payload Manager choose each report’s validity. Here a PAYLOAD_INHIBIT is valid for 10 s and renewed every 5 s, ' +
