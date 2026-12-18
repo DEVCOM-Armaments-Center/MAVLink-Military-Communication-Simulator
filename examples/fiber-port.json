@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Fiber port",
-  "description": "A Catalogue Payload Manager presenting payload 20, a fiber port whose function only reports: it advertises no operation and stays INACTIVE. Its capability profile declares one read-only property, endpoint, the IP address and port the fiber link is reached at. Profile properties need a catalogue, which references the profile; the Client downloads both over MAVLink FTP and verifies the profile before it reads the property. MAVLink defines no communications-gateway service. The simulator's reading: the port keeps activation pattern UNKNOWN, although the dialect advises CONTINUOUS for a gateway, because it takes no activation and a CONTINUOUS function must advertise DEACTIVATE.",
+  "description": "A Catalogue Payload Manager presents payload 20, a fiber port. Its Function only reports. The Function advertises no operation and stays INACTIVE. Its capability profile declares one read-only property, endpoint. This property is the IP address and port of the fiber link. A profile property is possible only with a catalogue that references the profile. The Client downloads the catalogue and the profile over MAVLink FTP. It verifies the profile before it reads the property. MAVLink defines no communications-gateway service. Simulator interpretation: The dialect advises CONTINUOUS for a gateway. But the port keeps activation pattern UNKNOWN, because it accepts no activation. A CONTINUOUS Function must advertise DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

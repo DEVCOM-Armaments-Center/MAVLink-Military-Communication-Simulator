@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Laser pointer, two Clients",
-  "description": "A Runtime-only Payload Manager presenting a laser pointer: a beam that is armed before it is switched on, and a pulse that fires once per activation. A ground station and the second ground station share the Connector, each with its own MAVLink identity. MAVLink defines no standard laser-pointer service, so the generic operations are the service here. The pulse is INDEFINITE, a discrete activation that can be repeated, although the dialect advises CONTINUOUS for a laser pointer: the simulator keeps it to show a repeatable discrete activation.",
+  "description": "A Runtime-only Payload Manager presents a laser pointer with a beam and a pulse. The beam is armed before it switches on. The pulse operates one time for each activation. A ground station and the second ground station share the Connector. Each station has its own MAVLink identity. MAVLink defines no standard laser-pointer service. Thus the generic operations are the service in this Example. The pulse is INDEFINITE, a discrete activation that can be repeated. The dialect advises CONTINUOUS for a laser pointer. But the simulator keeps INDEFINITE to show a repeatable discrete activation.",
   "payloadManagers": [
     {
       "id": "manager",

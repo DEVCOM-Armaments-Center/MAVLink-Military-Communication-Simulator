@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Store safe-and-arm device",
-  "description": "A Runtime-only Payload Manager presenting payload 50, a store behind an electronic safe-and-arm device (ESAD), controlled with generic operations only. Its function is ELECTRONIC_SAFE_AND_ARM, SINGLE, in a SAFETY_SYSTEM payload, and advertises ARM and DISARM, so a Client can make the store safe from PAYLOAD_INFO alone. Out of scope here: the esad binding, ESAD_ARMING, ESAD_STATE, ESAD_CONFIG, MAV_CMD_MAVLINK_M_STORE_SAFE and every other store message. In a real store the Payload Manager carries out the generic DISARM with ESAD_ARMING, and arming goes through ESAD_ARMING. The simulator's reading: here the Device takes the generic ARM and DISARM directly, to show the generic path.",
+  "description": "A Runtime-only Payload Manager presents payload 50, a store behind an electronic safe-and-arm device (ESAD). The Clients control it only with generic operations. Its Function is ELECTRONIC_SAFE_AND_ARM, SINGLE, in a SAFETY_SYSTEM payload. The Function advertises ARM and DISARM. Thus a Client can make the store safe from PAYLOAD_INFO alone. This Example does not include: the esad binding, ESAD_ARMING, ESAD_STATE, ESAD_CONFIG, MAV_CMD_MAVLINK_M_STORE_SAFE and all other store messages. In a real store, the Payload Manager does the generic DISARM with ESAD_ARMING. The store is armed only through ESAD_ARMING. Simulator interpretation: The Device receives the generic ARM and DISARM directly. This shows the generic path.",
   "payloadManagers": [
     {
       "id": "manager",

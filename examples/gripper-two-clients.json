@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Gripper, two Clients",
-  "description": "The gripper of its own Example with two Clients on the Connector, Client A and Client B, each with its own MAVLink identity. A real gripper binds MAV_CMD_DO_GRIPPER as the gripper service; here it is operated through its profile.",
+  "description": "The gripper of the Gripper Example, with two Clients on the Connector: Client A and Client B. Each Client has its own MAVLink identity. A real gripper binds MAV_CMD_DO_GRIPPER as the gripper service. In this Example, the Clients operate the gripper through its profile.",
   "payloadManagers": [
     {
       "id": "manager",

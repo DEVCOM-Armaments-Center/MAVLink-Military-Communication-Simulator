@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Gripper",
-  "description": "A Catalogue Payload Manager presenting payload 30, a cargo gripper operated through its capability profile, the dialect's example gripper profile: grip takes the grip force as typed input and returns the force achieved, and is cancellable within 1000 ms; release takes no input and cannot be cancelled. Both activate the function, which reports ACTIVATING while one runs. A real gripper binds MAV_CMD_DO_GRIPPER as the gripper service; here it is operated through its profile. A grip can be stopped while it runs, so the function advertises DEACTIVATE.",
+  "description": "A Catalogue Payload Manager presents payload 30, a cargo gripper. The Client operates it through its capability profile, the example gripper profile of the dialect. The grip action uses the grip force as typed input and returns the achieved force. The grip action is cancellable within 1000 ms. The release action uses no input and is not cancellable. Each action activates the Function. While an action runs, the Function reports ACTIVATING. A real gripper binds MAV_CMD_DO_GRIPPER as the gripper service. In this Example, the Client operates the gripper through its profile. A Client can stop a grip while it runs. Thus the Function advertises DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

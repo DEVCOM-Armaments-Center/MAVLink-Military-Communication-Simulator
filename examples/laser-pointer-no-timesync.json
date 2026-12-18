@@ -1,8 +1,8 @@
 {
   "$schema": "../project.schema.json",
   "version": 2,
-  "name": "Laser pointer, Client without TIMESYNC",
-  "description": "The laser pointer's beam behind a Payload Manager with a monotonic clock only, and a Client that runs no TIMESYNC exchanges, so that it has no usable time basis. MAVLink defines no standard laser-pointer service, so the generic operations are the service here.",
+  "name": "Laser pointer, a Client without TIMESYNC",
+  "description": "The beam of the laser pointer, behind a Payload Manager with only a monotonic clock. The Client runs no TIMESYNC exchanges. Thus the Client has no usable time basis. MAVLink defines no standard laser-pointer service. Thus the generic operations are the service in this Example.",
   "payloadManagers": [
     {
       "id": "manager",

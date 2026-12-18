@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Linear actuator, operator control",
-  "description": "The linear actuator of its own Example on a vehicle that uses the operator control protocol of development.xml. The autopilot, the system manager, names the ground station (system 255) as the GCS in control. The second ground station (system 254) is not in control, and a companion computer is a component of the vehicle's own system (1), so it is never refused for control. The ground stations reach the payload through the drone, a Router built with the dialect, as a field set-up does.",
+  "description": "The linear actuator of the Linear actuator Example, on a vehicle that uses the operator control protocol of development.xml. The autopilot is the system manager. It names the ground station (system 255) as the GCS in control. The second ground station (system 254) is not in control. A companion computer is a component of system 1, the system of the vehicle. Thus the Payload Manager never refuses it for control. The ground stations reach the payload through the drone, a Router built with the dialect, as in a field set-up.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -331,7 +331,7 @@
         "constraints": [
           {
             "constraintKey": "dual-actuator-exclusive-motion",
-            "description": "Both actuators share one drive: only one moves at a time.",
+            "description": "Both actuators share one drive. Only one actuator moves at a time.",
             "kind": "mutually-exclusive-actions",
             "members": [
               {

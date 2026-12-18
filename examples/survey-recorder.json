@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Survey recorder",
-  "description": "A Catalogue Payload Manager presenting payload 12, a survey recorder with the dialect's example recorder profile: start recording takes the channel and a duration of at most 3600 s, and returns the file it records to. The recorder is CONTINUOUS, as the dialect advises for a recording session, and advertises DEACTIVATE. MAVLink defines no general recording-control service; Log Transfer or MAVLink FTP retrieves the recordings.",
+  "description": "A Catalogue Payload Manager presents payload 12, a survey recorder with the example recorder profile of the dialect. The start recording action uses the channel and a duration of at most 3600 s. It returns the file that it records to. The recorder is CONTINUOUS, as the dialect advises for a record session. It advertises DEACTIVATE. MAVLink defines no general service to control a recorder. Log Transfer or MAVLink FTP retrieves the recorded files.",
   "payloadManagers": [
     {
       "id": "manager",

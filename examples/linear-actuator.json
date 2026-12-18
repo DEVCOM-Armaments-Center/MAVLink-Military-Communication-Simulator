@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Linear actuator",
-  "description": "A Catalogue Payload Manager presenting payload 13, two actuators that share one drive, each with the dialect's example linear actuator profile: its position is read-only, its holding force can be read and written within 0 to 200 N, and move to position is a cancellable action with typed input and result. The catalogue constraint dual-actuator-exclusive-motion names both moves, so one is refused UNAVAILABLE while the other runs. No standard type fits, so the functions are PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED, and the catalogue names their private definition with privateTypeKey com.example.linear-actuator. A move can be stopped while it runs, so each axis advertises DEACTIVATE. MAVLink defines no standard actuator service for this.",
+  "description": "A Catalogue Payload Manager presents payload 13, two actuators that share one drive. Each actuator has the example linear actuator profile of the dialect. Its position is read-only. Its holding force can be read and written within 0 to 200 N. Move to position is a cancellable action with typed input and result. The catalogue constraint dual-actuator-exclusive-motion names both moves. Thus the Payload Manager answers UNAVAILABLE to one move while the other runs. No standard type is applicable. Thus the Functions are PAYLOAD_FUNCTION_TYPE_VENDOR_DEFINED, and the catalogue names their private definition with privateTypeKey com.example.linear-actuator. A Client can stop a move while it runs. Thus each axis advertises DEACTIVATE. MAVLink defines no standard actuator service for this.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -331,7 +331,7 @@
         "constraints": [
           {
             "constraintKey": "dual-actuator-exclusive-motion",
-            "description": "Both actuators share one drive: only one moves at a time.",
+            "description": "Both actuators share one drive. Only one actuator moves at a time.",
             "kind": "mutually-exclusive-actions",
             "members": [
               {

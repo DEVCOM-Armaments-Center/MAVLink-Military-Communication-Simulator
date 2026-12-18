@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Searchlight",
-  "description": "A Catalogue Payload Manager presenting payload 10, a searchlight whose lamp can overheat. The lamp advertises INHIBIT and MEASUREMENT, so the manager publishes a catalogue listing its over-temperature inhibition and its temperature reading, and runs a MAVLink FTP server for it. A real illuminator binds the MAVLink Illuminator Protocol; here the lamp and strobe are switched with the generic ACTIVATE and DEACTIVATE.",
+  "description": "A Catalogue Payload Manager presents payload 10, a searchlight with a lamp that can become too hot. The lamp advertises INHIBIT and MEASUREMENT. Thus the manager publishes a catalogue that lists the over-temperature inhibition and the temperature measurement of the lamp. The manager also runs a MAVLink FTP server for the catalogue. A real illuminator binds the MAVLink Illuminator Protocol. In this Example, the Client switches the lamp and the strobe with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

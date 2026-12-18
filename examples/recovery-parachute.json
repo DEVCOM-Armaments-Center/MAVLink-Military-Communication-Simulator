@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Recovery parachute",
-  "description": "A Runtime-only Payload Manager presenting a recovery parachute: a protective function that may release by itself. Disarming it removes a protection, so it is not a stop. A real parachute binds MAV_CMD_DO_PARACHUTE as the parachute service, which enables, disables and releases it, and reports inhibitions. The simulator has neither: the generic ARM here is its illustration, not how a parachute is armed, and the function advertises no INHIBIT.",
+  "description": "A Runtime-only Payload Manager presents a recovery parachute. The parachute is a protective Function that can release without a request. A disarm removes a protection. Thus a disarm is not a stop. A real parachute binds MAV_CMD_DO_PARACHUTE as the parachute service. This service enables, disables and releases the parachute, and reports inhibitions. The simulator does not have the service or the inhibitions. The generic ARM in this Example only shows the principle. A real parachute is not armed in this way. The Function advertises no INHIBIT.",
   "payloadManagers": [
     {
       "id": "manager",

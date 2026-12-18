@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Flashlight, a Client without dialect support",
-  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A ground station supports the Payload Manager's release of the dialect; the second ground station does not, so it can only watch the light's activation state and stop it. A real illuminator binds the MAVLink Illuminator Protocol; here the light is switched with the generic ACTIVATE and DEACTIVATE.",
+  "description": "A Runtime-only Payload Manager presents one light that switches on and off. A ground station supports the release of the dialect that the Payload Manager uses. The second ground station does not. Thus the second ground station can only monitor the activation state of the light and stop the light. A real illuminator binds the MAVLink Illuminator Protocol. In this Example, the Clients switch the light on and off with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

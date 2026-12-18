@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Cargo winch",
-  "description": "A Catalogue Payload Manager presenting payload 10, a cargo winch. Its motor and its hook release advertise INHIBIT and MEASUREMENT, so the catalogue lists each one's inhibitions, with the operations they prevent, and its measurements. The hook release cannot be armed until a lockout after launch has passed. A real winch binds MAV_CMD_DO_WINCH and reports WINCH_STATUS; a hook release that is an addressable gripper binds MAV_CMD_DO_GRIPPER. Here both are operated with the generic operations.",
+  "description": "A Catalogue Payload Manager presents payload 10, a cargo winch. The motor and the hook release advertise INHIBIT and MEASUREMENT. Thus the catalogue lists the inhibitions and the measurements of each Function, and the operations that each inhibition prevents. A Client cannot arm the hook release until a lockout time after launch ends. A real winch binds MAV_CMD_DO_WINCH and reports WINCH_STATUS. A hook release that is an addressable gripper binds MAV_CMD_DO_GRIPPER. In this Example, the Clients use the generic operations for both.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -52,29 +52,29 @@
                 "functionId": 1,
                 "descriptorRevision": 1,
                 "label": "Winch motor",
-                "description": "The motor that winds the cargo line in and out, run continuously.",
+                "description": "The motor that moves the cargo line in and out. It operates continuously.",
                 "serviceBindings": [{ "service": "payload-inhibit" }, { "service": "payload-measurement" }],
                 "inhibitions": [
-                  { "inhibitId": 4, "label": "Motor over-temperature", "description": "The motor is too hot to run; it clears once the motor cools.", "prevents": ["activate"] },
-                  { "inhibitId": 9, "label": "Safety cover open", "description": "The winch's safety cover is open, so the motor cannot run until it is closed.", "prevents": ["activate"] }
+                  { "inhibitId": 4, "label": "Motor over-temperature", "description": "The motor is too hot to operate. This inhibition clears when the motor becomes cool.", "prevents": ["activate"] },
+                  { "inhibitId": 9, "label": "Safety cover open", "description": "The safety cover of the winch is open. The motor cannot operate until the cover is closed.", "prevents": ["activate"] }
                 ],
                 "measurements": [
-                  { "measurementId": 1, "measurementKind": 1, "label": "Motor temperature", "description": "Temperature of the winch motor's windings, at the sensor in the motor housing." }
+                  { "measurementId": 1, "measurementKind": 1, "label": "Motor temperature", "description": "The temperature of the motor windings, at the sensor in the motor housing." }
                 ]
               },
               {
                 "functionId": 2,
                 "descriptorRevision": 1,
                 "label": "Hook release",
-                "description": "The hook that releases the cargo once armed; it releases once.",
+                "description": "The hook that releases the cargo after it is armed. It releases one time.",
                 "serviceBindings": [{ "service": "payload-inhibit" }, { "service": "payload-measurement" }],
                 "inhibitions": [
-                  { "inhibitId": 5, "label": "Launch lockout", "description": "The hook cannot be armed until a set time after launch has passed.", "prevents": ["arm"] }
+                  { "inhibitId": 5, "label": "Launch lockout", "description": "A Client cannot arm the hook until a set time after launch ends.", "prevents": ["arm"] }
                 ],
                 "measurements": [
-                  { "measurementId": 1, "measurementKind": 1, "label": "Release actuator temperature", "description": "Temperature of the hook's release actuator." },
-                  { "measurementId": 2, "measurementKind": 2, "label": "Release actuator supply", "description": "Voltage of the release actuator's supply rail, at its connector." },
-                  { "measurementId": 3, "measurementKind": 12, "label": "Lockout time remaining", "description": "Time left before the launch lockout is expected to clear." }
+                  { "measurementId": 1, "measurementKind": 1, "label": "Release actuator temperature", "description": "The temperature of the release actuator of the hook." },
+                  { "measurementId": 2, "measurementKind": 2, "label": "Release actuator supply", "description": "The voltage of the supply rail of the release actuator, at its connector." },
+                  { "measurementId": 3, "measurementKind": 12, "label": "Lockout time remaining", "description": "The time until the launch lockout is expected to clear." }
                 ]
               }
             ]

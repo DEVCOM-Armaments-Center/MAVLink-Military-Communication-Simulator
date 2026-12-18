@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "First-aid dropper",
-  "description": "A Runtime-only Payload Manager presenting a dropper that carries two first-aid kits, armed before each release, and one marker that is dropped once. PAYLOAD_RESOURCE counts what is left. MAVLink defines no dedicated dispensing or cargo-release service; a release built as an addressable gripper would bind MAV_CMD_DO_GRIPPER.",
+  "description": "A Runtime-only Payload Manager presents a dropper that carries two first-aid kits and one marker. The kits are armed before each release. The marker is dropped one time. PAYLOAD_RESOURCE counts the items that remain. MAVLink defines no special service for a dispenser or a cargo release. If a release is an addressable gripper, it binds MAV_CMD_DO_GRIPPER.",
   "payloadManagers": [
     {
       "id": "manager",

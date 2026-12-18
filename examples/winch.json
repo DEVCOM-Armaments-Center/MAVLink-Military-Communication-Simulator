@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Winch",
-  "description": "A Catalogue Payload Manager presenting payload 40, a cargo winch whose pay out action is declared cancellable within 500 ms, although its controller can take longer to decide whether the brake can hold the load. A real winch binds MAV_CMD_DO_WINCH and reports WINCH_STATUS; here pay out is a profile action. The drum is CONTINUOUS, as the dialect advises for a winch, so it advertises DEACTIVATE. The simulator's reading: a completed pay out leaves the drum ACTIVE until DEACTIVATE stops it.",
+  "description": "A Catalogue Payload Manager presents payload 40, a cargo winch. Its pay out action is declared cancellable within 500 ms. But the controller can use more time to find if the brake can hold the load. A real winch binds MAV_CMD_DO_WINCH and reports WINCH_STATUS. In this Example, pay out is a profile action. The drum is CONTINUOUS, as the dialect advises for a winch. Thus it advertises DEACTIVATE. Simulator interpretation: After a pay out completes, the drum stays ACTIVE until DEACTIVATE stops it.",
   "payloadManagers": [
     {
       "id": "manager",

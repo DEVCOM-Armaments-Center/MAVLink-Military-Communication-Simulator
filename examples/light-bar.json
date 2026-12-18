@@ -1,8 +1,8 @@
 {
   "$schema": "../project.schema.json",
   "version": 2,
-  "name": "Light Bar",
-  "description": "A Runtime-only Payload Manager presenting payload 10, a light bar with two lamps that are switched on and off independently. Its two functions show how stream rules over one payload overlap. A real illuminator binds the MAVLink Illuminator Protocol; here each lamp is switched with the generic ACTIVATE and DEACTIVATE.",
+  "name": "Light bar",
+  "description": "A Runtime-only Payload Manager presents payload 10, a light bar with two lamps. Each lamp switches on and off separately. The two Functions show how stream rules for one payload overlap. A real illuminator binds the MAVLink Illuminator Protocol. In this Example, the Client switches each lamp with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -12,19 +12,19 @@
       "payloads": [
         {
           "payloadId": 10,
-          "label": "Light Bar",
+          "label": "Light bar",
           "category": "PAYLOAD_CATEGORY_EFFECTOR",
           "functions": [
             {
               "functionId": 1,
-              "label": "Left Lamp",
+              "label": "Left lamp",
               "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
               "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
             },
             {
               "functionId": 2,
-              "label": "Right Lamp",
+              "label": "Right lamp",
               "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
               "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
               "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"]
