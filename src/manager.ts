@@ -17,6 +17,7 @@ import { streams } from './streams.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
+const UINT32_MAX = 0xffffffff;
 /** PAYLOAD_STATE validity, and its renewal at intervals of at most half of it, as GP's Non-Safe State Kept Current draws them. */
 export const VALID_MS = 3000;
 export const RENEW_MS = 1000;
@@ -69,6 +70,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
     ops: undefined as unknown as ReturnType<typeof functionOperations>,
     seq: 0, generation: 0, renewUntil: -1, kept: false,
+    resourceSeq: 0,
   })));
   type Fn = (typeof functions)[number];
   const find = (payloadId: number, functionId: number) => functions.find(({ p, f }) => p.payloadId === payloadId && f.functionId === functionId);
@@ -105,6 +107,19 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     else if (fn.kept || io.now < fn.renewUntil) fn.renewUntil = io.now + 3 * VALID_MS;
     fn.kept = kept;
     reportState(fn, RULES.stateChange);
+  };
+
+  /** One new PAYLOAD_RESOURCE observation. It is not renewed as PAYLOAD_STATE is: without a stream rule it goes stale. */
+  const reportResource = (fn: Fn, rule: Rule) => {
+    const u = fn.ops.units;
+    if (!u || !fn.traits.flags.has('RESOURCE')) return;
+    io.send('PAYLOAD_RESOURCE', {
+      ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.resourceSeq, valid_for_msec: VALID_MS,
+      time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, replenishment_epoch: u.epoch,
+      remaining_count: u.known ? u.remaining : UINT32_MAX, capacity: u.capacity,
+      payload_id: fn.p.payloadId, function_id: fn.f.functionId, resource_id: fn.f.functionId, ...ids,
+      resource_state: !u.known ? 'UNKNOWN' : u.remaining ? 'AVAILABLE' : 'EXHAUSTED',
+    }, rule);
   };
 
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
@@ -165,12 +180,14 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const ops = functionOperations(fn.traits, fn.behaviour, io.after, {
       status: (op, e) => fn.ops === ops && status(fn, op, e),
       changed: () => fn.ops === ops && changed(fn),
+      unitsChanged: () => fn.ops === ops && reportResource(fn, RULES.resourceChange),
       device: (name, operation, fromDevice) => fn.ops === ops
         && io.device(name, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, operation }, RULES.device, fromDevice),
     }, state);
     fn.ops = ops;
     fn.generation++; // ends the renewals of the one before
     fn.seq = 0;
+    fn.resourceSeq = 0;
     fn.kept = keptCurrent(ops.fn.state, fn.traits);
     fn.renewUntil = fn.kept ? Infinity : -1;
   };
@@ -185,9 +202,10 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     records.clear();
     for (const p of decl.payloads) epochs.set(p.payloadId, ++lastEpoch);
     for (const fn of functions) {
-      const { health } = fn.ops.fn;
+      const { fn: { health }, units } = fn.ops;
       connect(fn, fn.ops.resting());
       fn.ops.fn.health = health;
+      if (units) Object.assign(fn.ops.units!, units); // the units are the Device's, and outlast the reporting process
     }
     queries.discard(); // a restart may discard rules; this one always does
     Object.assign(clk, managerClock(decl.clock, io.now)); // a monotonic clock starts again; everything holding clk sees it
@@ -221,7 +239,10 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const queries = streams({
     now: () => io.now,
     bitsPerSecond: () => io.bitsPerSecond,
-    functions: () => functions.map(({ p, f }) => ({ payloadId: p.payloadId, functionId: f.functionId })),
+    // The resource_id of a function that reports a resource is its function_id (RULES.resourceQuery's reading).
+    functions: () => functions.map(({ p, f, ops, traits }) => ({
+      payloadId: p.payloadId, functionId: f.functionId, ...(ops.units && traits.flags.has('RESOURCE') ? { resourceId: f.functionId } : {}),
+    })),
     after: (ms, action) => io.after(ms, action),
     ack: (result, rule) => {
       const { srcSystem, srcComponent } = asked._header;
@@ -231,6 +252,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       const fn = target && find(target.payloadId, target.functionId)!;
       if (message === 'PAYLOAD_STATE') return reportState(fn!, rule);
       if (message === 'PAYLOAD_INFO') return payloadInfo(fn!, rule);
+      if (message === 'PAYLOAD_RESOURCE') return reportResource(fn!, rule);
       const { srcSystem, srcComponent } = asked._header;
       catalogueStatus(rule, correlation && {
         ...correlation, requester_system_id: srcSystem, requester_component_id: srcComponent, target_system: srcSystem, target_component: srcComponent,
@@ -254,6 +276,12 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
             const state = short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State;
             io.device(`Device interface: ${state.toLowerCase()}`, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, change_source: ev.changeSource }, RULES.device, true);
             fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource));
+          });
+        }
+        for (const ev of fn.behaviour?.resource?.events ?? []) {
+          io.after(ev.atMs, () => {
+            io.device(`Device interface: ${ev.change}`, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, change_source: ev.changeSource }, RULES.device, true);
+            fn.ops.unitsEvent(ev.change, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource));
           });
         }
       }

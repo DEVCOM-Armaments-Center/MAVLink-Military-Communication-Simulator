@@ -23,16 +23,27 @@ export interface DeviceBehaviour {
   payloadId: number;
   functionId: number;
   /** Keyed by PAYLOAD_OPERATION entry name. An operation not listed takes 500 ms and succeeds. */
-  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome }>;
+  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome; unit?: UnitFate }>;
   events?: DeviceEvent[];
+  /** The units behind a SINGLE or MULTIPLE function. A SINGLE function always has one; a MULTIPLE function with none declared has one. */
+  resource?: { capacity: number; events?: ResourceEvent[] };
 }
 export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
+/** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
+export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
 /** The function changes state without a request, at a virtual time. */
 export interface DeviceEvent {
   atMs: number;
   activationState: string; // PAYLOAD_ACTIVATION_STATE entry name
   changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+}
+
+/** The Device's units change without a request, at a virtual time. */
+export interface ResourceEvent {
+  atMs: number;
+  change: 'unit-spent' | 'replenished';
+  changeSource: DeviceEvent['changeSource'];
 }
 
 /** A Payload Manager described by its runtime declarations: a Runtime-only Payload Manager. */

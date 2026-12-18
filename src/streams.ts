@@ -29,10 +29,11 @@ const MAX_CORRELATION = 16777215;
 const FRAME_OVERHEAD = 12;
 
 /** Reports a Runtime-only Payload Manager can query and stream, and what one record of each is. */
-export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_CATALOGUE_STATUS';
-const REPORTS: Report[] = ['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_CATALOGUE_STATUS'];
+export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_RESOURCE' | 'PAYLOAD_CATALOGUE_STATUS';
+const REPORTS: Report[] = ['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_RESOURCE', 'PAYLOAD_CATALOGUE_STATUS'];
 
-export interface Target { payloadId: number; functionId: number }
+/** `resourceId`: set for a function that reports a resource; PAYLOAD_RESOURCE has one record for each. */
+export interface Target { payloadId: number; functionId: number; resourceId?: number }
 
 export interface StreamHost {
   now(): number;
@@ -48,7 +49,8 @@ export interface StreamHost {
 
 interface StreamRule {
   message: Report;
-  selectors: [number, number];
+  /** payload_id and function_id, and for PAYLOAD_RESOURCE its record selector, resource_id. */
+  selectors: number[];
   intervalMs: number;
   installed: number;
   suspended: boolean;
@@ -69,10 +71,12 @@ export function streams(host: StreamHost) {
   let generation = 0;
 
   const budget = () => (host.bitsPerSecond() / BITS_PER_BYTE) * BUDGET_SHARE; // bytes/s
-  const matches = ([p, f]: [number, number], t: Target) => (!p || p === t.payloadId) && (!f || f === t.functionId);
+  const matches = ([p, f, r]: number[], t: Target) => (!p || p === t.payloadId) && (!f || f === t.functionId) && (!r || r === t.resourceId);
+  /** The functions that have a record of a report: for PAYLOAD_RESOURCE, those with a resource. */
+  const inventory = (message: Report) => host.functions().filter((t) => message !== 'PAYLOAD_RESOURCE' || t.resourceId);
   /** Each record a report covers, keyed, with the rules that match it. */
   const records = (message: Report, active: StreamRule[]) =>
-    (message === 'PAYLOAD_CATALOGUE_STATUS' ? [undefined] : host.functions()).map((t) => ({
+    (message === 'PAYLOAD_CATALOGUE_STATUS' ? [undefined] : inventory(message)).map((t) => ({
       key: `${message}:${t ? `${t.payloadId}/${t.functionId}` : 'manager'}`, target: t,
       intervalMs: Math.min(...active.filter((r) => r.message === message && (!t || matches(r.selectors, t))).map((r) => r.intervalMs)),
     }));
@@ -80,7 +84,7 @@ export function streams(host: StreamHost) {
   const load = (active: StreamRule[]) =>
     REPORTS.reduce((sum, m) => sum + records(m, active).reduce((s, r) => s + (isFinite(r.intervalMs) ? maxFrameBytes(m) * 1000 / r.intervalMs : 0), 0), 0);
   const active = () => rules.filter((r) => !r.suspended);
-  const same = (a: StreamRule, message: Report, s: [number, number]) => a.message === message && a.selectors[0] === s[0] && a.selectors[1] === s[1];
+  const same = (a: StreamRule, message: Report, s: number[]) => a.message === message && a.selectors.join() === s.join();
   const describe = (r: StreamRule) => `${r.message.slice(8)} ${r.selectors.map((s) => s || '*').join('/')} ${r.intervalMs}ms`;
 
   /** Starts, changes or stops each record's schedule to match the active rules. */
@@ -132,7 +136,7 @@ export function streams(host: StreamHost) {
       if (!query && m.command !== mavlink20.MAV_CMD_SET_MESSAGE_INTERVAL) return host.ack(UNSUPPORTED, RULES.unsupported);
       const message = mavlink20.map[m.param1] && (new mavlink20.map[m.param1].type()._name as Report);
       if (!REPORTS.includes(message)) {
-        // shortcut: PAYLOAD_RESOURCE is unsupported until ticket 09 simulates resources; INHIBIT and MEASUREMENT need a catalogue.
+        // PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need a catalogue.
         return Number.isInteger(m.param1) ? host.ack(UNSUPPORTED, RULES.unsupported) : host.ack(DENIED, STREAM_RULES.denied);
       }
       const whole = (v: number, max: number) => Number.isInteger(v) && v >= 0 && v <= max;
@@ -145,13 +149,16 @@ export function streams(host: StreamHost) {
       const valid = catalogue
         ? s1 === 0 && s2 === 0 && (query ? whole(s3, MAX_CORRELATION) && s3 > 0 && whole(u1, MAX_CORRELATION) && u1 > 0 && u2 === 0 : s3 === 0 && u1 === 0)
         // A nonzero function_id needs a nonzero payload_id (the XML); the results table names no row for it, so the simulator reads it as out of range.
-        : whole(s1, MAX_SELECTOR) && whole(s2, MAX_SELECTOR) && !(s2 && !s1) && s3 === 0 && u1 === 0 && u2 === 0;
+        // PAYLOAD_RESOURCE alone has a record selector, resource_id, which needs both of the others.
+        : whole(s1, MAX_SELECTOR) && whole(s2, MAX_SELECTOR) && !(s2 && !s1) && u1 === 0 && u2 === 0
+          && (message === 'PAYLOAD_RESOURCE' ? whole(s3, MAX_SELECTOR) && !(s3 && !s2) : s3 === 0);
       const interval = m.param2;
       if (!valid || m.param7 !== 0 || (!query && !(Number.isInteger(interval) && interval >= -1))) return host.ack(DENIED, STREAM_RULES.denied);
 
-      const selectors: [number, number] = [s1, s2];
+      const selectors = message === 'PAYLOAD_RESOURCE' ? [s1, s2, s3] : [s1, s2];
       const fns = host.functions();
-      const named = (!s1 || fns.some((t) => t.payloadId === s1)) && (!s2 || fns.some((t) => t.payloadId === s1 && t.functionId === s2));
+      const named = (!s1 || fns.some((t) => t.payloadId === s1)) && (!s2 || fns.some((t) => t.payloadId === s1 && t.functionId === s2))
+        && (!s3 || catalogue || fns.some((t) => t.payloadId === s1 && t.functionId === s2 && t.resourceId === s3));
       if (!catalogue && !named && (query || interval !== -1)) return host.ack(FAILED, STREAM_RULES.failed);
       if (query) {
         if (catalogue) {
@@ -159,13 +166,13 @@ export function streams(host: StreamHost) {
           host.ack(ACCEPTED, RULES.accepted);
           return host.report(message, undefined, RULES.catalogueStatus, { request_id: s3, session_id: u1 });
         }
-        const targets = fns.filter((t) => matches(selectors, t));
+        const targets = inventory(message).filter((t) => matches(selectors, t));
         const spare = budget() - load(active());
         const finish = Math.max(host.now(), repliesUntil) + (targets.length * maxFrameBytes(message) * 1000) / spare;
         if (targets.length && (spare <= 0 || finish > host.now() + REPLY_WINDOW_MS)) return host.ack(TEMPORARILY_REJECTED, STREAM_RULES.overBudget);
         if (targets.length) repliesUntil = finish;
         host.ack(ACCEPTED, RULES.accepted);
-        for (const t of targets) host.report(message, t, message === 'PAYLOAD_INFO' ? RULES.payloadInfo : RULES.stateQuery);
+        for (const t of targets) host.report(message, t, message === 'PAYLOAD_INFO' ? RULES.payloadInfo : message === 'PAYLOAD_RESOURCE' ? RULES.resourceQuery : RULES.stateQuery);
         return;
       }
 

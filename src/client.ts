@@ -1,6 +1,6 @@
 // The Client's fixed protocol behaviour: discovery, the operator's requests, and its belief
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
-import { type Report, type StateBelief, freshness, observe, view } from './beliefs.ts';
+import { type Report, type StateBelief, freshness, observe, observeResource, resourceView, view } from './beliefs.ts';
 import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
@@ -41,6 +41,8 @@ export interface FunctionBelief {
   capabilityFlags: string;
   /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
   state?: ReturnType<typeof view | typeof frozen>;
+  /** PAYLOAD_RESOURCE as the Client shows it, for a function that advertises RESOURCE. */
+  resource?: ReturnType<typeof resourceView>;
 }
 
 // What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
@@ -76,6 +78,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
+  const resources: Record<string, Fields> = {}; // the newest PAYLOAD_RESOURCE, keyed alike
   const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
@@ -171,6 +174,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const f = b.functions[fk];
       const report = held.get(`${key}/${fk}`);
       held.delete(`${key}/${fk}`);
+      delete resources[`${key}/${fk}`]; // the new instance's units are rediscovered with it
       // A report kept in view outlasts the change; the newest held report of the new instance starts the new view.
       if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traits(f));
       delete b.functions[fk];
@@ -274,9 +278,13 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
         : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
-        const state = view(states[`${key}/${fk}`] ?? {}, (r) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch));
+        const now = (r: Report) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch);
+        const state = view(states[`${key}/${fk}`] ?? {}, now);
         if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
-        return [fk, { ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) } }];
+        return [fk, {
+          ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
+        }];
       })),
       ...noReturnPath(key, b, nowMs),
       ...pendingOf(key),
@@ -369,6 +377,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
           capabilityFlags: f.capability_flags as string,
         };
         if (isNew) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_STATE, [m.payload_id, m.function_id]);
+        if (isNew && m.capability_flags & mavlink20.PAYLOAD_CAPABILITY_FLAGS_RESOURCE) request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_RESOURCE, [m.payload_id, m.function_id]);
+      } else if (m._name === 'PAYLOAD_RESOURCE') {
+        const k = `${key}/${m.payload_id}/${m.function_id}`;
+        if (known.functions[`${m.payload_id}/${m.function_id}`] && epoch(io, key, from, m, false) === 'use') resources[k] = observeResource(resources[k], named(m));
       } else if (m._name === 'PAYLOAD_STATE') {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];

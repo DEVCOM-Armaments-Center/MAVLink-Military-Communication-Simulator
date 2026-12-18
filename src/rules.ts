@@ -15,6 +15,10 @@ const RUNTIME_ONLY =
   'with UNSUPPORTED and sends PAYLOAD_CATALOGUE_STATUS with state UNAVAILABLE, its real definition manifest digest, ' +
   'zero catalogue revision and CRC, and unknown payload and function counts.';
 
+const RESOURCE_ID =
+  'The simulator’s reading of a point the specification does not settle: without metadata nothing assigns resource_id. ' +
+  'A Runtime-only Payload Manager here gives each function’s resource its function_id, a stable nonzero value.';
+
 const CLOCK_NUMBERS =
   'The specification gives examples here, not values. The simulator’s own numbers: a Client repeats the exchange every 10 s, ' +
   'holds an estimate for 60 s, and allows 100 ppm of drift between the two clocks; a Payload Manager tolerates 1 s of clock error.';
@@ -42,6 +46,8 @@ export const RULES = {
   repeat: { text: 'A repeat under a recorded key is never executed again: it is answered from the record.', href: `${GP}#repeated-requests-and-records` },
   lifecycle: { text: 'Each generic operation is accepted only in the states its lifecycle precondition lists; one already in the state it leads to completes with SUCCESS.', href: `${GP}#lifecycle-preconditions` },
   stop: { text: 'A stop is never refused because of the function’s condition, is always attempted on the device, and completes once the function is in the state it asks for.', href: `${GP}#stops` },
+  resourceQuery: { text: 'An accepted query is answered with one PAYLOAD_RESOURCE for every matching current resource.', href: `${GP}#querying-and-streaming-reports`, reading: RESOURCE_ID },
+  resourceChange: { text: 'One unit is one future activation. A unit leaves the count once it cannot be used again, however the operation ended, and only a new replenishment_epoch replenishes the resource.', href: `${GP}#operations`, reading: RESOURCE_ID },
   protective: { text: 'A disarm or deactivate of a protective function removes a protection, so it is not a stop: it gets none of a stop’s exceptions, is refused at step 13 only while the function is busy, a constraint excludes it or an ACTIVE inhibition prevents it, and one of a spent function completes only from the device’s answer.', href: `${GP}#lifecycle-preconditions` },
   preempted: { text: 'An operation that a stop, or another change of the function’s state, ends reports CANCELLED with PREEMPTED and names the cause.', href: `${GP}#stops` },
   device: { text: 'The device interface behind the Payload Manager is not defined by the protocol; the simulator shows the commands it passes and the answers and changes it receives.', href: `${GP}#payload-manager-payloads-and-functions` },

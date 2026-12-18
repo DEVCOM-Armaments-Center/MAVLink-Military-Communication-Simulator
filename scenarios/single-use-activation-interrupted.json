@@ -1,0 +1,26 @@
+{
+  "name": "Single-Use Activation Interrupted",
+  "description": "The Device faults while it releases the marker, and the marker is unusable. The status, the state and the resource are separate observations: the request ends FAILED, the function has nothing left to do and reports COMPLETED with its fault, and the resource is EXHAUSTED. Only a new replenishment epoch replenishes it, and the function then leaves COMPLETED.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#single-use-activation-interrupted",
+  "example": "first-aid-dropper",
+  "untilMs": 6000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 }
+  ],
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 1, "functionId": 1, "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 400, "outcome": "faults", "unit": "spent" } }, "resource": { "capacity": 1, "events": [{ "atMs": 4000, "change": "replenished", "changeSource": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" }] } }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager describes the marker (function 1): SINGLE, with RESOURCE and ACTIVATE", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 1, "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE", "capability_flags": "PAYLOAD_CAPABILITY_FLAGS_RESOURCE | PAYLOAD_CAPABILITY_FLAGS_ACTIVATE" } } },
+    { "label": "PAYLOAD_RESOURCE shows the one marker AVAILABLE, in replenishment epoch 1", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 1, "resource_state": "PAYLOAD_RESOURCE_STATE_AVAILABLE", "remaining_count": 1, "capacity": 1, "replenishment_epoch": 1 } } },
+    { "label": "Client requests ACTIVATE", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "function_id": 1, "request_id": 2 } } },
+    { "label": "Payload Manager answers ACCEPTED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_STATE shows ACTIVATING", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 1, "activation_state": "PAYLOAD_ACTIVATION_STATE_ACTIVATING" } } },
+    { "label": "The Device faults and the marker is unusable: the request ends FAILED with FAULT", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_FAILED", "result": "PAYLOAD_OPERATION_RESULT_FAULT" } } },
+    { "label": "Client believes the marker COMPLETED, with its fault: nothing is left to do", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "COMPLETED", "health": "FAULT" } } } } } } },
+    { "label": "PAYLOAD_RESOURCE shows EXHAUSTED with a count of 0, in the same replenishment epoch", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 1, "resource_state": "PAYLOAD_RESOURCE_STATE_EXHAUSTED", "remaining_count": 0, "replenishment_epoch": 1 } } },
+    { "label": "The marker is replaced: PAYLOAD_RESOURCE shows AVAILABLE under a new replenishment epoch", "message": { "name": "PAYLOAD_RESOURCE", "from": "manager", "fields": { "function_id": 1, "resource_state": "PAYLOAD_RESOURCE_STATE_AVAILABLE", "remaining_count": 1, "replenishment_epoch": 2 } } },
+    { "label": "The function leaves COMPLETED: PAYLOAD_STATE shows INACTIVE, with health NOMINAL", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 1, "activation_state": "PAYLOAD_ACTIVATION_STATE_INACTIVE", "health": "PAYLOAD_HEALTH_NOMINAL", "change_source": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT" } } },
+    { "label": "Client believes the marker INACTIVE and one unit available", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "INACTIVE", "health": "NOMINAL" }, "resource": { "resourceState": "AVAILABLE", "remaining": 1, "replenishmentEpoch": 2, "available": true } } } } } } }
+  ]
+}
