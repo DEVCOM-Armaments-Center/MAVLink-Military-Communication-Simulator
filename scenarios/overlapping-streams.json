@@ -1,8 +1,50 @@
 {
   "name": "Overlapping Streams",
-  "description": "A wildcard rule for payload 10 and a faster rule for its function 2 overlap. Each function uses the shortest interval, with one schedule for each function. After the removal of the faster rule, both functions use the interval of the wildcard rule. Intervals are in microseconds, as in common.xml.",
+  "description": "The Payload Manager of the Flashlight also has payload 10, a light bar. Function 1 is the left lamp and function 2 is the right lamp. The link speed is 57600 bit/s. A wildcard rule for payload 10 and a faster rule for its function 2 overlap. Each function uses the shortest interval, with one schedule for each function. After the removal of the faster rule, both functions use the interval of the wildcard rule. Intervals are in microseconds, as in common.xml.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#overlapping-streams",
-  "example": "light-bar",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      {
+        "id": "manager",
+        "payloads": [
+          {
+            "payloadId": 10,
+            "label": "Light bar",
+            "category": "PAYLOAD_CATEGORY_EFFECTOR",
+            "functions": [
+              {
+                "functionId": 1,
+                "label": "Left lamp",
+                "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+                "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+                "capabilityFlags": [
+                  "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE",
+                  "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"
+                ]
+              },
+              {
+                "functionId": 2,
+                "label": "Right lamp",
+                "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION",
+                "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+                "capabilityFlags": [
+                  "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE",
+                  "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "linkSpeeds": [
+    {
+      "atMs": 0,
+      "bitsPerSecond": 57600
+    }
+  ],
   "untilMs": 9000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 1000000, "payloadId": 10 } },

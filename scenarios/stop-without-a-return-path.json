@@ -1,8 +1,17 @@
 {
   "name": "Stop Without a Return Path",
-  "description": "The beam is ARMED when the downlink fails, and then the Payload Manager restarts. Its new PAYLOAD_INFO and PAYLOAD_STATE are lost. The Client receives nothing, so it tells its operator and offers the DISARM of the beam. The Client sends the DISARM only when the operator selects it. The DISARM names the old instance and descriptor. This Payload Manager keeps the beam on the same equipment across restarts, so it does the stop. The status of the stop is also lost. When the downlink returns, the Client adopts the new instance from a current DISARMED report. At this time, the DISARM is not confirmed. The Client then resends the DISARM without changes, and the record confirms it. Simulator interpretation: The Client still has a TIMESYNC estimate of the clock of the old instance. For this reason, it stamps the stop INSTANCE_MONOTONIC with epoch 1. The restarted Payload Manager cannot calculate the age of the stop, so it does not reject the stop for its age. The diagram of the specification shows time_basis=UNKNOWN here.",
+  "description": "The light is ARMED when the downlink fails, and then the Payload Manager restarts. Its new PAYLOAD_INFO and PAYLOAD_STATE are lost. The Client receives nothing, so it tells its operator and offers the DISARM of the light. The Client sends the DISARM only when the operator selects it. The DISARM names the old instance and descriptor. This Payload Manager keeps the light on the same equipment across restarts, so it does the stop. The status of the stop is also lost. When the downlink returns, the Client adopts the new instance from a current DISARMED report. At this time, the DISARM is not confirmed. The Client then resends the DISARM without changes, and the record confirms it. Simulator interpretation: The Client still has a TIMESYNC estimate of the clock of the old instance. For this reason, it stamps the stop INSTANCE_MONOTONIC with epoch 1. The restarted Payload Manager cannot calculate the age of the stop, so it does not reject the stop for its age. The diagram of the specification shows time_basis=UNKNOWN here.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stop-without-a-return-path",
-  "example": "laser-pointer",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "sameEquipmentAcrossRestarts": true, "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 16000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
@@ -14,12 +23,12 @@
     { "atMs": 12000, "fault": "link-up", "direction": "downlink" }
   ],
   "checkpoints": [
-    { "label": "PAYLOAD_STATE shows the beam ARMED, instance 1", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "1", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "PAYLOAD_STATE shows the light ARMED, instance 1", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "1", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "The downlink fails; requests still reach the manager", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
     { "label": "The reporting process restarts", "message": { "name": "Payload Manager restarts", "from": "manager" } },
     { "label": "PAYLOAD_INFO of instance 2 is lost", "message": { "name": "PAYLOAD_INFO", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2" } } },
     { "label": "PAYLOAD_STATE(instance 2, ARMED) is lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
-    { "label": "Nothing comes back: the operator is told, and offered the beam's DISARM with instance 1 and descriptor 1", "belief": { "client": "gcs", "expect": { "1/25": { "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM", "instanceEpoch": "1", "descriptorRevision": 1 }] } } } } },
+    { "label": "Nothing comes back: the operator is told, and offered the light's DISARM with instance 1 and descriptor 1", "belief": { "client": "gcs", "expect": { "1/25": { "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM", "instanceEpoch": "1", "descriptorRevision": 1 }] } } } } },
     { "label": "The operator chooses: Client requests DISARM, naming instance 1 and descriptor 1, stamped INSTANCE_MONOTONIC (the simulator's reading; the diagram shows UNKNOWN)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "instance_epoch": "1", "descriptor_revision": 1 } } },
     { "label": "The DISARM is carried out: same equipment across the restart", "message": { "name": "Device interface: disarm succeeds", "from": "manager-device" } },
     { "label": "Its COMPLETED status is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
