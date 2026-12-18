@@ -1,15 +1,16 @@
 // MAVLink FTP over the Connector: a read-only server for a Payload Manager's files, a Client's
 // download of one file, and the grouping of a run's FTP frames into transfers for the log.
 // https://mavlink.io/en/services/ftp.html; transfer profile: PM #retrieving-the-catalogue-and-profiles.
-import type { Io, LogEntry } from './engine.ts';
+import { BITS_PER_BYTE, type Io, type LogEntry } from './engine.ts';
 import { ROUTER } from './router.ts';
 import type { Rule } from './rules.ts';
 
 const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
 export const FTP_RULES = {
   transfer: {
-    text: 'Metadata files are read over MAVLink FTP from the component that advertised them, at most three attempts in a row of at most 120 s each.',
+    text: 'Metadata files are read over MAVLink FTP from the component that advertised them, at most three attempts in a row of at most 120 s each, each ended after 10 s with no reply, with bounded backoff, then a wait of at least one verification period before the next series.',
     href: `${PM}#retrieving-the-catalogue-and-profiles`,
+    reading: 'The simulator’s choices: a request with no reply is sent again, unchanged, after 1 s, and the server answers a repeated sequence number with its last reply. The backoff is 1 s, then 2 s.',
   },
 } satisfies Record<string, Rule>;
 
@@ -18,8 +19,11 @@ const NAK_EOF = 6;
 const NAK_FILE_NOT_FOUND = 10;
 const DATA_MAX = 239; // payload[251] less the 12-byte header
 const ATTEMPT_MS = 120000; // MAVLink FTP: total per attempt
+const IDLE_MS = 10000; // MAVLink FTP: idle timeout
+const RESEND_MS = 1000; // the simulator's: a request with no reply is sent again after this, plus a round trip of full frames
+const FRAME_BYTES = 263; // a FILE_TRANSFER_PROTOCOL frame at its longest, unsigned
 const ATTEMPTS = 3;
-const BACKOFF_MS = 1000;
+const BACKOFF_MS = 1000; // doubled after each failed attempt
 
 interface Packet { seq: number; session: number; opcode: number; size: number; reqOpcode: number; offset: number; data: number[] }
 interface Peer { system: number; component: number }
@@ -52,11 +56,20 @@ const forMe = (m: any, me: Peer) => m._name === 'FILE_TRANSFER_PROTOCOL' && m.ta
 export function ftpServer(me: Peer, files: () => Record<string, Uint8Array>) {
   const sessions = new Map<number, Uint8Array>();
   let next = 0;
+  /** Each peer's last request sequence number and the reply to it, to answer a resent request again unchanged. */
+  const last = new Map<string, { seq: number; reply: Packet }>();
   return (m: any, io: Io): boolean => {
     if (!forMe(m, me)) return false;
     const r = unpack(bytes(m));
     const from = { system: m._header.srcSystem, component: m._header.srcComponent };
-    const reply = (fields: Partial<Packet>) => send(io, from, { seq: r.seq + 1, session: r.session, size: 0, offset: r.offset, data: [], reqOpcode: r.opcode, opcode: OP.ACK, ...fields }, FTP_RULES.transfer);
+    const peer = `${from.system}/${from.component}`;
+    const before = last.get(peer);
+    if (before?.seq === r.seq) return send(io, from, before.reply, FTP_RULES.transfer), true; // a resend: its reply was lost
+    const reply = (fields: Partial<Packet>) => {
+      const p = { seq: r.seq + 1, session: r.session, size: 0, offset: r.offset, data: [], reqOpcode: r.opcode, opcode: OP.ACK, ...fields };
+      last.set(peer, { seq: r.seq, reply: p });
+      send(io, from, p, FTP_RULES.transfer);
+    };
     const nak = (code: number) => reply({ opcode: OP.NAK, size: 1, data: [code] });
     if (r.opcode === OP.OpenFileRO) {
       const file = files()[String.fromCharCode(...r.data)];
@@ -89,28 +102,47 @@ export function ftpDownload(io: Io, me: Peer, server: Peer, path: string, done: 
   let size = 0;
   let got: number[] = [];
   let finished = false;
-  const request = (p: Partial<Packet>) => send(io, server, { seq: ++seq, session: session < 0 ? 0 : session, size: 0, offset: 0, data: [], reqOpcode: 0, opcode: 0, ...p }, FTP_RULES.transfer);
+  /** Whether an attempt is running; false during a backoff, so that its timers and late replies do nothing. */
+  let active = false;
+  /** When the last reply arrived, for the idle timeout. */
+  let heardMs = 0;
+  const request = (p: Partial<Packet>) => {
+    const packet = { seq: ++seq, session: session < 0 ? 0 : session, size: 0, offset: 0, data: [], reqOpcode: 0, opcode: 0, ...p };
+    send(io, server, packet, FTP_RULES.transfer);
+    const mine = attempt;
+    // No reply: send it again unchanged, until the idle timeout ends the attempt.
+    const resend = () => io.after(RESEND_MS + (2 * FRAME_BYTES * BITS_PER_BYTE * 1000) / io.bitsPerSecond, () => {
+      if (!active || mine !== attempt || seq !== packet.seq) return;
+      if (io.now - heardMs >= IDLE_MS) return fail();
+      send(io, server, packet, FTP_RULES.transfer);
+      resend();
+    });
+    resend();
+  };
   const start = () => {
     const mine = ++attempt;
+    active = true;
     session = -1; got = [];
+    heardMs = io.now;
     const name = Array.from(new TextEncoder().encode(path));
     request({ opcode: OP.OpenFileRO, size: name.length, data: name });
     io.after(ATTEMPT_MS, () => {
-      if (finished || mine !== attempt) return;
+      if (!active || mine !== attempt) return;
       if (session >= 0) request({ opcode: OP.TerminateSession });
       fail();
     });
   };
   const fail = () => {
-    // shortcut: no idle timeout and no resend of a lost frame; ticket 08 brings Connector Faults that drop frames.
-    if (attempt < ATTEMPTS) io.after(BACKOFF_MS, start);
+    active = false;
+    if (attempt < ATTEMPTS) io.after(BACKOFF_MS * 2 ** (attempt - 1), start);
     else { finished = true; done(undefined); }
   };
   start();
   return (m: any): boolean => {
     if (finished || !forMe(m, me) || m._header.srcSystem !== server.system || m._header.srcComponent !== server.component) return false;
     const r = unpack(bytes(m));
-    if (r.seq !== seq + 1) return true; // a reply to an abandoned attempt
+    if (!active || r.seq !== seq + 1) return true; // a reply to an abandoned attempt, or a repeat
+    heardMs = io.now;
     if (r.opcode === OP.NAK) return fail(), true;
     if (r.reqOpcode === OP.OpenFileRO) {
       session = r.session;
@@ -118,6 +150,7 @@ export function ftpDownload(io: Io, me: Peer, server: Peer, path: string, done: 
     } else if (r.reqOpcode === OP.ReadFile) got.push(...r.data);
     else if (r.reqOpcode === OP.TerminateSession) {
       finished = true;
+      active = false;
       done(Uint8Array.from(got));
       return true;
     }

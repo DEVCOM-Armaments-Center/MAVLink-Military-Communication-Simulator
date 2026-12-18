@@ -411,7 +411,14 @@ export function client(decl: ClientDecl): Party {
     c.downloading = fileKey(s);
     c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, b.catalogueUri!.slice('mftp://'.length), (bytes) => {
       c.ftp = undefined;
-      if (!bytes) return void (c.downloading = undefined); // shortcut: no next series after three failed attempts
+      if (!bytes) {
+        // Three failed attempts in a row: the next series starts after one verification period, unless a status names another file first.
+        c.downloading = undefined;
+        const failed = fileKey(s);
+        return void io.after(LEASE_PERIOD_MS, () => {
+          if (!c.downloading && !c.ftp && c.status && fileKey(c.status) === failed && b.catalogueFile?.crc !== s.catalogue_file_crc) download(io, to, b);
+        });
+      }
       // PM #validating-documents, checks 1, 3, 5 (without the per-entry match) and 6. shortcut: no schema check at the Client; the engine validates every published catalogue.
       let doc: any;
       try { doc = JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = undefined; }
