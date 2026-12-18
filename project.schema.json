@@ -22,6 +22,7 @@
       }
     },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+    "scenarios": { "type": "array", "description": "Your own Scenarios, run against this Project: operator decisions, Connector Faults and Device Behaviours at virtual times. Scripted with blocks or here.", "items": { "$ref": "#/$defs/scenario" } },
     "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." }
   },
   "$defs": {
