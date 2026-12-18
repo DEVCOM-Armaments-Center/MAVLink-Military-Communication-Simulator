@@ -7,7 +7,7 @@
       "router": {
         "behaviour": "route-by-target"
       },
-      "provenance": "This data is not from firmware. A router with a MAVLink library generated from military.xml decodes all messages. Thus it routes each message by its target."
+      "provenance": "This preset is a router with a MAVLink library generated from military.xml. This router decodes all messages. Thus it routes each message by its target."
     },
     {
       "id": "ardupilot-default",
@@ -15,7 +15,7 @@
       "router": {
         "behaviour": "drop-undecodable"
       },
-      "provenance": "ArduPilot drops a frame with an unknown message ID. This frame fails the CRC check. ArduPilot forwards it only if MAVn_OPTIONS bit 3 is set. This data is from the source code, not from a test in SITL.",
+      "provenance": "ArduPilot drops a frame with an unknown message ID. This frame fails the CRC check. ArduPilot forwards it only if MAVn_OPTIONS bit 3 is set. This data is from the source code of the firmware (release and commit below).",
       "source": {
         "firmware": "ArduPilot Copter-4.7.3",
         "repository": "ArduPilot/ardupilot",
@@ -39,8 +39,8 @@
             "url": "https://github.com/ArduPilot/pymavlink/blob/ec06837a50688b5974094876c3c9d1b8bf86629d/generator/C/include_v2.0/mavlink_helpers.h#L748-L752"
           }
         ],
-        "signedLinks": "Unknown. Do not rely on this behaviour. The source code shows no signature check before the drop. Nobody tested this.",
-        "controlStatus": "ArduPilot does not send CONTROL_STATUS at this version. CONTROL_STATUS is not in the definitions of the ArduPilot build."
+        "signedLinks": "Unknown. The source code shows no signature check before the drop. Use this preset only on an unsigned link.",
+        "controlStatus": "ArduPilot does not send CONTROL_STATUS at this version. The definitions of the ArduPilot build do not include CONTROL_STATUS."
       }
     },
     {
@@ -49,7 +49,7 @@
       "router": {
         "behaviour": "broadcast-undecodable"
       },
-      "provenance": "ArduPilot broadcasts a frame with an unknown message ID to the links where it received traffic. This data is from the source code, not from a test in SITL.",
+      "provenance": "ArduPilot broadcasts a frame with an unknown message ID to the links where it received traffic. This data is from the source code of the firmware (release and commit below).",
       "source": {
         "firmware": "ArduPilot Copter-4.7.3",
         "repository": "ArduPilot/ardupilot",
@@ -73,7 +73,7 @@
             "url": "https://github.com/ArduPilot/pymavlink/blob/ec06837a50688b5974094876c3c9d1b8bf86629d/generator/C/include_v2.0/mavlink_helpers.h#L866-L878"
           }
         ],
-        "signedLinks": "Unknown. Do not rely on this behaviour. The source code shows that ArduPilot probably forwards the frame without a signature check. Nobody tested this.",
+        "signedLinks": "Unknown. The source code shows that ArduPilot probably forwards the frame without a signature check. Use this preset only on an unsigned link.",
         "controlStatus": "ArduPilot does not send CONTROL_STATUS at this version. If bit 3 is set, ArduPilot broadcasts a CONTROL_STATUS that a different component sends."
       }
     },
@@ -83,7 +83,7 @@
       "router": {
         "behaviour": "drop-undecodable"
       },
-      "provenance": "PX4 drops a frame with an unknown message ID, for all values of MAV_n_FORWARD. This frame fails the CRC check. This data is from the source code, not from a test in SITL.",
+      "provenance": "PX4 drops a frame with an unknown message ID, for all values of MAV_n_FORWARD. This frame fails the CRC check. This data is from the source code of the firmware (release and commit below).",
       "source": {
         "firmware": "PX4 v1.18.0",
         "repository": "PX4/PX4-Autopilot",
@@ -111,7 +111,7 @@
             "url": "https://github.com/ArduPilot/pymavlink/blob/5977f44504f01715a44bed44a4601e6c12cef92d/generator/C/include_v2.0/mavlink_helpers.h#L1004-L1021"
           }
         ],
-        "signedLinks": "Unknown. Do not rely on this behaviour. The source code drops the frame before it does a signature check. Nobody tested this.",
+        "signedLinks": "Unknown. The source code drops the frame before it does a signature check. Use this preset only on an unsigned link.",
         "controlStatus": "PX4 does not send CONTROL_STATUS at this version."
       }
     },
@@ -121,9 +121,9 @@
       "router": {
         "behaviour": "broadcast-undecodable"
       },
-      "provenance": "PX4 forwards a MAVLink 2 frame with an unknown message ID, without changes, on links where MAV_n_FORWARD is 1. On a signed link, PX4 does not forward a frame with a bad signature. This change is expected in the next PX4 release. On 2026-12-17, it was not released. This data is from the source code, not from a test in SITL.",
+      "provenance": "PX4 forwards a MAVLink 2 frame with an unknown message ID, without changes, on links where MAV_n_FORWARD is 1. On a signed link, PX4 drops a frame with a bad signature. This change is expected in the next PX4 release. On 2026-12-17, the change was only on the main branch. This data is from the source code of the firmware (commit below).",
       "source": {
-        "firmware": "PX4 main, commit 107d8bb (fix(mavlink): forward received frames unchanged, #28891, 2026-09-29), not in v1.18.0",
+        "firmware": "PX4 main, commit 107d8bb (fix(mavlink): forward received frames unchanged, #28891, 2026-09-29), later than v1.18.0",
         "repository": "PX4/PX4-Autopilot",
         "commit": "107d8bb0387cd917d6751cffa42213ca12f70f2f",
         "parameter": "MAV_n_FORWARD = 1 on both links. Instances: 0, 1, 2. Defaults: 1, 0, 0. A reboot is necessary.",
@@ -145,8 +145,8 @@
             "url": "https://github.com/PX4/PX4-Autopilot/blob/107d8bb0387cd917d6751cffa42213ca12f70f2f/src/modules/mavlink/mavlink_main.cpp#L1254-L1262"
           }
         ],
-        "signedLinks": "Unknown. Do not rely on this behaviour. The source code forwards a frame with an unknown ID only if its signature is correct, or if the link accepts unsigned frames. Nobody tested this.",
-        "controlStatus": "PX4 does not send CONTROL_STATUS at this commit. Only the source code of v1.18.0 was examined for this."
+        "signedLinks": "Unknown. The source code forwards a frame with an unknown ID only if its signature is correct, or if the link accepts unsigned frames. Use this preset only on an unsigned link.",
+        "controlStatus": "PX4 does not send CONTROL_STATUS at this commit. This data is from the source code of v1.18.0 only."
       }
     },
     {
@@ -155,7 +155,7 @@
       "router": {
         "behaviour": "broadcast-undecodable"
       },
-      "provenance": "mavlink-router forwards an unknown message on all endpoints. The specification uses it as its example. This data is from the source code, not from a test.",
+      "provenance": "mavlink-router forwards an unknown message on all endpoints. The specification uses it as its example. This data is from the source code of mavlink-router.",
       "source": {
         "firmware": "mavlink-router",
         "repository": "mavlink-router/mavlink-router",
@@ -171,7 +171,7 @@
             "url": "https://github.com/mavlink-router/mavlink-router/blob/2362c620f483cef1edd574fb962a373a288e4b9e/src/endpoint.cpp#L562-L563"
           }
         ],
-        "signedLinks": "Unknown. Do not rely on this behaviour.",
+        "signedLinks": "Unknown. Use this preset only on an unsigned link.",
         "controlStatus": "mavlink-router is a router. It sends no CONTROL_STATUS."
       }
     }

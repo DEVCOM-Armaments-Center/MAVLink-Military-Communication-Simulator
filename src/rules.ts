@@ -15,7 +15,7 @@ export interface Rule {
 /** Shown wherever the definition manifest digest is sent. */
 export const DIGEST =
   'The simulator sends a substitute value in definition_manifest_sha256. This value is the SHA-256 of the manifest file of the rehearsal build ' +
-  '(an archive list, version 0.0.0). It is not the digest of a published definition manifest. A real Payload Manager sends the digest of its release.';
+  '(an archive list, version 0.0.0). A real Payload Manager sends the digest of the published definition manifest of its release.';
 
 const RUNTIME_ONLY =
   'Simulator interpretation: the specification does not give a rule for this condition. The dialect has no catalogue state for a Payload Manager that never publishes a catalogue. ' +
@@ -27,7 +27,7 @@ const RESOURCE_ID =
   'In the simulator, a Runtime-only Payload Manager sets the resource_id of each function to its function_id, a stable value that is not zero.';
 
 const CLOCK_NUMBERS =
-  'The specification gives examples here, not values. The simulator uses these values: a Client repeats the exchange every 10 s, ' +
+  'The specification gives only examples here. The simulator uses these values: a Client repeats the exchange every 10 s, ' +
   'keeps an estimate for 60 s, and accepts 100 ppm of drift between the two clocks. A Payload Manager accepts 1 s of clock error.';
 
 export const RULES = {
@@ -94,25 +94,25 @@ export const RULES = {
   systemControl: { text: 'The system manager of the vehicle publishes its controlling GCS in CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER. A Payload Manager applies this operator control when it receives it. It keeps the latest one until a newer one replaces it.', href: `${GP}#operator-control` },
   notInControl: { text: 'At step 5, the Payload Manager rejects a request from another system with NOT_IN_CONTROL if operator control does not give that system control of the Payload Manager. It never rejects these for control: requests from components of its own system, stops, cancels and property reads.', href: `${GP}#operator-control` },
   requestControl: {
-    text: 'A Client that receives NOT_IN_CONTROL shows it to its operator, and never requests control automatically. The Client sends MAV_CMD_REQUEST_OPERATOR_CONTROL only when the operator selects it. It sends the command to the Payload Manager, not to the system manager. A request to the system manager gives control of the full vehicle.',
+    text: 'A Client that receives NOT_IN_CONTROL shows it to its operator, and never requests control automatically. The Client sends MAV_CMD_REQUEST_OPERATOR_CONTROL only when the operator selects it. It sends the command to the Payload Manager. A request to the system manager gives control of the full vehicle.',
     href: `${GP}#operator-control`,
     reading: 'The simulator uses these parameters: param2 1 (allow later takeover), param3 10 s, param4 the system ID of the Client.',
   },
   controlGranted: {
     text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or no GCS has control. It acknowledges the request. It publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag. It publishes CONTROL_STATUS on each change, and at approximately 1 Hz while that GCS has control. Otherwise, it uses the control of the system manager.',
     href: `${GP}#operator-control`,
-    reading: 'The simulator uses these parameters: param2 1 (allow later takeover) by default, param3 10 s, param4 the system ID of the Client. param4 is one GCS, not a range.',
+    reading: 'The simulator uses these parameters: param2 1 (allow later takeover) by default, param3 10 s, param4 the system ID of the Client. param4 names one GCS.',
   },
   takeoverRefused: {
     text: 'If the GCS in control does not allow takeover, the Payload Manager answers the request for control with FAILED. The same command goes to the GCS in control to tell it about the request. That GCS acknowledges the command. Its operator can release control, or request control again with takeover allowed.',
     href: 'https://mavlink.io/en/messages/development.html#MAV_CMD_REQUEST_OPERATOR_CONTROL',
-    reading: 'Simulator interpretation: the notice goes to the gcs_main system, component 0, because the Payload Manager does not know the GCS component. The simulator does not simulate the 10 s limit after the owner allows takeover.',
+    reading: 'Simulator interpretation: the notice goes to the gcs_main system, component 0, because the Payload Manager does not know the GCS component. The 10 s limit after the owner allows takeover is out of scope of the simulator.',
   },
   ownControlUnsupported: { text: 'It is not necessary for a Payload Manager to support control of its own component. If it does not, it answers MAV_CMD_REQUEST_OPERATOR_CONTROL with UNSUPPORTED, and applies only the control of the system manager. A GCS then sends its request to the system manager, which gives control of the full vehicle.', href: `${GP}#operator-control` },
   denied: {
     text: 'At step 5, the Payload Manager rejects with DENIED a request from a requester that it does not authorise. This also applies to a stop. It answers a cancel from such a requester with DENIED and the current stage of the target.',
     href: `${GP}#processing-order`,
-    reading: 'Simulator interpretation: in the simulator, authorisation is a list of requester system IDs for each Payload Manager. Components of its own system are always authorised. The protocol lets the application set the policy. Real authentication must use MAVLink 2 signing, and the simulator does not sign frames.',
+    reading: 'Simulator interpretation: in the simulator, authorisation is a list of requester system IDs for each Payload Manager. Components of its own system are always authorised. The protocol lets the application set the policy. Real authentication must use MAVLink 2 signing. The simulator sends unsigned frames.',
   },
   routing: { text: 'A router forwards a message with a target to the link where it received messages from that component. It does not change the frame, so the packet source continues to be the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
   routingNoTarget: { text: 'A router forwards a message without a target, such as HEARTBEAT, to all other links. It does not change the frame, so the packet source continues to be the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
@@ -120,7 +120,7 @@ export const RULES = {
   routerDrop: {
     text: 'This Router drops a frame if it cannot decode the message ID. HEARTBEAT and the other upstream messages continue to pass. For this reason, a command can receive an acknowledgement, but the requested report never arrives.',
     href: `${GP}#several-payload-managers-and-several-payloads`,
-    reading: 'This is not a rule of the specification. The specification tells a router that cannot decode this dialect to forward on all links. The source code of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows that they drop the frame. This result is from the source code, not from tests in SITL. See the Router presets on the About page.',
+    reading: 'This behaviour is from firmware. The specification tells a router that cannot decode this dialect to forward on all links. The source code of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows that they drop the frame. See the Router presets on the About page.',
   },
 } satisfies Record<string, Rule>;
 
@@ -138,7 +138,7 @@ export const CATALOGUE_RULES = {
   lease: {
     text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least one time in each verification period. Only a solicited AVAILABLE reply starts or renews the inventory lease. This reply must agree with a waiting request and with the validated file. The lease expires three periods after the Client sent that request.',
     href: `${PM}#catalogue-status-and-the-inventory-lease`,
-    reading: 'Simulator interpretation: the simulated Client is equivalent to a ground station that keeps its session values in persistent storage. For this reason, it never uses a session again after a restart, and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
+    reading: 'Simulator interpretation: the simulated Client is equivalent to a ground station that keeps its session values in persistent storage. For this reason, it uses a new session after each restart, and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
   },
   constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property that its profile declares.', href: `${PM}#capability-profiles` },
   profile: { text: 'A capability profile validates against the supported schema. The profiles bound to one function do not use the same identifiers.', href: `${PM}#capability-profiles` },
@@ -156,7 +156,7 @@ export const FTP_RULES = {
 const BUDGET_READING =
   'Simulator interpretation: the specification lets each output path set its budget, reserve and reply window. ' +
   'In the simulator, the periodic budget is half of the Connector capacity (link speed at 10 bits for each byte), and the reserve is the other half. ' +
-  'The reply window is 2 s, and the maximum inventory is the declared functions. The simulator counts frames at their full length with no signature. ' +
+  'The reply window is 2 s, and the maximum inventory is the declared functions. The simulator counts frames at their full unsigned length. ' +
   'The Payload Manager sends not more than one STATUSTEXT each second. The next STATUSTEXT counts the changes that occur before then.';
 export const STREAM_RULES = {
   ruleChanged: { text: 'The message ID and the complete selector tuple identify a rule. The rule belongs to the output path. A command for the same tuple replaces the rule. -1 removes only the identical rule, also when its target is not there.', href: `${GP}#command-results` },
@@ -176,7 +176,7 @@ export const VALIDATION_RULES = {
   resource: { text: 'A multiple-use function advertises RESOURCE.', href: `${GP}#operations` },
   catalogue: {
     text: 'The catalogue entry of a function lists its inhibition and measurement records.', href: `${PM}#binding-entries-to-functions`,
-    reading: 'Simulator interpretation: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. In the simulator, a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
+    reading: 'Simulator interpretation: the specification treats a missing catalogue as a degraded state, with an unknown inventory and a valid configuration. In the simulator, a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
   },
   clientIdentity: { text: 'A Client matches a status to its request with the system and component ID of the requester. Two Clients with the same identity cannot identify their own requests. Each Client must use a different MAVLink component identity.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
   componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID. A router sends a message to the component that its target names. For this reason, two components must not have the same identity.', href: `${GP}#several-payload-managers-and-several-payloads` },

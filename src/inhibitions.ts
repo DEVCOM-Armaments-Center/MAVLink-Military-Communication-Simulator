@@ -29,7 +29,7 @@ export const INHIBIT_RULES = {
   narrowed: { text: 'If a wildcard query receives TEMPORARILY_REJECTED, the Client makes the query narrower, for example to one function. It does not repeat the same query.', href: `${GP}#incomplete-exchanges` },
   deviceLost: {
     text: 'When there is no report, the Client never shows an inhibition as clear or a function as healthy. A listed record that is missing or stale is never current.', href: `${GP}#monitoring`,
-    reading: 'Simulator interpretation: the specification does not tell if a Payload Manager continues to renew reports after it loses its device. In the simulator, it has no new data, so it sends no new report of the function and no renewals. The Monitoring sequence shows this.',
+    reading: 'Simulator interpretation: the specification does not tell if a Payload Manager continues to renew reports after it loses its device. In the simulator, it has no new data. Thus it stops the reports and renewals of the function. The Monitoring sequence shows this.',
   },
   inventory: { text: 'If a function advertises INHIBIT or MEASUREMENT, its catalogue entry lists its inventory, with the payload-inhibit or payload-measurement service binding.', href: `${PM}#binding-entries-to-functions` },
 } satisfies Record<string, Rule>;
