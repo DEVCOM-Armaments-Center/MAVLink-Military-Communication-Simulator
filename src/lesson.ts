@@ -1,6 +1,6 @@
 // Lesson steps: what Learn plays. A Lesson's text is matched to its Scenario's run, and each
 // message (or MAVLink FTP transfer) becomes one step with its explanation and hold time.
-import type { Result } from './engine.ts';
+import type { LogEntry, Result } from './engine.ts';
 import { ROUTER } from './router.ts';
 import { row, rowText } from './view.ts';
 
@@ -26,8 +26,10 @@ export interface Step {
   /** The written Why, else the rule text; none on a brief step. */
   why?: string;
   lookAt: string[];
-  /** A renewal, a forward or a MAVLink FTP transfer: one line, a short hold. */
+  /** A renewal, a forward or a MAVLink FTP transfer: a short hold. */
   brief: boolean;
+  /** How many times the run has sent this message (same row, same parties) up to the end of the step. */
+  count: number;
   holdMs: number;
   /** Simulated time since the previous step. */
   deltaMs: number;
@@ -64,8 +66,13 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
   let lastMs = 0;
   let lastWritten = -1;
   const full = new Set<number>(); // log entries that played as a full step
-  let grouping = false; // the last step holds unwritten renewals or forwards, and a next one joins it
+  let grouping = false; // the last step holds unwritten repeats of one message, and the next repeat joins it
+  const said = new Map<string, MessageText>(); // the text a message had when it last played in full
+  const seen = new Map<string, number>();
+  const keyOf = (e: LogEntry) => `${e.from}>${e.to[0]} ${rowText(row(e))}`;
   log.forEach((e, i) => {
+    const key = keyOf(e);
+    seen.set(key, (seen.get(key) ?? 0) + 1);
     if (e.transfer !== undefined && log.findIndex((x) => x.transfer === e.transfer) !== i) return; // a transfer is one step, at its first frame
     const entries = e.transfer === undefined ? [i] : log.flatMap((x, j) => (x.transfer === e.transfer ? [j] : []));
     const text = entries.map((j) => written.get(j)).find(Boolean);
@@ -80,26 +87,31 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
     const brief = e.transfer !== undefined || renewal || forward;
     if (brief && !text && e.transfer === undefined) {
       // Unwritten renewals and forwards in a row pass as one step, so that a long run stays short.
-      if (grouping) {
-        const g = steps.at(-1)!;
+      const g = steps.at(-1);
+      if (grouping && g && keyOf(log[g.entries[0]]) === key) {
         g.entries.push(i);
-        const names = [...new Set(g.entries.map((j) => log[j].name))];
-        g.what = `${g.entries.length} messages of types shown before: ${names.join(', ')}.`;
+        g.count = seen.get(key)!;
         lastMs = e.receivedMs;
         return;
       }
       grouping = true;
     } else grouping = false;
-    const what = brief ? text?.what ?? firstSentence(e.rule.text) : text?.what;
-    const why = brief ? undefined : text?.why ?? e.rule.text;
+    // A repeat keeps the What it had when it played in full, so the visitor never has to go back for it. Not its Why:
+    // that tells why that one message was sent, and the cause tag tells it for this one.
+    const before = brief && !text && e.transfer === undefined ? said.get(key) : undefined;
+    const what = text?.what ?? (before?.what || (brief ? firstSentence(e.rule.text) : undefined));
+    const why = brief ? text?.why : text?.why ?? e.rule.text;
     if (text) lastWritten = steps.length;
-    if (!brief) entries.forEach((j) => full.add(j));
+    if (!brief) {
+      entries.forEach((j) => full.add(j));
+      said.set(key, { ...text, name: e.name, from: e.from, what: what ?? '', why });
+    }
     steps.push({
-      entries, what, why, brief, lookAt: text?.lookAt ?? [], quiz: text?.quiz,
+      entries, what, why, brief, count: seen.get(key)!, lookAt: text?.lookAt ?? before?.lookAt ?? [], quiz: text?.quiz,
       holdMs: brief ? BRIEF_HOLD_MS : Math.max(MIN_HOLD_MS, (words(what) + words(why)) * MS_PER_WORD),
       deltaMs: e.receivedMs - lastMs,
     });
-    lastMs = log[entries.at(-1)!].receivedMs;
+    lastMs = e.receivedMs; // a transfer's later frames arrive among the next steps: count from its first
   });
   // A Lesson ends at its last written message; what follows only repeats.
   if (lastWritten >= 0) steps.length = lastWritten + 1;

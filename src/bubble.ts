@@ -11,7 +11,7 @@ export const sinceLast = (ms: number) => (ms < 1000 ? `+${Math.round(ms)} ms` : 
 function title(step: Step, { log, transfers }: Pick<Result, 'log' | 'transfers'>) {
   const e = log[step.entries[0]];
   if (e.transfer !== undefined) return `MAVLink FTP ${transfers[e.transfer].path}`;
-  return step.entries.length > 1 ? `${step.entries.length} messages` : rowText(row(e));
+  return rowText(row(e));
 }
 
 /** Shows the Bubble for `step` of `result` under the selected row of the diagram in `box`; `tag` says what caused its message. */
@@ -23,11 +23,12 @@ export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'l
   const at = (row.querySelector('line') ?? row.querySelector('text:not(.time)'))!.getBoundingClientRect();
   const frame = box.getBoundingClientRect();
   const b = el('div', { className: `bubble${step.brief ? ' brief' : ''}`, role: 'region', ariaLabel: `About ${name}` },
-    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), el('span', { className: 'chip', title: 'Simulated time after the previous message', textContent: sinceLast(step.deltaMs) })),
+    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), ...(step.count > 1 && result.log[step.entries[0]].transfer === undefined ? [el('span', { className: 'chip', title: 'How many times the run sent this message, up to this step', textContent: `Sent ${step.count} times${step.entries.length > 1 ? ` (${step.entries.length} here)` : ''}` })] : []),
+      el('span', { className: 'chip', title: 'Simulated time after the previous message', textContent: sinceLast(step.deltaMs) })),
     ...(tag ? [el('p', { className: 'tag', textContent: tag })] : []),
     ...(step.what ? [el('p', { textContent: step.what })] : []),
     ...(step.why ? [el('p', { className: 'why', textContent: step.why })] : []),
-    ...(step.brief ? [] : [el('button', { type: 'button', className: 'link', textContent: 'Details', onclick: details })]),
+    el('button', { type: 'button', className: 'link', textContent: 'Details', onclick: details }),
   );
   box.append(b);
   // Under the row, starting at the arrow, inside the pane; the tip points at the arrow's middle.
