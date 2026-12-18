@@ -10,6 +10,7 @@ import { type Transfer, transfers } from './ftp.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, ConnectorFault, InventoryChange, Project, Scenario } from './project.ts';
 import { ROUTER, router } from './router.ts';
+import { BITS_PER_BYTE, DEFAULT_BPS } from './numbers.ts';
 import { type Rule, RULES } from './rules.ts';
 import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
@@ -86,10 +87,6 @@ const MANAGER_EVENTS: Record<string, string> = {
   demate: 'Payload and its Payload Manager demated', mate: 'Payload and its Payload Manager mated',
 };
 
-/** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
-export const DEFAULT_BPS = 57600;
-/** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
-export const BITS_PER_BYTE = 10;
 
 /** The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), as its autopilot reports it; undefined while none is set. */
 export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>

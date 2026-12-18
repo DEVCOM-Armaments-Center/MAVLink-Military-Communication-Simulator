@@ -1,20 +1,14 @@
 // The About page's generated parts: who implements what, the simulator's readings, and the Router
 // presets with their pinned sources. Each comes from the data the simulator runs on, so it cannot drift.
 import presets from '../presets.json';
-import { CATALOGUE_RULES } from './catalogue.ts';
-import { BOUNDED_MS, LEASE_PERIOD_MS, RETRY_MS, ROUND_TRIP_MS, SILENCE_MS, TIMEOUT_MS, VALID_FOR_MS } from './client.ts';
 import { DRIFT_PPM, ESTIMATE_LIFETIME_MS, PROBE_MS, REPORT_UNCERTAINTY_USEC, TOLERANCE_MS } from './clock.ts';
-import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
 import { CURRENT_SEQUENCE_MS } from './events.ts';
-import { RENEW_MS, VALID_MS } from './manager.ts';
 import { EVENT_RULES } from './events.ts';
-import { FTP_RULES } from './ftp.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, REPLY_WAIT_MS } from './inhibitions.ts';
 import { OBLIGATIONS, type Party, type Topic } from './obligations.ts';
 import type { Presets } from './project.ts';
-import { type Rule, RULES } from './rules.ts';
-import { BUDGET_SHARE, REPLY_WINDOW_MS, STREAM_RULES } from './streams.ts';
-import { VALIDATION_RULES } from './validation.ts';
+import { BITS_PER_BYTE, BOUNDED_MS, BUDGET_SHARE, DEFAULT_BPS, LEASE_PERIOD_MS, RENEW_MS, REPLY_WINDOW_MS, RETRY_MS, ROUND_TRIP_MS, SILENCE_MS, TIMEOUT_MS, VALID_FOR_MS, VALID_MS } from './numbers.ts';
+import { CATALOGUE_RULES, FTP_RULES, type Rule, RULES, STREAM_RULES, VALIDATION_RULES } from './rules.ts';
 
 const el = (tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]) => {
   const e = Object.assign(document.createElement(tag), props);

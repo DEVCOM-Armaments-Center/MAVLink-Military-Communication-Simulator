@@ -122,3 +122,61 @@ export const RULES = {
     reading: 'This is not a rule of the specification. The specification tells a router that cannot decode this dialect to forward on all links. The source code of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows that they drop the frame. This result comes from the source code, not from tests in SITL. See the Router presets on the About page.',
   },
 } satisfies Record<string, Rule>;
+
+// Rule tables of the parts below, kept here so that the About page needs no engine module.
+export const CATALOGUE_RULES = {
+  needed: {
+    text: 'If a function advertises the inhibition or measurement capability, its catalogue entry lists its inventory and the matching service binding.',
+    href: `${PM}#binding-entries-to-functions`,
+  },
+  schema: { text: 'A catalogue validates against the supported schema. It also obeys the rules that the schema gives but cannot check.', href: `${PM}#validating-documents` },
+  binding: { text: 'Every current function has exactly one matching catalogue entry.', href: `${PM}#binding-entries-to-functions` },
+  metadata: { text: 'The Payload Manager answers a request for COMPONENT_METADATA with the URI and CRC of its general metadata file. This file lists the catalogue at a stable URI without fileCrc.', href: `${PM}#publishing-the-catalogue` },
+  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the revision, CRC and counts of the catalogue after startup, after each change, and when requested.', href: `${PM}#publishing-the-catalogue`, reading: DIGEST },
+  change: { text: 'At each change, the Payload Manager puts a complete replacement file at the stable URI. Then it sends an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes`, reading: DIGEST },
+  lease: {
+    text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least one time in each verification period. Only a solicited AVAILABLE reply starts or renews the inventory lease. This reply must agree with a waiting request and with the validated file. The lease expires three periods after the Client sent that request.',
+    href: `${PM}#catalogue-status-and-the-inventory-lease`,
+    reading: 'Simulator interpretation: the simulated Client is equivalent to a ground station that keeps its session values in persistent storage. For this reason, it never uses a session again after a restart, and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
+  },
+  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property that its profile declares.', href: `${PM}#capability-profiles` },
+  profile: { text: 'A capability profile validates against the supported schema. The profiles bound to one function do not use the same identifiers.', href: `${PM}#capability-profiles` },
+  removal: { text: 'If possible, the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT. Then it removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
+} satisfies Record<string, Rule>;
+
+export const FTP_RULES = {
+  transfer: {
+    text: 'The Client reads metadata files over MAVLink FTP from the component that advertised them. It makes not more than three attempts in sequence, each of not more than 120 s. It stops an attempt after 10 s with no reply, and uses a limited backoff. Then it waits for at least one verification period before the next series.',
+    href: `${PM}#retrieving-the-catalogue-and-profiles`,
+    reading: 'Values that the simulator selected: the Client sends a request with no reply again, without changes, after 1 s. The server answers a repeated sequence number with its last reply. The backoff is 1 s, then 2 s.',
+  },
+} satisfies Record<string, Rule>;
+
+const BUDGET_READING =
+  'Simulator interpretation: the specification lets each output path set its budget, reserve and reply window. ' +
+  'In the simulator, the periodic budget is half of the Connector capacity (link speed at 10 bits for each byte), and the reserve is the other half. ' +
+  'The reply window is 2 s, and the maximum inventory is the declared functions. The simulator counts frames at their full length with no signature. ' +
+  'The Payload Manager sends not more than one STATUSTEXT each second. The next STATUSTEXT counts the changes that occur before then.';
+export const STREAM_RULES = {
+  ruleChanged: { text: 'The message ID and the complete selector tuple identify a rule. The rule belongs to the output path. A command for the same tuple replaces the rule. -1 removes only the identical rule, also when its target is not there.', href: `${GP}#command-results` },
+  scheduled: { text: 'A positive interval schedules each matching record. Where rules overlap, the shortest interval applies, with one schedule for each record. Each scheduled report is a new observation.', href: `${GP}#querying-and-streaming-reports` },
+  overBudget: { text: 'The Payload Manager answers TEMPORARILY_REJECTED and changes nothing in these conditions: the worst-case load of a schedule is more than the budget, or the replies to a query do not fit in the spare budget within the reply window.', href: `${GP}#command-results`, reading: BUDGET_READING },
+  denied: { text: 'The Payload Manager answers DENIED to a selector or interval that is non-finite, fractional, reserved or out of range. It also answers DENIED to an unused parameter that is not zero.', href: `${GP}#command-results` },
+  failed: { text: 'The Payload Manager answers FAILED to a query, or to a rate other than -1, that names a payload or function that does not exist.', href: `${GP}#command-results` },
+  suspended: { text: 'When the capacity decreases, the Payload Manager keeps its reserve and suspends full rules. It suspends the broadest wildcard rules first. If two rules are equal, it suspends the newer rule first. It resumes a rule only when its full reservation fits. It sends a STATUSTEXT for each change.', href: `${GP}#querying-and-streaming-reports`, reading: BUDGET_READING },
+} satisfies Record<string, Rule>;
+
+// "Can report ARMED / ACTIVE" is not on the wire; lifecycle.ts derives it from the flags and the pattern.
+export const DERIVED = 'Simulator interpretation: the specification does not give a rule for this condition. No message tells if a function can report ARMED or ACTIVE. In the simulator, a function can report ARMED when it advertises ARM or DISARM. It can report ACTIVE when its activation pattern is CONTINUOUS. Its activations can be stopped while they run if a profile action that activates, or its generic ACTIVATE, is declared cancellable.';
+
+export const VALIDATION_RULES = {
+  disarm: { text: 'A function that can report ARMED advertises the generic DISARM.', href: `${GP}#stops`, reading: DERIVED },
+  deactivate: { text: 'A function that can report ACTIVE, or whose discrete activations can be stopped while they run, advertises the generic DEACTIVATE.', href: `${GP}#stops`, reading: DERIVED },
+  resource: { text: 'A multiple-use function advertises RESOURCE.', href: `${GP}#operations` },
+  catalogue: {
+    text: 'The catalogue entry of a function lists its inhibition and measurement records.', href: `${PM}#binding-entries-to-functions`,
+    reading: 'Simulator interpretation: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. In the simulator, a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
+  },
+  clientIdentity: { text: 'A Client matches a status to its request with the system and component ID of the requester. Two Clients with the same identity cannot identify their own requests. Each Client must use a different MAVLink component identity.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
+  componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID. A router sends a message to the component that its target names. For this reason, two components must not have the same identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
+} satisfies Record<string, Rule>;

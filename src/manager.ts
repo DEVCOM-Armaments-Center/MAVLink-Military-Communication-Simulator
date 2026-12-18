@@ -3,7 +3,7 @@
 // any other a Runtime-only Payload Manager. The rules live in their own modules:
 // processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
-import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
+import { CATALOGUE_PATH, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
 import { REPORT_UNCERTAINTY_USEC, TOLERANCE_MS, managerClock } from './clock.ts';
 import { CONTROL_STATUS_MS, type Control, readStatus, statusFields } from './control.ts';
 import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
@@ -19,15 +19,13 @@ import { exclusiveGroups, memberKey, profileKey, profilePath, utf8 } from './pro
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { type RequestRecord, records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
-import { GP, type Rule, RULES } from './rules.ts';
+import { RENEW_MS, VALID_MS } from './numbers.ts';
+import { CATALOGUE_RULES, GP, type Rule, RULES } from './rules.ts';
 import { streams } from './streams.ts';
 
 const STARTUP_MS = 50; // the device's own boot time before its first frame
 const UNKNOWN_COUNT = 0xffff;
 const UINT32_MAX = 0xffffffff;
-/** PAYLOAD_STATE validity, and its renewal at intervals of at most half of it, as GP's Non-Safe State Kept Current draws them. */
-export const VALID_MS = 3000;
-export const RENEW_MS = 1000;
 
 const short = (prefix: string, name: string) => name.slice(prefix.length);
 const CANCEL_RULE: Rule = {

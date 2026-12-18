@@ -3,12 +3,13 @@
 import { manifest } from './release.ts';
 import { version as SIMULATOR_VERSION } from '../package.json';
 import { check } from './checkpoints.ts';
-import { DEFAULT_BPS, type Result, landedStateAt, routerOf, run } from './engine.ts';
+import { type Result, landedStateAt, routerOf, run } from './engine.ts';
+import { DEFAULT_BPS } from './numbers.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ConnectorFault, Presets, Project, Scenario } from './project.ts';
 import presets from '../presets.json';
-import type { Rule } from './rules.ts';
-import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogue.ts';
+import { CATALOGUE_RULES, type Rule } from './rules.ts';
+import { catalogueDocument, catalogueReasons } from './catalogue.ts';
 import { schemaErrors } from './project-io.ts';
 import { $, el } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';

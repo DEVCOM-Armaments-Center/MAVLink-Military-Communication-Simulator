@@ -2,35 +2,19 @@
 // implement. Refusals: the configurations the specification forbids, each with its rule.
 // Requirements: messages, behaviours, services and storage, each with its rule; factual costs
 // only, never a RAM estimate.
-import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
+import { CATALOGUE_PATH, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
 import { CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, TOOLING_DATA_BYTES, boundEvents, eventDataBytes, eventIds, eventKey, eventRefusals, eventsMetadata } from './events.ts';
 import { AUTOPILOT } from './control.ts';
-import { DATA_MAX as FTP_DATA_BYTES, FTP_RULES } from './ftp.ts';
+import { DATA_MAX as FTP_DATA_BYTES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { FunctionDecl, PayloadManagerDecl, Presets, Project } from './project.ts';
 import { profilePath } from './profiles.ts';
 import presets from '../presets.json' with { type: 'json' };
-import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS } from './inhibitions.ts';
-import { RENEW_MS, VALID_MS } from './manager.ts';
-import { GP, MESSAGES, PM, type Rule, RULES } from './rules.ts';
-import { STREAM_RULES } from './streams.ts';
+import { BITS_PER_BYTE, DEFAULT_BPS, RENEW_MS, VALID_MS } from './numbers.ts';
+import { CATALOGUE_RULES, DERIVED, FTP_RULES, GP, MESSAGES, PM, type Rule, RULES, STREAM_RULES, VALIDATION_RULES } from './rules.ts';
 import { wire } from './release.ts';
 
-// "Can report ARMED / ACTIVE" is not on the wire; lifecycle.ts derives it from the flags and the pattern.
-const DERIVED = 'Simulator interpretation: the specification does not give a rule for this condition. No message tells if a function can report ARMED or ACTIVE. In the simulator, a function can report ARMED when it advertises ARM or DISARM. It can report ACTIVE when its activation pattern is CONTINUOUS. Its activations can be stopped while they run if a profile action that activates, or its generic ACTIVATE, is declared cancellable.';
-
-export const VALIDATION_RULES = {
-  disarm: { text: 'A function that can report ARMED advertises the generic DISARM.', href: `${GP}#stops`, reading: DERIVED },
-  deactivate: { text: 'A function that can report ACTIVE, or whose discrete activations can be stopped while they run, advertises the generic DEACTIVATE.', href: `${GP}#stops`, reading: DERIVED },
-  resource: { text: 'A multiple-use function advertises RESOURCE.', href: `${GP}#operations` },
-  catalogue: {
-    text: 'The catalogue entry of a function lists its inhibition and measurement records.', href: `${PM}#binding-entries-to-functions`,
-    reading: 'Simulator interpretation: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. In the simulator, a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
-  },
-  clientIdentity: { text: 'A Client matches a status to its request with the system and component ID of the requester. Two Clients with the same identity cannot identify their own requests. Each Client must use a different MAVLink component identity.', href: `${MESSAGES}#PAYLOAD_OPERATION_STATUS` },
-  componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID. A router sends a message to the component that its target names. For this reason, two components must not have the same identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
-} satisfies Record<string, Rule>;
 
 /** A cancellable activation: a profile action that activates, or a generic ACTIVATE its catalogue entry declares cancellable. */
 const stoppableActivation = (m: PayloadManagerDecl, payloadId: number, f: FunctionDecl) =>

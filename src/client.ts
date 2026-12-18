@@ -2,7 +2,7 @@
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
 import { type Report, type StateBelief, freshness, observe, observeResource, resourceView, view } from './beliefs.ts';
 import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
-import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
+import { CATALOGUE_TYPE, crc32 } from './catalogue.ts';
 import { type Control, readStatus } from './control.ts';
 import { type Fields, componentKey, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
@@ -15,7 +15,8 @@ import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { IO_BYTES, binding, canonical, declaring, profileKey, sha256, utf8 } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { shownWith } from './protective.ts';
-import { type Rule, RULES } from './rules.ts';
+import { BOUNDED_MS, LEASE_PERIOD_MS, RETRY_MS, ROUND_TRIP_MS, SILENCE_MS, TIMEOUT_MS, VALID_FOR_MS } from './numbers.ts';
+import { CATALOGUE_RULES, type Rule, RULES } from './rules.ts';
 
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
@@ -90,8 +91,6 @@ export interface FunctionBelief {
   measurements?: ReturnType<typeof measurementsView>;
 }
 
-/** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
-export const LEASE_PERIOD_MS = 10000;
 // What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
 // these never change between releases (PM #versions).
 const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
@@ -103,19 +102,7 @@ function frozen(v: ReturnType<typeof view>) {
 }
 const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern ?? 'UNKNOWN');
 
-/** How long a request stays valid, from its stamp. */
-export const VALID_FOR_MS = 5000;
 const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
-// The docs leave these to the application (GP #lost-replies-and-one-way-links).
-/** Silence after which a Client resends a request that has no final status, identical and under the same key. */
-export const RETRY_MS = 2500;
-/** When a request with no final status ends, with its outcome unknown. */
-export const TIMEOUT_MS = 2 * VALID_FOR_MS;
-/** The round-trip allowance, and the bounded time that caps the probe backoff (GP #instance-changes gives 60 s as an example). */
-export const ROUND_TRIP_MS = 1000;
-export const BOUNDED_MS = 60000;
-/** Silence after which the Client tells its operator that nothing comes back. The simulator's reading: three missed HEARTBEATs; GP sets no threshold. */
-export const SILENCE_MS = 3000;
 const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
 /** The stage and result pairs PAYLOAD_OPERATION_STAGE allows; a cancel's answer may also carry a refusal with a non-final stage. */
 const PAIRS: Record<string, string[]> = {

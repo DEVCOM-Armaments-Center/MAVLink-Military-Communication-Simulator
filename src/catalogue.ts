@@ -6,9 +6,8 @@ import schema from '../release/payloads.schema.json' with { type: 'json' };
 import type { FunctionDecl, PayloadDecl, PayloadManagerDecl, Project } from './project.ts';
 import { EVENTS_PATH, EVENTS_TYPE, eventIds } from './events.ts';
 import { profileRefs } from './profiles.ts';
-import { MANIFEST_SHA256 } from './release.ts';
-import { MANIFEST_FILE, RELEASE_VERSION } from './release.ts';
-import { DIGEST, PM, type Rule } from './rules.ts';
+import { MANIFEST_FILE, MANIFEST_SHA256, RELEASE_VERSION } from './release.ts';
+import { CATALOGUE_RULES, type Rule } from './rules.ts';
 
 
 export const CATALOGUE_TYPE = 53000; // COMP_METADATA_TYPE_PAYLOAD_CATALOGUE
@@ -18,25 +17,6 @@ export const CATALOGUE_PATH = '/component_metadata/payloads.json';
 // shortcut: the rehearsal release's manifest has no published URI yet; this is where a GitHub release would serve it.
 const MANIFEST_URI = `https://github.com/Dronecode/mavlink-military/releases/download/v${RELEASE_VERSION}/${MANIFEST_FILE}`;
 
-export const CATALOGUE_RULES = {
-  needed: {
-    text: 'If a function advertises the inhibition or measurement capability, its catalogue entry lists its inventory and the matching service binding.',
-    href: `${PM}#binding-entries-to-functions`,
-  },
-  schema: { text: 'A catalogue validates against the supported schema. It also obeys the rules that the schema gives but cannot check.', href: `${PM}#validating-documents` },
-  binding: { text: 'Every current function has exactly one matching catalogue entry.', href: `${PM}#binding-entries-to-functions` },
-  metadata: { text: 'The Payload Manager answers a request for COMPONENT_METADATA with the URI and CRC of its general metadata file. This file lists the catalogue at a stable URI without fileCrc.', href: `${PM}#publishing-the-catalogue` },
-  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the revision, CRC and counts of the catalogue after startup, after each change, and when requested.', href: `${PM}#publishing-the-catalogue`, reading: DIGEST },
-  change: { text: 'At each change, the Payload Manager puts a complete replacement file at the stable URI. Then it sends an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes`, reading: DIGEST },
-  lease: {
-    text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least one time in each verification period. Only a solicited AVAILABLE reply starts or renews the inventory lease. This reply must agree with a waiting request and with the validated file. The lease expires three periods after the Client sent that request.',
-    href: `${PM}#catalogue-status-and-the-inventory-lease`,
-    reading: 'Simulator interpretation: the simulated Client is equivalent to a ground station that keeps its session values in persistent storage. For this reason, it never uses a session again after a restart, and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
-  },
-  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property that its profile declares.', href: `${PM}#capability-profiles` },
-  profile: { text: 'A capability profile validates against the supported schema. The profiles bound to one function do not use the same identifiers.', href: `${PM}#capability-profiles` },
-  removal: { text: 'If possible, the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT. Then it removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
-} satisfies Record<string, Rule>;
 
 const flagged = (f: FunctionDecl, flag: 'INHIBIT' | 'MEASUREMENT') => f.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`);
 

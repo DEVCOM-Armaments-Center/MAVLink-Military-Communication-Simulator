@@ -2,17 +2,11 @@
 // download of one file, and the grouping of a run's FTP frames into transfers for the log.
 // https://mavlink.io/en/services/ftp.html; transfer profile: PM #retrieving-the-catalogue-and-profiles.
 import { componentKey } from './codec.ts';
-import { BITS_PER_BYTE, type Io, type LogEntry } from './engine.ts';
+import type { Io, LogEntry } from './engine.ts';
+import { BITS_PER_BYTE } from './numbers.ts';
 import { ROUTER } from './router.ts';
-import { PM, type Rule } from './rules.ts';
+import { FTP_RULES, type Rule } from './rules.ts';
 
-export const FTP_RULES = {
-  transfer: {
-    text: 'The Client reads metadata files over MAVLink FTP from the component that advertised them. It makes not more than three attempts in sequence, each of not more than 120 s. It stops an attempt after 10 s with no reply, and uses a limited backoff. Then it waits for at least one verification period before the next series.',
-    href: `${PM}#retrieving-the-catalogue-and-profiles`,
-    reading: 'Values that the simulator selected: the Client sends a request with no reply again, without changes, after 1 s. The server answers a repeated sequence number with its last reply. The backoff is 1 s, then 2 s.',
-  },
-} satisfies Record<string, Rule>;
 
 const OP = { TerminateSession: 1, OpenFileRO: 4, ReadFile: 5, ACK: 128, NAK: 129 } as const;
 const NAK_EOF = 6;
