@@ -8,6 +8,7 @@ import { client } from './client.ts';
 import { type Transfer, transfers } from './ftp.ts';
 import { payloadManager } from './manager.ts';
 import type { ClientAction, ConnectorFault, InventoryChange, Project, Scenario } from './project.ts';
+import { ROUTER, router } from './router.ts';
 import { type Rule, RULES } from './rules.ts';
 import { type Requirement, type Tier, refusals, requirements, tiers } from './validation.ts';
 
@@ -22,7 +23,7 @@ export interface Result {
   catalogues: Record<string, { json: string; bytes: number; reasons: string[] }>;
   /** MAVLink FTP sessions, each shown as one collapsible group; log entries name theirs by index. */
   transfers: Transfer[];
-  parties: { id: string; name: string; role: Party['role'] | 'Device' }[];
+  parties: { id: string; name: string; role: Party['role'] | 'Router' | 'Device' }[];
   log: LogEntry[];
   endMs: number;
 }
@@ -31,7 +32,7 @@ export interface LogEntry {
   sentMs: number;
   receivedMs: number;
   from: string;
-  /** Every party the frame reached, the one it is addressed to first. */
+  /** Every party the frame reached on this hop, the one it is addressed to first. With a Router, a frame travels to it and then on from it. */
   to: string[];
   name: string;
   /** Decoded as the receiver parsed them, with enum names. */
@@ -42,7 +43,7 @@ export interface LogEntry {
   beliefs: Record<string, unknown>;
   /** Index of the MAVLink FTP transfer this frame belongs to. */
   transfer?: number;
-  /** Why the Connector lost it, when it did. */
+  /** Why the Connector lost it, or the Router did not forward it, when so. */
   lost?: string;
 }
 
@@ -55,8 +56,8 @@ export interface Party {
   tx: any;
   start(io: Io): void;
   receive(message: any, io: Io): void;
-  /** Carries out an operator's action from the Scenario (Clients only). */
-  act?(action: ClientAction, io: Io): void;
+  /** Carries out an operator's action from the Scenario (Clients only), for the Payload Manager at `manager` (`system/component`) when it names one. */
+  act?(action: ClientAction, io: Io, manager?: string): void;
   /** What it believes at virtual time `nowMs` (Clients only). */
   belief?(nowMs: number): unknown;
   /** Undergoes a restart or a payload hot-swap (Payload Managers only). */
@@ -88,6 +89,9 @@ export const BITS_PER_BYTE = 10;
  */
 export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
   (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
+
+/** The Router settings of a run: the Scenario's, else the Project's; undefined on a direct Connector. */
+export const routerOf = (project: Project, scenario: Scenario) => scenario.router ?? project.router;
 
 export function run(declared: Project, scenario: Scenario): Result {
   const project = withCatalogues(declared); // a feature that needs a catalogue adds one (catalogue.ts)
@@ -129,6 +133,42 @@ export function run(declared: Project, scenario: Scenario): Result {
     else if ('manager' in f) parties.find((p) => p.id === f.manager)?.fault?.(f);
   };
 
+  const drone = routerOf(project, scenario) && router(routerOf(project, scenario)!);
+  /**
+   * One hop of a frame: from its sender, or from the Router, to `receivers` (to the Router when there are none).
+   * `direction` is the way it crosses the Connector, where the Connector Faults act; a hop on a Client's link has none.
+   */
+  const carry = (from: string, frame: number[], name: string, rule: Rule, receivers: Party[], direction?: 'uplink' | 'downlink', arrived?: () => void) => {
+    const target = parse(frame);
+    const addressed = (p: Party) => +(p.tx.srcSystem === target.target_system && p.tx.srcComponent === target.target_component);
+    const to = receivers.length ? [...receivers].sort((a, b) => addressed(b) - addressed(a)).map((p) => p.id) : [ROUTER];
+    const sent = display(target);
+    const hit = direction && armed.find(({ fault: f, left }) => left > 0 && directions(f.direction).includes(direction)
+      && (!f.message || f.message === name) && matches(sent, f.fields ?? {}));
+    if (hit) hit.left--;
+    const delay = hit?.fault.fault === 'delay' ? hit.fault.delayMs ?? 1000 : 0;
+    const copies = hit?.fault.fault === 'duplicate' ? 2 : 1;
+    const lost = direction && down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : undefined;
+    const line = `${from}>${direction}`; // frames queue behind one another on each link, in each direction
+    for (let copy = 0; copy < copies; copy++) {
+      const receivedMs = Math.max(now, busyUntil.get(line) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
+      busyUntil.set(line, receivedMs);
+      const entry: LogEntry = { sentMs: now, receivedMs, from, to, name, fields: {}, frame, rule, beliefs: {} };
+      log.push(entry);
+      if (lost) {
+        Object.assign(entry, { fields: sent, beliefs: beliefs(), lost });
+        continue;
+      }
+      at(receivedMs, () => {
+        const message = parse(frame);
+        entry.fields = display(message);
+        for (const r of receivers) r.receive(message, io(r));
+        entry.beliefs = beliefs();
+        arrived?.();
+      });
+    }
+  };
+
   const io = (party: Party): Io => ({
     get now() {
       return now;
@@ -143,33 +183,19 @@ export function run(declared: Project, scenario: Scenario): Result {
     },
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
+      const others = parties.filter((p) => p !== party);
       // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
-      const addressed = (p: Party) => +(p.tx.srcSystem === fields.target_system && p.tx.srcComponent === fields.target_component);
-      const receivers = parties.filter((p) => p !== party).sort((a, b) => addressed(b) - addressed(a));
-      const direction = party.role === 'Client' ? 'uplink' : 'downlink';
-      const sent = display(parse(frame));
-      const hit = armed.find(({ fault: f, left }) => left > 0 && directions(f.direction).includes(direction)
-        && (!f.message || f.message === name) && matches(sent, f.fields ?? {}));
-      if (hit) hit.left--;
-      const delay = hit?.fault.fault === 'delay' ? hit.fault.delayMs ?? 1000 : 0;
-      const copies = hit?.fault.fault === 'duplicate' ? 2 : 1;
-      const lost = down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : undefined;
-      for (let copy = 0; copy < copies; copy++) {
-        const receivedMs = Math.max(now, busyUntil.get(party.id) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
-        busyUntil.set(party.id, receivedMs);
-        const entry: LogEntry = { sentMs: now, receivedMs, from: party.id, to: receivers.map((p) => p.id), name, fields: {}, frame, rule, beliefs: {} };
-        log.push(entry);
-        if (lost) {
-          Object.assign(entry, { fields: sent, beliefs: beliefs(), lost });
-          continue;
-        }
-        at(receivedMs, () => {
-          const message = parse(frame);
-          entry.fields = display(message);
-          for (const r of receivers) r.receive(message, io(r));
-          entry.beliefs = beliefs();
-        });
-      }
+      if (!drone) return carry(party.id, frame, name, rule, others, party.role === 'Client' ? 'uplink' : 'downlink');
+      // With a Router each party has its own link to it; a Payload Manager's is the Connector.
+      carry(party.id, frame, name, rule, [], party.role === 'Client' ? undefined : 'downlink', () => {
+        const { to, rule: why, lost } = drone.forward(frame, party.id, parties.map((p) => p.id));
+        if (lost) return log.push({ sentMs: now, receivedMs: now, from: ROUTER, to: [], name, fields: display(parse(frame)), frame, rule: why, beliefs: beliefs(), lost });
+        const onward = others.filter((p) => to.includes(p.id));
+        // shortcut: one transmission to the Payload Managers and one to the Clients, so the links on a side share a queue; queue each link by itself if their load ever differs enough to show.
+        const managers = onward.filter((p) => p.role !== 'Client');
+        if (managers.length) carry(ROUTER, frame, name, why, managers, 'uplink');
+        if (managers.length < onward.length) carry(ROUTER, frame, name, why, onward.filter((p) => p.role === 'Client'));
+      });
     },
   });
 
@@ -177,7 +203,9 @@ export function run(declared: Project, scenario: Scenario): Result {
   for (const p of parties) p.start(io(p));
   for (const a of scenario.actions ?? []) {
     const party = parties.find((p) => p.id === a.client);
-    at(a.atMs, () => party?.act?.(a, io(party)));
+    const manager = project.payloadManagers.find((m) => m.id === a.manager);
+    // A manager the Project does not have is no manager the Client knows: the action does nothing.
+    at(a.atMs, () => party?.act?.(a, io(party), a.manager === undefined ? undefined : manager ? `${manager.systemId}/${manager.componentId}` : ''));
   }
   for (const c of scenario.inventoryChanges ?? []) at(c.atMs, () => parties.find((p) => p.id === c.manager)?.change?.(c));
   for (const l of scenario.linkSpeeds ?? []) {
@@ -200,9 +228,10 @@ export function run(declared: Project, scenario: Scenario): Result {
     tiers: tiers(project),
     catalogues,
     transfers: transfers(shown, speedAt),
-    // One column per party: each Client, then each Payload Manager beside its Device.
+    // One column per party: each Client, the Router, then each Payload Manager beside its Device.
     parties: [
       ...parties.filter((p) => p.role === 'Client').map(({ id, name, role }) => ({ id, name, role })),
+      ...(drone ? [{ id: ROUTER, name: 'Router', role: 'Router' as const }] : []),
       ...parties.filter((p) => p.role !== 'Client').flatMap(({ id, name, role }) => [{ id, name, role }, { id: `${id}-device`, name: 'Device', role: 'Device' as const }]),
     ],
     log: shown,

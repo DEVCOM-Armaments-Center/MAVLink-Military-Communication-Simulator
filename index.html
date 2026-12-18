@@ -191,7 +191,8 @@
           <option value="MAV_LANDED_STATE_IN_AIR">In the air</option>
           <option value="MAV_LANDED_STATE_LANDING">Landing</option>
         </select></label>
-        <details class="info"><summary>About</summary><p>A change here is replayed from the current time. The landed state is a setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives.</p></details>
+        <label>Router <select id="router"></select></label>
+        <details class="info"><summary>About</summary><p>A change of link speed or landed state is replayed from the current time. The landed state is a setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives. A Router puts the drone between the Clients and the Payload Managers; it is part of the Project, so the run starts again. <a href="about.html#routers">Router presets</a></p></details>
       </fieldset>
       <fieldset class="group">
         <legend>Faults</legend>
@@ -206,7 +207,7 @@
       <section class="pane" aria-labelledby="diagram-heading">
         <div class="pane-head">
           <h2 id="diagram-heading">Messages on the Connector</h2>
-          <details class="info"><summary>How to read</summary><p>One column per party, one row per message, in order of receipt with the time of receipt. Every party on the Connector receives every message: the arrow points at the party it is addressed to, or at the first receiver when it names none; a circle marks each other party that receives it. A dotted arrow has no MAVLink frame: it happens off the Connector.</p></details>
+          <details class="info"><summary>How to read</summary><p>One column per party, one row per message, in order of receipt with the time of receipt. On a direct Connector every party receives every message; with a Router, each message goes to the Router and on from it. The arrow points at the party it is addressed to, or at the first receiver when it names none; a circle marks each other party that receives it. A dotted arrow has no MAVLink frame: it happens off the Connector.</p></details>
         </div>
         <div id="diagram"></div>
       </section>
@@ -259,7 +260,7 @@
       </section>
     </div>
 
-    <footer><p id="release"></p></footer>
+    <footer><p id="release"></p><p><a href="about.html">About</a></p></footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

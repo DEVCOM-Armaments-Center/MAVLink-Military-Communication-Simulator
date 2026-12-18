@@ -1,0 +1,24 @@
+{
+  "name": "Requests Through a Router",
+  "description": "The specification's Requests Through a Router: ground stations A and B reach Payload Managers 1/1 and 1/191 through a Router that cannot decode the dialect, so it forwards every PAYLOAD_* message on every other link. A asks manager 1/1 for a self-test. Both managers receive the request and only 1/1 answers; both stations receive the status and only A takes it. The Router forwards each frame unchanged, so A stays the packet source and the answers name it. The specification draws the final status before the PAYLOAD_STATE; it does not fix their order, and here the state comes first.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#requests-through-a-router",
+  "example": "two-managers-router",
+  "untilMs": 3000,
+  "actions": [
+    { "atMs": 1500, "client": "gcs-a", "manager": "manager-a", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 10, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The Router can decode HEARTBEAT and forwards manager 1/1's on every other link", "message": { "name": "HEARTBEAT", "from": "router", "to": "gcs-b" } },
+    { "label": "COMMAND_LONG is a common message, so the Router routes A's catalogue status request by its target, to manager 1/1 only, as the same packet", "message": { "name": "COMMAND_LONG", "from": "router", "to": "manager-a", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 1, "param5": 7 } } },
+    { "label": "The command's packet source is still 255/190, so the status names A as its requester, and A can match it", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "router", "to": "gcs-a", "fields": { "requester_system_id": 255, "requester_component_id": 190, "session_id": 7, "request_id": 1 } } },
+    { "label": "Ground station A has discovered payload 10 of both managers", "belief": { "client": "gcs-a", "expect": { "1/1": { "functions": { "10/1": { "functionLabel": "Light" } } }, "1/191": { "functions": { "10/1": { "functionLabel": "Strobe" } } } } } },
+    { "label": "Ground station A sends PAYLOAD_OPERATION_REQUEST(target=1/1, requester=255/190, RUN_SELF_TEST) to the Router", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs-a", "to": "router", "fields": { "target_system": 1, "target_component": 1, "requester_system_id": 255, "requester_component_id": 190, "request_id": 3, "payload_id": 10, "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST" } } },
+    { "label": "The Router cannot read its target and forwards it to both managers: 1/191 receives the request for 1/1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "to": "manager-b", "fields": { "target_system": 1, "target_component": 1, "request_id": 3 } } },
+    { "label": "Manager 1/191 ignores it without a status: it is not addressed to 1/191", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager-b", "absent": true } },
+    { "label": "Manager 1/1 runs the self-test on its payload 10", "message": { "name": "Device interface: run_self_test", "from": "manager-a" } },
+    { "label": "PAYLOAD_STATE(payload 10, function 1) of manager 1/1 reaches both ground stations", "message": { "name": "PAYLOAD_STATE", "from": "router", "to": "gcs-b", "fields": { "payload_id": 10, "function_id": 1, "original_system_id": 1, "original_component_id": 1 } } },
+    { "label": "Manager 1/1 sends PAYLOAD_OPERATION_STATUS(target=255/190, requester=255/190, COMPLETED, SUCCESS)", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager-a", "to": "router", "fields": { "target_system": 255, "target_component": 190, "requester_system_id": 255, "requester_component_id": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The Router forwards the status to A and to B; B receives a status whose requester is not 254/190, and discards it", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs-b", "fields": { "requester_system_id": 255, "requester_component_id": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
+    { "label": "Ground station A matches it: its request 3 is COMPLETED with SUCCESS", "belief": { "client": "gcs-a", "expect": { "1/1": { "requests": { "3": { "operation": "RUN_SELF_TEST", "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+  ]
+}

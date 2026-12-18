@@ -3,7 +3,7 @@
 // any other a Runtime-only Payload Manager. The rules live in their own modules:
 // processing.ts (processing order), records.ts (request records and repeats), lifecycle.ts
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
-import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, generalMetadata } from './catalogue.ts';
+import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
 import { REPORT_UNCERTAINTY_USEC, managerClock } from './clock.ts';
 import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
@@ -11,6 +11,7 @@ import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, tra
 import { mavlink20 } from './mavlink.ts';
 import { type Ending, type Op, functionOperations } from './operations.ts';
 import { ftpServer } from './ftp.ts';
+import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, prevents } from './inhibitions.ts';
 import { processRequest } from './processing.ts';
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { records as recordStore } from './records.ts';
@@ -80,24 +81,78 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const records = recordStore(clk);
   publish();
 
-  // Each function: its declaration, its operations (from start()), and its PAYLOAD_STATE renewal.
-  const track = (p: PayloadDecl) => p.functions.map((f) => ({
-    p, f, traits: traitsOf(f.capabilityFlags, f.activationPattern),
-    behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
-    ops: undefined as unknown as ReturnType<typeof functionOperations>,
-    seq: 0, generation: 0, renewUntil: -1, kept: false,
-    resourceSeq: 0,
-  }));
+  // Each function: its declaration, its operations (from start()), its PAYLOAD_STATE renewal, and the
+  // Device's state of each inhibition and measurement its catalogue entry lists, which outlasts a restart.
+  const track = (p: PayloadDecl) => p.functions.map((f) => {
+    const entry = functionEntry(decl, p, f.functionId);
+    return {
+      p, f, traits: traitsOf(f.capabilityFlags, f.activationPattern),
+      behaviour: behaviours.find((b) => b.manager === decl.id && b.payloadId === p.payloadId && b.functionId === f.functionId),
+      ops: undefined as unknown as ReturnType<typeof functionOperations>,
+      seq: 0, generation: 0, renewUntil: -1, kept: false,
+      resourceSeq: 0,
+      inhibits: (entry?.inhibitions ?? []).map((i: any) => ({
+        id: i.inhibitId as number, prevents: i.prevents as unknown[], state: 'CLEAR', reason: 'UNKNOWN', measurementId: 0, role: 'UNKNOWN', seq: 0, generation: 0,
+      })) as Inhibit[],
+      measures: (entry?.measurements ?? []).map((m: any) => ({
+        id: m.measurementId as number, kind: m.measurementKind as number, value: NaN, validity: 'NOT_AVAILABLE', health: 'NOMINAL', seq: 0, changedMs: -Infinity, pending: false,
+      })) as Measure[],
+      /** The link to its Device is lost: nothing new to report. */
+      lost: false,
+    };
+  });
   const functions = payloads.flatMap(track);
   type Fn = (typeof functions)[number];
   /** Connects a function, and schedules its Device's own events. */
   const setUp = (fn: Fn) => {
     connect(fn);
+    const at = { payload_id: fn.p.payloadId, function_id: fn.f.functionId };
     for (const ev of fn.behaviour?.events ?? []) {
       io.after(ev.atMs, () => {
+        if (fn.lost) return;
+        if (ev.health) {
+          fn.ops.fn.health = short('PAYLOAD_HEALTH_', ev.health);
+          io.device(`Device interface: health ${fn.ops.fn.health.toLowerCase()}`, at, RULES.device, true);
+          changed(fn);
+        }
+        if (!ev.activationState) return;
         const state = short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State;
-        io.device(`Device interface: ${state.toLowerCase()}`, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, change_source: ev.changeSource }, RULES.device, true);
-        fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource));
+        io.device(`Device interface: ${state.toLowerCase()}`, { ...at, change_source: ev.changeSource }, RULES.device, true);
+        fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource!));
+      });
+    }
+    // shortcut: a Device event for an inhibition or measurement the catalogue does not list is ignored.
+    for (const ev of fn.behaviour?.inhibitions ?? []) {
+      io.after(ev.atMs, () => {
+        const rec = fn.inhibits.find((r) => r.id === ev.inhibitId);
+        if (!rec || fn.lost) return;
+        const state = short('PAYLOAD_INHIBIT_STATE_', ev.inhibitState);
+        io.device(`Device interface: inhibition ${rec.id} ${state.toLowerCase()}`, { ...at, inhibit_id: rec.id }, RULES.device, true);
+        Object.assign(rec, {
+          state, reason: ev.inhibitReason ? short('PAYLOAD_INHIBIT_REASON_', ev.inhibitReason) : rec.reason,
+          measurementId: ev.measurementId ?? rec.measurementId,
+          role: ev.measurementRole ? short('PAYLOAD_INHIBIT_MEASUREMENT_ROLE_', ev.measurementRole) : rec.role,
+        });
+        reportInhibit(fn, rec, INHIBIT_RULES.reported);
+      });
+    }
+    for (const ev of fn.behaviour?.measurements ?? []) {
+      io.after(ev.atMs, () => {
+        const rec = fn.measures.find((r) => r.id === ev.measurementId);
+        if (!rec || fn.lost) return;
+        const validity = short('PAYLOAD_MEASUREMENT_VALIDITY_', ev.measurementValidity ?? 'PAYLOAD_MEASUREMENT_VALIDITY_VALID');
+        const health = short('PAYLOAD_HEALTH_', ev.health ?? 'PAYLOAD_HEALTH_NOMINAL');
+        io.device(`Device interface: measurement ${rec.id} ${validity === 'VALID' ? ev.value : validity.toLowerCase()}`, { ...at, measurement_id: rec.id }, RULES.device, true);
+        const moved = validity !== rec.validity || health !== rec.health;
+        Object.assign(rec, { value: ev.value ?? NaN, validity, health });
+        if (moved) measurementChanged(fn, rec); // a new value alone waits for a request or the schedule
+      });
+    }
+    const lostAt = fn.behaviour?.linkLostAtMs;
+    if (lostAt !== undefined) {
+      io.after(lostAt, () => {
+        io.device('Device interface: link to the device lost', at, INHIBIT_RULES.deviceLost, true);
+        fn.lost = true;
       });
     }
     for (const ev of fn.behaviour?.resource?.events ?? []) {
@@ -120,6 +175,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   /** One new PAYLOAD_STATE observation, renewed while the rules keep it current. */
   const reportState = (fn: Fn, rule: Rule) => {
+    if (fn.lost) return;
     const s = fn.ops.fn;
     io.send('PAYLOAD_STATE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
@@ -146,7 +202,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   /** One new PAYLOAD_RESOURCE observation. It is not renewed as PAYLOAD_STATE is: without a stream rule it goes stale. */
   const reportResource = (fn: Fn, rule: Rule) => {
     const u = fn.ops.units;
-    if (!u || !fn.traits.flags.has('RESOURCE')) return;
+    if (!u || !fn.traits.flags.has('RESOURCE') || fn.lost) return;
     io.send('PAYLOAD_RESOURCE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.resourceSeq, valid_for_msec: VALID_MS,
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, replenishment_epoch: u.epoch,
@@ -154,6 +210,42 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       payload_id: fn.p.payloadId, function_id: fn.f.functionId, resource_id: fn.f.functionId, ...ids,
       resource_state: !u.known ? 'UNKNOWN' : u.remaining ? 'AVAILABLE' : 'EXHAUSTED',
     }, rule);
+  };
+
+  /** One new PAYLOAD_INHIBIT observation, renewed for as long as the instance lasts. */
+  const reportInhibit = (fn: Fn, rec: Inhibit, rule: Rule) => {
+    if (fn.lost || down) return; // before startup, the startup announcement carries it
+    io.send('PAYLOAD_INHIBIT', {
+      ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++rec.seq, valid_for_msec: INHIBIT_VALID_MS,
+      time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
+      inhibit_id: rec.id, measurement_id: rec.measurementId, inhibit_state: rec.state, inhibit_reason: rec.reason, measurement_role: rec.role,
+    }, rule);
+    const generation = ++rec.generation;
+    io.after(INHIBIT_RENEW_MS, () => { if (rec.generation === generation) reportInhibit(fn, rec, INHIBIT_RULES.reported); });
+  };
+  const reportInhibits = (fn: Fn) => fn.inhibits.forEach((rec) => reportInhibit(fn, rec, INHIBIT_RULES.reported));
+  /** One new PAYLOAD_MEASUREMENT observation; its value is NaN unless VALID. */
+  const reportMeasurement = (fn: Fn, rec: Measure, rule: Rule) => {
+    if (fn.lost || down) return;
+    io.send('PAYLOAD_MEASUREMENT', {
+      ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++rec.seq, valid_for_msec: MEASUREMENT_VALID_MS,
+      time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, payload_id: fn.p.payloadId, function_id: fn.f.functionId, ...ids,
+      measurement_id: rec.id, measurement_kind: rec.kind, value: rec.validity === 'VALID' ? rec.value : NaN,
+      measurement_validity: rec.validity, health: rec.health, measurement_flags: 0,
+    }, rule);
+  };
+  /** A change of validity or health goes out at once, or at the end of half a validity period after the last, with the latest value. */
+  const measurementChanged = (fn: Fn, rec: Measure) => {
+    if (rec.pending) return;
+    const send = () => {
+      rec.pending = false;
+      rec.changedMs = io.now;
+      reportMeasurement(fn, rec, INHIBIT_RULES.measurementChange);
+    };
+    const wait = rec.changedMs + MEASUREMENT_VALID_MS / 2 - io.now;
+    if (wait <= 0) return send();
+    rec.pending = true;
+    io.after(wait, send);
   };
 
   const status = (fn: Fn | undefined, op: Op, e: Ending) => {
@@ -215,6 +307,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       status: (op, e) => fn.ops === ops && status(fn, op, e),
       changed: () => fn.ops === ops && changed(fn),
       unitsChanged: () => fn.ops === ops && reportResource(fn, RULES.resourceChange),
+      inhibited: (operation, activeOnly) => fn.inhibits.some((r) => prevents(operation, r.prevents, r.state, activeOnly)),
       device: (name, operation, fromDevice) => fn.ops === ops
         && io.device(name, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, operation }, RULES.device, fromDevice),
     }, state);
@@ -222,6 +315,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     fn.generation++; // ends the renewals of the one before
     fn.seq = 0;
     fn.resourceSeq = 0;
+    for (const r of [...fn.inhibits, ...fn.measures]) r.seq = 0;
+    for (const r of fn.inhibits) r.generation++; // ends their renewals until the new instance reports them
     fn.kept = keptCurrent(ops.fn.state, fn.traits);
     fn.renewUntil = fn.kept ? Infinity : -1;
   };
@@ -250,6 +345,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       catalogueStatus(RULES.restart);
       for (const fn of functions) payloadInfo(fn, RULES.restart);
       for (const fn of functions) reportState(fn, RULES.restart);
+      functions.forEach(reportInhibits);
     });
   };
 
@@ -270,6 +366,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     publish();
     if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change); // the new instance epoch is in the catalogue
     for (const fn of swapped) payloadInfo(fn, RULES.replaced);
+    swapped.forEach(reportInhibits);
   };
 
   /** The COMMAND_LONG being answered. */
@@ -278,14 +375,16 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const { srcSystem, srcComponent } = asked._header;
     io.send('COMMAND_ACK', { command: asked.command, result, target_system: srcSystem, target_component: srcComponent }, rule);
   };
-  // shortcut: one output path, the Connector; a Router (ticket 12) adds paths of its own.
+  // One output path, the Connector. Behind a Router it is the manager's link to the Router, so every Client shares its rules, budget and reserve.
   const queries = streams({
     now: () => io.now,
     bitsPerSecond: () => io.bitsPerSecond,
     // The resource_id of a function that reports a resource is its function_id (RULES.resourceQuery's reading).
-    functions: () => functions.map(({ p, f, ops, traits }) => ({
+    functions: () => functions.map(({ p, f, ops, traits, inhibits, measures }) => ({
       payloadId: p.payloadId, functionId: f.functionId, ...(ops.units && traits.flags.has('RESOURCE') ? { resourceId: f.functionId } : {}),
+      inhibitIds: inhibits.map((r) => r.id), measurementIds: measures.map((r) => r.id),
     })),
+    catalogue: !!decl.catalogue,
     after: (ms, action) => io.after(ms, action),
     ack,
     report(message, target, rule, correlation) {
@@ -293,6 +392,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       if (message === 'PAYLOAD_STATE') return reportState(fn!, rule);
       if (message === 'PAYLOAD_INFO') return payloadInfo(fn!, rule);
       if (message === 'PAYLOAD_RESOURCE') return reportResource(fn!, rule);
+      if (message === 'PAYLOAD_INHIBIT') return reportInhibit(fn!, fn!.inhibits.find((r) => r.id === target!.recordId)!, rule);
+      if (message === 'PAYLOAD_MEASUREMENT') return reportMeasurement(fn!, fn!.measures.find((r) => r.id === target!.recordId)!, rule);
       const { srcSystem, srcComponent } = asked._header;
       catalogueStatus(rule, correlation && {
         ...correlation, requester_system_id: srcSystem, requester_component_id: srcComponent, target_system: srcSystem, target_component: srcComponent,
@@ -309,11 +410,14 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     },
     start(own) {
       io = own;
+      down = true; // until its first frame
       functions.forEach(setUp);
       io.after(STARTUP_MS, () => {
+        down = false;
         heartbeat();
         catalogueStatus(RULES.announce);
         for (const fn of functions) payloadInfo(fn, RULES.announce);
+        functions.forEach(reportInhibits);
       });
     },
     linkChanged: () => queries.capacityChanged(),
@@ -329,12 +433,14 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         publish();
         catalogueStatus(decl.catalogue ? CATALOGUE_RULES.change : RULES.announce);
         for (const fn of added) payloadInfo(fn, RULES.announce);
+        added.forEach(reportInhibits);
         return queries.capacityChanged();
       }
       const gone = functions.filter(({ p, f }) => p.payloadId === c.remove.payloadId && (c.remove.functionId === undefined || f.functionId === c.remove.functionId));
       for (const fn of gone) {
         fn.ops.fn.availability = 'NOT_PRESENT';
         fn.renewUntil = -1;
+        for (const r of fn.inhibits) r.generation++; // silence never removes an inhibition; the next catalogue does
         reportState(fn, CATALOGUE_RULES.removal);
         functions.splice(functions.indexOf(fn), 1);
         fn.p.functions = fn.p.functions.filter((f) => f !== fn.f);
@@ -377,5 +483,8 @@ function ruleFor(e: Ending, op: Op, traits?: Traits): Rule {
   if (traits && protectiveOf(op.operation, traits)) return RULES.protective;
   return op.stop ? RULES.stop : RULES.operation;
 }
+
+interface Inhibit { id: number; prevents: unknown[]; state: string; reason: string; measurementId: number; role: string; seq: number; generation: number }
+interface Measure { id: number; kind: number; value: number; validity: string; health: string; seq: number; changedMs: number; pending: boolean }
 
 const hexBytes = (hex: string) => hex.match(/../g)!.map((b) => parseInt(b, 16));

@@ -15,7 +15,8 @@ const PATTERNS: Record<string, string> = {
 
 /** Schema errors of a Project-shaped value, each at its JSON Pointer; empty when valid. */
 export function schemaErrors(value: unknown): { path: string; message: string }[] {
-  return validate(value) ? [] : validate.errors!.map((e) => ({ path: e.instancePath, message: PATTERNS[e.params.pattern] ?? e.message ?? 'invalid' }));
+  // The schema's one `not` keeps the id router for the Router.
+  return validate(value) ? [] : validate.errors!.map((e) => ({ path: e.instancePath, message: e.keyword === 'not' ? 'must not be router, which names the Router' : PATTERNS[e.params.pattern] ?? e.message ?? 'invalid' }));
 }
 
 /** Reads a Project file; anything that is not a valid Project is refused with the reasons. */

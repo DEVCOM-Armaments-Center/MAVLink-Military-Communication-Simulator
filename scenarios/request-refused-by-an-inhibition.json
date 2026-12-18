@@ -1,0 +1,37 @@
+{
+  "name": "Request Refused by an Inhibition",
+  "description": "The specification's Request Refused by an Inhibition sequence. The winch's safety cover opens, so the Payload Manager reports inhibition 9 ACTIVE at once, and the catalogue lists activate in its prevents: the operator's ACTIVATE is rejected INHIBITED at step 13. Once the cover closes and inhibition 9 reports CLEAR, the operator sends a new request, which the Device carries out. The rejected request is never resent under its own request_id. The Client's request IDs (3 and 4) stand for the diagram's 50 and 51.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#request-refused-by-an-inhibition",
+  "example": "cargo-winch",
+  "untilMs": 4500,
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 10,
+      "functionId": 1,
+      "inhibitions": [
+        { "atMs": 1000, "inhibitId": 9, "inhibitState": "PAYLOAD_INHIBIT_STATE_ACTIVE", "inhibitReason": "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK" },
+        { "atMs": 2500, "inhibitId": 9, "inhibitState": "PAYLOAD_INHIBIT_STATE_CLEAR", "inhibitReason": "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK" }
+      ]
+    }
+  ],
+  "actions": [
+    { "atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 10, "functionId": 1 },
+    { "atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 10, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "Device interface: safety cover open", "message": { "name": "Device interface: inhibition 9 active", "from": "manager-device" } },
+    { "label": "PAYLOAD_INHIBIT(inhibit_id=9, ACTIVE, reason=DEVICE_INTERLOCK), sent on the change", "message": { "name": "PAYLOAD_INHIBIT", "from": "manager", "fields": { "payload_id": 10, "function_id": 1, "inhibit_id": 9, "inhibit_state": "PAYLOAD_INHIBIT_STATE_ACTIVE", "inhibit_reason": "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK", "measurement_id": 0, "measurement_role": "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_UNKNOWN" } } },
+    { "label": "Client shows inhibition 9 ACTIVE and current, so not all expected records report clear", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "10/1": { "inhibitions": { "allClear": false, "records": { "9": { "state": "ACTIVE", "freshness": "current" } } } } } } } } },
+    { "label": "PAYLOAD_OPERATION_REQUEST(request=3, ACTIVATE)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_ACTIVATE" } } },
+    { "label": "PAYLOAD_OPERATION_STATUS(request=3, REJECTED, INHIBITED)", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_INHIBITED" } } },
+    { "label": "Device interface: safety cover closed", "message": { "name": "Device interface: inhibition 9 clear", "from": "manager-device" } },
+    { "label": "PAYLOAD_INHIBIT(inhibit_id=9, CLEAR)", "message": { "name": "PAYLOAD_INHIBIT", "from": "manager", "fields": { "inhibit_id": 9, "inhibit_state": "PAYLOAD_INHIBIT_STATE_CLEAR" } } },
+    { "label": "Every listed inhibition of the motor has a current CLEAR report, under a held lease: all expected records report clear", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held", "functions": { "10/1": { "inhibitions": { "allClear": true } } } } } } },
+    { "label": "A new request, 4: PAYLOAD_OPERATION_REQUEST(request=4, ACTIVATE)", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 4, "operation": "PAYLOAD_OPERATION_ACTIVATE" } } },
+    { "label": "Device interface: activate (logged as the command leaves, before the status frame arrives)", "message": { "name": "Device interface: activate", "from": "manager" } },
+    { "label": "PAYLOAD_OPERATION_STATUS(request=4, ACCEPTED)", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "PAYLOAD_OPERATION_STATUS(request=4, COMPLETED, SUCCESS)", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 4, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Request 3 is never resent", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3 }, "absent": true } }
+  ]
+}

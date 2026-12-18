@@ -1,0 +1,19 @@
+{
+  "name": "Requests routed by target",
+  "description": "The simulator's own Scenario, not a specification sequence: the same request as Requests Through a Router, through a Router built with the dialect. It reads the target of every PAYLOAD_* message, so the request reaches only manager 1/1 and its status only ground station A. A report names no target and still goes to every other link.",
+  "example": "two-managers-router",
+  "untilMs": 3000,
+  "router": { "preset": "dialect", "behaviour": "route-by-target" },
+  "actions": [
+    { "atMs": 1500, "client": "gcs-a", "manager": "manager-a", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 10, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "Ground station A sends PAYLOAD_OPERATION_REQUEST(target=1/1, RUN_SELF_TEST) to the Router", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs-a", "to": "router", "fields": { "target_system": 1, "target_component": 1, "request_id": 3 } } },
+    { "label": "The Router reads the target: manager 1/191 never receives a request", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "to": "manager-b", "absent": true } },
+    { "label": "It forwards the request to manager 1/1 only", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "to": "manager-a", "fields": { "request_id": 3 } } },
+    { "label": "Ground station B never receives a status: each is addressed to A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "to": "gcs-b", "absent": true } },
+    { "label": "PAYLOAD_STATE names no target, so it still reaches ground station B", "message": { "name": "PAYLOAD_STATE", "from": "router", "to": "gcs-b", "fields": { "payload_id": 10, "function_id": 1, "original_component_id": 1, "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
+    { "label": "The Router forwards the COMPLETED status to ground station A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs-a", "fields": { "target_system": 255, "target_component": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Ground station A holds its request 3 COMPLETED with SUCCESS", "belief": { "client": "gcs-a", "expect": { "1/1": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+  ]
+}

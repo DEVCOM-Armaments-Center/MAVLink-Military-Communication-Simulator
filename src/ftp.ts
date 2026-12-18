@@ -2,6 +2,7 @@
 // download of one file, and the grouping of a run's FTP frames into transfers for the log.
 // https://mavlink.io/en/services/ftp.html; transfer profile: PM #retrieving-the-catalogue-and-profiles.
 import type { Io, LogEntry } from './engine.ts';
+import { ROUTER } from './router.ts';
 import type { Rule } from './rules.ts';
 
 const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
@@ -148,8 +149,10 @@ export function transfers(log: LogEntry[], speedAt: (ms: number) => number): Tra
   for (const e of log) {
     if (e.name !== 'FILE_TRANSFER_PROTOCOL') continue;
     const p = unpack(hex(e.fields.payload as string));
-    const pair = [e.from, e.to[0]].sort().join('|');
-    if (p.opcode === OP.OpenFileRO) {
+    // The session's two components, by MAVLink identity: through a Router a frame is logged on both of its hops.
+    const pair = [`${e.frame[5]}/${e.frame[6]}`, `${e.fields.target_system}/${e.fields.target_component}`].sort().join('|');
+    const onward = e.from === ROUTER;
+    if (p.opcode === OP.OpenFileRO && !onward) {
       open.set(pair, out.length);
       out.push({ client: e.from, server: e.to[0], path: String.fromCharCode(...p.data), bytes: 0, read: 0, frames: 0, startMs: e.sentMs, endMs: e.receivedMs, bitsPerSecond: speedAt(e.sentMs) });
     }
@@ -157,8 +160,12 @@ export function transfers(log: LogEntry[], speedAt: (ms: number) => number): Tra
     if (i === undefined) continue;
     const t = out[i];
     e.transfer = i;
-    t.frames++;
     t.endMs = e.receivedMs;
+    if (onward) {
+      if (p.opcode === OP.OpenFileRO && e.to.length) t.server = e.to[0]; // the Router's hop names the server
+      continue; // a frame is counted on its first hop
+    }
+    t.frames++;
     if (p.opcode === OP.ACK && p.reqOpcode === OP.OpenFileRO) t.bytes = p.data[0] | (p.data[1] << 8) | (p.data[2] << 16) | (p.data[3] << 24);
     if (p.opcode === OP.ACK && p.reqOpcode === OP.ReadFile) t.read += p.size;
   }

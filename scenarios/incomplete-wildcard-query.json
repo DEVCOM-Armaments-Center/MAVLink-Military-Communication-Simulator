@@ -1,0 +1,166 @@
+{
+  "name": "Incomplete Wildcard Query",
+  "description": "The specification's Incomplete Wildcard Query sequence. The operator queries every measurement of the hook release; the reply for measurement 2 is lost on the Connector. The Client compares the replies with the catalogue inventory, finds measurement 2 missing once the reply window has passed, and requests that record by its full selectors.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#incomplete-wildcard-query",
+  "example": "cargo-winch",
+  "untilMs": 5000,
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 10,
+      "functionId": 2,
+      "measurements": [
+        {
+          "atMs": 1000,
+          "measurementId": 1,
+          "value": 31.5
+        },
+        {
+          "atMs": 1000,
+          "measurementId": 2,
+          "value": 24.5
+        },
+        {
+          "atMs": 1000,
+          "measurementId": 3,
+          "value": 0
+        }
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "atMs": 1400,
+      "fault": "drop",
+      "direction": "downlink",
+      "message": "PAYLOAD_MEASUREMENT",
+      "fields": {
+        "measurement_id": 2
+      }
+    }
+  ],
+  "actions": [
+    {
+      "atMs": 1500,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_REQUEST_MESSAGE",
+        "message": "PAYLOAD_MEASUREMENT",
+        "payloadId": 10,
+        "functionId": 2
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "label": "Device interface: readings for measurements 1-3",
+      "message": {
+        "name": "Device interface: measurement 3 0",
+        "from": "manager-device"
+      }
+    },
+    {
+      "label": "MAV_CMD_REQUEST_MESSAGE(PAYLOAD_MEASUREMENT, payload 10, function 2, all records)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53104 (PAYLOAD_MEASUREMENT)",
+          "param2": 10,
+          "param3": 2,
+          "param4": 0
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=1)",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 2,
+          "measurement_id": 1
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=2) lost",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 2,
+          "measurement_id": 2
+        },
+        "lost": true
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=3)",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 2,
+          "measurement_id": 3
+        }
+      }
+    },
+    {
+      "label": "Compared with the catalogue inventory: MAV_CMD_REQUEST_MESSAGE(PAYLOAD_MEASUREMENT, payload 10, function 2, measurement 2)",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53104 (PAYLOAD_MEASUREMENT)",
+          "param2": 10,
+          "param3": 2,
+          "param4": 2
+        }
+      }
+    },
+    {
+      "label": "COMMAND_ACK(ACCEPTED)",
+      "message": {
+        "name": "COMMAND_ACK",
+        "from": "manager",
+        "fields": {
+          "result": "MAV_RESULT_ACCEPTED"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_MEASUREMENT(measurement_id=2)",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 2,
+          "measurement_id": 2,
+          "value": 24.5
+        }
+      }
+    },
+    {
+      "label": "No other record is requested again",
+      "message": {
+        "name": "COMMAND_LONG",
+        "from": "gcs",
+        "fields": {
+          "param1": "53104 (PAYLOAD_MEASUREMENT)"
+        },
+        "absent": true
+      }
+    }
+  ]
+}

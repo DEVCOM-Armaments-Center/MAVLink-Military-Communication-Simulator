@@ -58,10 +58,11 @@ const ENUMS: Record<string, string> = {
   availability: 'PAYLOAD_AVAILABILITY', activation_state: 'PAYLOAD_ACTIVATION_STATE', health: 'PAYLOAD_HEALTH',
   data_quality: 'PAYLOAD_DATA_QUALITY', change_source: 'PAYLOAD_CHANGE_SOURCE', preempting_change_source: 'PAYLOAD_CHANGE_SOURCE',
   self_activation: 'PAYLOAD_SELF_ACTIVATION', severity: 'MAV_SEVERITY',
-  resource_state: 'PAYLOAD_RESOURCE_STATE',
+  resource_state: 'PAYLOAD_RESOURCE_STATE', inhibit_state: 'PAYLOAD_INHIBIT_STATE', inhibit_reason: 'PAYLOAD_INHIBIT_REASON',
+  measurement_role: 'PAYLOAD_INHIBIT_MEASUREMENT_ROLE', measurement_kind: 'PAYLOAD_MEASUREMENT_KIND', measurement_validity: 'PAYLOAD_MEASUREMENT_VALIDITY',
 };
 const enumOf = (message: string, field: string): string | undefined => ENUMS[`${message}.${field}`] ?? ENUMS[field];
-const BITMASKS: Record<string, string> = { base_mode: 'MAV_MODE_FLAG', capability_flags: 'PAYLOAD_CAPABILITY_FLAGS' };
+const BITMASKS: Record<string, string> = { base_mode: 'MAV_MODE_FLAG', capability_flags: 'PAYLOAD_CAPABILITY_FLAGS', measurement_flags: 'PAYLOAD_MEASUREMENT_FLAGS' };
 const BYTES = new Set(['definition_manifest_sha256', 'payload']); // payload: FILE_TRANSFER_PROTOCOL's
 
 /** The value of an enum entry, by its full name. */

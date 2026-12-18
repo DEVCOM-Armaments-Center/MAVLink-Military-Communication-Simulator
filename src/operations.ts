@@ -7,6 +7,7 @@ import {
   type Operation, type State, type Stop, type Traits,
   canReportArmed, conflicts, initialState, outcome, precondition, protectionRemoved, protectiveOf, resting, stopReached, transitional, undoes, undone,
 } from './lifecycle.ts';
+import { INHIBIT_RULES } from './inhibitions.ts';
 import type { DeviceBehaviour, DeviceOutcome } from './project.ts';
 import type { RequestRecord } from './records.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -38,6 +39,8 @@ export interface Outputs {
   device?(name: string, operation: string, fromDevice: boolean): void;
   /** The function's units changed; report them. */
   unitsChanged(): void;
+  /** Whether a listed inhibition prevents the operation: one ACTIVE, or with `activeOnly` false also UNKNOWN or FAULT. */
+  inhibited?(operation: Operation, activeOnly: boolean): boolean;
 }
 
 const requesterOf = (op: Op) => ({ system: op.request.requester_system_id as number, component: op.request.requester_component_id as number });
@@ -195,8 +198,10 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     const removes = protectiveOf(op.operation, traits);
     if (removes) {
       if (protectionRemoved(removes, counted())) return out.status(op, { ...SUCCESS, rule: RULES.protective });
-      // Refused only when busy; availability and health never refuse it. shortcut: no constraints or inhibitions without a catalogue (ticket 15).
+      // Refused only when busy or by a currently ACTIVE inhibition; availability and health never refuse it.
+      // A declared constraint names profile actions and properties (ticket 16), so none excludes a generic operation.
       if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE', rule: RULES.protective });
+      if (out.inhibited?.(op.operation, true)) return out.status(op, { stage: 'REJECTED', result: 'INHIBITED', rule: RULES.protective });
       accept(op);
       return device.send(op.operation, op);
     }
@@ -207,7 +212,8 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' }); // busy
     // The resource policy: an activation needs a unit that is known to be there.
     if (op.operation === 'ACTIVATE' && units && !(units.known && units.remaining > 0)) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' });
-    // shortcut: no health or inhibition policy refuses an operation; ticket 15 brings inhibitions.
+    // shortcut: no health policy refuses an operation.
+    if (out.inhibited?.(op.operation, false)) return out.status(op, { stage: 'REJECTED', result: 'INHIBITED', rule: INHIBIT_RULES.inhibited });
     accept(op);
     device.send(op.operation, op);
   }
