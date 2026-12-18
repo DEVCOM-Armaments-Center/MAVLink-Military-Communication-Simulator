@@ -15,7 +15,7 @@ import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail, ruleBlock, secs } from './detail.ts';
 import { type Operation, beliefsView } from './beliefs-view.ts';
 import { type Blocker, stepsEditor } from './steps.ts';
-import { forget, projectFiles } from './files.ts';
+import { forget, notice, projectFiles } from './files.ts';
 import { plain, stepOf } from './problems.ts';
 import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
@@ -115,7 +115,9 @@ const changed = () => canonical(project) !== opened;
 
 /** After every change: keep the Project, check it, and replay it. */
 function load() {
-  localStorage.setItem(STORE, JSON.stringify(project));
+  try {
+    localStorage.setItem(STORE, JSON.stringify(project));
+  } catch {} // site data blocked or full: the page still runs, and the next visit starts from the first Example
   const json = canonical(project);
   example = [...examples].find(([, p]) => canonical(p) === json)?.[0] ?? '';
   exampleSelect.value = example;
@@ -141,6 +143,7 @@ function load() {
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => { expanded.clear(); start(options[+scenarioSelect.value]); };
   const linked = options.findIndex((s) => 'key' in s && s.key === linkedScenario);
+  if (linkedScenario && linked < 0) notice(`The link names a Scenario that this Example does not have: ${linkedScenario}. The simulator shows the first Scenario.`, { failed: true });
   linkedScenario = undefined;
   const kept = linked >= 0 ? linked : Math.max(0, options.findIndex((s) => s.name === scenario?.name));
   scenarioSelect.value = String(kept);

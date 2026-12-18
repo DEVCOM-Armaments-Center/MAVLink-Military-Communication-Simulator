@@ -2,9 +2,14 @@ import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
+// The simulator's own commit, for the footer: a TDP can cite the exact build. A copy with no .git (a ZIP) builds as 'unknown'.
+let commit = 'unknown';
+try {
+  commit = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+} catch {}
+
 export default defineConfig({
-  // The simulator's own commit, for the footer: a TDP can cite the exact build.
-  define: { __COMMIT__: JSON.stringify(execSync('git rev-parse --short HEAD').toString().trim()) },
+  define: { __COMMIT__: JSON.stringify(commit) },
   base: './', // GitHub Pages serves the site under /<repository>/
   build: { rollupOptions: { input: ['index.html', 'about.html', 'docs/notes/runtime-only-payload-manager.html'] } },
   resolve: {
