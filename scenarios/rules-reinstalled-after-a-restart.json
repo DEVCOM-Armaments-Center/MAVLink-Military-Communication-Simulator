@@ -11,7 +11,7 @@
   "checkpoints": [
     { "label": "Client sets PAYLOAD_STATE at 1 s for payload 1, all functions", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param1": "53101 (PAYLOAD_STATE)", "param2": 1000000, "param3": 1, "param4": 0 } } },
     { "label": "The rule is ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
-    { "label": "The Payload Manager restarts and discards its rules", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "The Payload Manager restarts and discards its rules", "message": { "name": "Payload Manager restarts", "from": "manager" } },
     { "label": "PAYLOAD_CATALOGUE_STATUS carries a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
     { "label": "New manager_epoch: the Client sends the same MAV_CMD_SET_MESSAGE_INTERVAL again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "param1": "53101 (PAYLOAD_STATE)", "param2": 1000000, "param3": 1, "param4": 0 } } },
     { "label": "The rule is ACCEPTED again", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },

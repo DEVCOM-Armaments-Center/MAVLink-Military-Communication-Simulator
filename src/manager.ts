@@ -240,7 +240,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   /** One new PAYLOAD_STATE observation, renewed while the rules keep it current. */
   const reportState = (fn: Fn, rule: Rule) => {
-    if (fn.lost) return;
+    if (fn.lost || down) return;
     const s = fn.ops.fn;
     io.send('PAYLOAD_STATE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
@@ -251,7 +251,6 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     }, rule);
     const generation = ++fn.generation;
     io.after(RENEW_MS, () => {
-      // shortcut: renewals share the Connector with everything else; ticket 07 brings the reserve and budgets.
       if (fn.generation === generation && io.now <= fn.renewUntil) reportState(fn, RULES.renewal);
     });
   };
@@ -267,7 +266,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   /** One new PAYLOAD_RESOURCE observation. It is not renewed as PAYLOAD_STATE is: without a stream rule it goes stale. */
   const reportResource = (fn: Fn, rule: Rule) => {
     const u = fn.ops.units;
-    if (!u || !fn.traits.flags.has('RESOURCE') || fn.lost) return;
+    if (!u || !fn.traits.flags.has('RESOURCE') || fn.lost || down) return;
     io.send('PAYLOAD_RESOURCE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.resourceSeq, valid_for_msec: VALID_MS,
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, replenishment_epoch: u.epoch,
@@ -486,8 +485,11 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     fn.renewUntil = fn.kept ? Infinity : -1;
   };
 
-  /** The reporting process restarts: it keeps the Device's state, and loses its records, its rules and every outstanding request. */
-  const restart = () => {
+  /**
+   * The reporting process restarts: it keeps the Device's state, and loses its records, its rules and every outstanding request.
+   * `powerOn`: the payload was mated again after a demate, so its Device starts in its initial state too.
+   */
+  const restart = (powerOn = false) => {
     managerEpoch++;
     reportSequence = 0;
     restarted = true;
@@ -503,8 +505,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     publish();
     for (const fn of functions) {
       const { fn: { health }, units } = fn.ops;
-      connect(fn, fn.ops.resting());
-      fn.ops.fn.health = health;
+      connect(fn, powerOn ? undefined : fn.ops.resting());
+      if (!powerOn) fn.ops.fn.health = health;
       if (units) Object.assign(fn.ops.units!, units); // the units are the Device's, and outlast the reporting process
     }
     queries.discard(); // a restart may discard rules; this one always does
@@ -517,6 +519,13 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       functions.forEach(reportInhibits);
       if (hasEvents) currentSequence(); // with the reset flag
     });
+  };
+
+  /** The payload is pulled off the Connector with this manager: it falls silent, and its outstanding requests and rules end with it. */
+  const demate = () => {
+    down = true;
+    for (const fn of functions) connect(fn); // cut off whatever its Device was doing
+    queries.discard();
   };
 
   /** The Device replaces the payload: a new instance, in its initial state, and the old one's requests end. */
@@ -577,6 +586,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     fault(f) {
       if (f.fault === 'restart') restart();
       else if (f.fault === 'hot-swap') hotSwap(f.payloadId);
+      else if (f.fault === 'demate') demate();
+      else if (f.fault === 'mate') restart(true);
     },
     start(own) {
       io = own;

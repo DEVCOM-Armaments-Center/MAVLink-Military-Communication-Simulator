@@ -12,7 +12,7 @@
   "checkpoints": [
     { "label": "Client requests ACTIVATE of the pulse (request 2), naming instance 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "instance_epoch": "1" } } },
     { "label": "Payload Manager passes the ACTIVATE to the Device", "message": { "name": "Device interface: activate", "from": "manager" } },
-    { "label": "The reporting process restarts", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "The reporting process restarts", "message": { "name": "Payload Manager restarts", "from": "manager" } },
     { "label": "No status ever answers request 2, and the Client does not resend it", "message": { "name": "PAYLOAD_OPERATION_STATUS", "fields": { "request_id": 2 }, "absent": true } },
     { "label": "PAYLOAD_CATALOGUE_STATUS carries a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
     { "label": "PAYLOAD_INFO announces the pulse with a new instance_epoch", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 2, "instance_epoch": "2" } } },

@@ -198,14 +198,16 @@ export interface Scenario {
 /** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
 export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
 /**
- * A Connector Fault. Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
+ * A Connector Fault, or an event of the payload side: a Payload Manager restart, a payload replaced behind it (hot-swap),
+ * or the payload pulled off the Connector with its Payload Manager (demate) and put back (mate).
+ * Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
  * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message
  * and everything its sender sends after it, so nothing is reordered (reordering is out of scope).
  */
 export type ConnectorFault = { atMs: number } & (
   | { fault: 'drop' | 'delay' | 'duplicate'; direction?: Direction; message?: string; fields?: Record<string, unknown>; count?: number; delayMs?: number }
   | { fault: 'link-down' | 'link-up'; direction?: Direction }
-  | { fault: 'restart'; manager: string }
+  | { fault: 'restart' | 'demate' | 'mate'; manager: string }
   | { fault: 'hot-swap'; manager: string; payloadId: number }
 );
 export type Direction = 'uplink' | 'downlink' | 'both';

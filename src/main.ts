@@ -322,12 +322,16 @@ const FAULTS: [string, (manager: string, payloadId: number) => Record<string, un
   ['Take the uplink down', () => ({ fault: 'link-down', direction: 'uplink' })],
   ['Bring both directions up', () => ({ fault: 'link-up', direction: 'both' })],
   ['Restart the Payload Manager', (manager) => ({ fault: 'restart', manager })],
-  ['Hot-swap the payload', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
+  ['Replace the payload behind the manager', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
+  ['Demate the payload and its Payload Manager', (manager) => ({ fault: 'demate', manager })],
+  ['Mate the payload and its Payload Manager', (manager) => ({ fault: 'mate', manager })],
 ];
 const faultSelect = $('fault') as HTMLSelectElement;
 faultSelect.replaceChildren(...FAULTS.map(([label], i) => el('option', { value: String(i), textContent: label })));
 $('apply-fault').onclick = () => {
-  const m = project.payloadManagers[0]; // shortcut: a restart or hot-swap is of the first Payload Manager; let the visitor pick once Projects with several are common
+  // A payload-side event is of the Payload Manager in the selected message, else of the first one.
+  const e = result?.log[selected];
+  const m = project.payloadManagers.find((pm) => e && [e.from, ...e.to].some((id) => id === pm.id || id === `${pm.id}-device`)) ?? project.payloadManagers[0];
   inject(FAULTS[+faultSelect.value][1](m.id, m.payloads[0].payloadId));
 };
 

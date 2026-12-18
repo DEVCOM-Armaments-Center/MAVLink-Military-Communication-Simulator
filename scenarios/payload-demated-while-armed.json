@@ -1,0 +1,26 @@
+{
+  "name": "Payload Demated While Armed",
+  "description": "The simulator's own Scenario. The Payload Manager is on the payload side of the Connector, as the connector specification requires, so pulling the payload off takes the manager with it. The beam is armed. Then the payload is demated: HEARTBEAT and the renewals stop, and nothing reaches the manager. The Client keeps ARMED in view, marked as not current, tells its operator that nothing comes back, and offers DISARM. The operator sends it, and it is lost. The payload is mated again: the manager powers on with a new manager_epoch, the beam in its initial state, DISARMED, under a new instance epoch. The Client adopts the new instance, and a newer report replaces the ARMED view.",
+  "example": "laser-pointer",
+  "untilMs": 20000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 6000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "faults": [
+    { "atMs": 4500, "fault": "demate", "manager": "manager" },
+    { "atMs": 12000, "fault": "mate", "manager": "manager" }
+  ],
+  "checkpoints": [
+    { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
+    { "label": "The payload is pulled off the Connector with its Payload Manager", "message": { "name": "Payload and its Payload Manager demated", "from": "manager" } },
+    { "label": "The operator's DISARM cannot reach the demated payload", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "lost": true, "fields": { "operation": "PAYLOAD_OPERATION_DISARM" } } },
+    { "label": "The Client keeps ARMED in view, not current, and offers DISARM, since nothing comes back", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "keptInView": { "activationState": "ARMED", "freshness": "stale" } } } }, "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM" }] } } } } },
+    { "label": "The payload is mated again", "message": { "name": "Payload and its Payload Manager mated", "from": "manager" } },
+    { "label": "It powers on with a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
+    { "label": "The beam starts DISARMED under a new instance epoch", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
+    { "label": "The Client adopts instance 2: a newer report replaces the ARMED view", "belief": { "client": "gcs", "expect": { "1/25": { "managerEpoch": "2", "functions": { "1/1": { "instanceEpoch": "2", "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
+    { "label": "The DISARM sent while demated ends with its outcome unknown", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "operation": "DISARM", "stage": "TIMED_OUT" } } } } } }
+  ],
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#report-renewal-and-display"
+}

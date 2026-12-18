@@ -653,19 +653,19 @@
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
-        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap"] },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap", "demate", "mate"], "description": "restart, hot-swap, demate and mate are events of the payload side, not of the link. hot-swap replaces the payload behind a Payload Manager that stays up; demate pulls the payload off the Connector with its Payload Manager, which falls silent; mate puts it back, and it powers on with a new manager_epoch and its payload in its initial state." },
         "direction": { "$ref": "#/$defs/direction" },
         "message": { "type": "string", "description": "Message name to match; any message when absent." },
         "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
         "count": { "type": "integer", "minimum": 1, "description": "How many matching messages; default 1." },
         "delayMs": { "type": "integer", "minimum": 1, "description": "How long a delay holds the message; default 1000." },
-        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, or whose payload is replaced." },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, whose payload is replaced, or that is demated or mated with its payload." },
         "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
       },
       "allOf": [
-        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap"] } } }, "then": { "required": ["manager"] } },
+        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap", "demate", "mate"] } } }, "then": { "required": ["manager"] } },
         { "if": { "properties": { "fault": { "const": "hot-swap" } } }, "then": { "required": ["payloadId"] } },
-        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
+        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap", "demate", "mate"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
       ]
     },
     "builtInScenario": {

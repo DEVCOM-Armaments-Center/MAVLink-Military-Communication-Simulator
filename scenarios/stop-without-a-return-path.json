@@ -16,7 +16,7 @@
   "checkpoints": [
     { "label": "PAYLOAD_STATE shows the beam ARMED, instance 1", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "1", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "The downlink fails; requests still reach the manager", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
-    { "label": "The reporting process restarts", "message": { "name": "Connector Fault: restart", "from": "manager" } },
+    { "label": "The reporting process restarts", "message": { "name": "Payload Manager restarts", "from": "manager" } },
     { "label": "PAYLOAD_INFO of instance 2 is lost", "message": { "name": "PAYLOAD_INFO", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2" } } },
     { "label": "PAYLOAD_STATE(instance 2, ARMED) is lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "Nothing comes back: the operator is told, and offered the beam's DISARM with instance 1 and descriptor 1", "belief": { "client": "gcs", "expect": { "1/25": { "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM", "instanceEpoch": "1", "descriptorRevision": 1 }] } } } } },
