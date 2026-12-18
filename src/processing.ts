@@ -4,6 +4,7 @@
 import { type ManagerClock, TOLERANCE_MS } from './clock.ts';
 import type { Fields } from './codec.ts';
 import { type Operation, type Stop, type Traits, stopOf } from './lifecycle.ts';
+import { type ProfileTarget, IO_BYTES, binding, conforms, decodeCanonical, declaring, roleOf, valueSchema } from './profiles.ts';
 import type { RequestRecord } from './records.ts';
 
 /** What the processing order needs to know about the manager and its functions. */
@@ -15,6 +16,8 @@ export interface Context {
   /** The function's current description and instance, or undefined when it does not exist. */
   lookup(payloadId: number, functionId: number): {
     traits: Traits; instanceEpoch: bigint; descriptorRevision: number;
+    /** Capability profile documents bound to the function; none for a Runtime-only Payload Manager. */
+    profiles: any[];
     /** Whether the Payload Manager knows the payload was replaced since `epoch`. */
     replacedSince?(epoch: bigint): boolean;
   } | undefined;
@@ -28,9 +31,11 @@ export type Verdict =
   | { answer: 'ignore' } // steps 1 to 3: no status at all
   | { answer: 'repeat'; record: RequestRecord } // step 4: answered from the record
   | { answer: 'reject'; result: string; record?: RequestRecord } // steps 4 to 12: REJECTED
-  | { answer: 'check-condition'; stop?: Stop; record?: RequestRecord }; // passed 1 to 12; a stop without room has no record
+  | { answer: 'check-condition'; stop?: Stop; record?: RequestRecord; operation: Operation; profile?: ProfileTarget & { input?: unknown } }; // passed 1 to 12; a stop without room has no record
 
 const GENERIC: Record<string, string> = { ARM: 'ARM', DISARM: 'DISARM', ACTIVATE: 'ACTIVATE', DEACTIVATE: 'DEACTIVATE', RESET: 'RESET', RUN_SELF_TEST: 'SELF_TEST' };
+/** An action's lifecycleEffect moves the lifecycle as the generic operation would; PROFILE when it moves nothing. */
+const EFFECT: Record<string, Operation> = { arm: 'ARM', disarm: 'DISARM', activate: 'ACTIVATE', deactivate: 'DEACTIVATE' };
 
 /**
  * `r` holds the request's raw values with `operation` and `time_basis` as short enum names;
@@ -46,7 +51,11 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
 
   // Classified against the current description before step 4.
   const fn = ctx.lookup(r.payload_id as number, r.function_id as number);
-  const stop = stopOf(r.operation, fn?.traits);
+  const profile = r.operation === 'PROFILE' && fn ? declaring(fn.profiles, r) : undefined;
+  // A profile action is a stop only when it resolves, under the current descriptor, to one that disarms or deactivates.
+  const operation = !profile ? r.operation : profile.action && r.descriptor_revision === fn!.descriptorRevision ? EFFECT[profile.action.lifecycleEffect] ?? 'PROFILE' : 'PROFILE';
+  const stop = stopOf(operation, fn?.traits);
+  const generic = r.operation !== 'PROFILE';
 
   // 4. A repeat is answered from its record; a request with no room is not recorded.
   const recorded = ctx.records.find(r, ctx.nowMs);
@@ -72,7 +81,7 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   if (!fn) return reject('INVALID_TARGET');
 
   // 8. A generic stop acts on the current instance whatever epoch it names, unless the payload is known replaced since.
-  if (stop ? fn.replacedSince?.(r.instance_epoch as bigint) : r.instance_epoch === 0n || r.instance_epoch !== fn.instanceEpoch) return reject('STALE_INSTANCE');
+  if (stop && generic ? fn.replacedSince?.(r.instance_epoch as bigint) : r.instance_epoch === 0n || r.instance_epoch !== fn.instanceEpoch) return reject('STALE_INSTANCE');
 
   // 9. Freshness. A stop is rejected only when its lifetime has demonstrably ended.
   const valid = r.valid_for_msec as number;
@@ -86,13 +95,24 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
     return reject('EXPIRED');
   }
 
-  // 10. The description the requester read. Not checked for a generic stop.
-  if (!stop && r.descriptor_revision !== fn.descriptorRevision) return reject('PROFILE_MISMATCH');
+  // 10. The description the requester read, not checked for a generic stop; for PROFILE, the declaring profile's version.
+  if ((!stop || !generic) && r.descriptor_revision !== fn.descriptorRevision) return reject('PROFILE_MISMATCH');
+  if (profile && profile.doc.profileVersion !== r.profile_version) return reject('PROFILE_MISMATCH');
 
-  // 11. A generic operation the function does not advertise; a Runtime-only Payload Manager binds no profile.
-  if (r.operation === 'PROFILE') return reject('UNKNOWN_ACTION');
-  if (!fn.traits.flags.has(GENERIC[r.operation])) return reject('UNSUPPORTED');
+  // 11. A generic operation the function does not advertise; for PROFILE, an action, property or binding that does not resolve.
+  if (generic) {
+    if (!fn.traits.flags.has(GENERIC[r.operation])) return reject('UNSUPPORTED');
+    return { answer: 'check-condition', stop, record, operation };
+  }
+  const len = r.input_len as number;
+  if (!profile || !binding(profile, roleOf(profile, len), r.binding_id)) return reject('UNKNOWN_ACTION');
 
-  // 12. Profile input: no profile, so nothing to validate.
-  return { answer: 'check-condition', stop, record };
+  // 12. The input must be the canonical form of a value its schema accepts; a read and an action without inputSchema carry none.
+  const schema = profile.action ? profile.action.inputSchema : len ? valueSchema(profile.property) : undefined;
+  if (!schema) return len ? reject('INVALID_INPUT') : { answer: 'check-condition', stop, record, operation, profile: { ...profile, read: !profile.action } };
+  const bytes = Array.from(String(r.input ?? ''), (c) => c.charCodeAt(0)).slice(0, Math.min(len, IO_BYTES));
+  while (bytes.length < len) bytes.push(0); // the library drops trailing zeros
+  const input = decodeCanonical(bytes);
+  if (!input || !conforms(schema, input.value)) return reject('INVALID_INPUT');
+  return { answer: 'check-condition', stop, record, operation, profile: { ...profile, input: input.value } };
 }

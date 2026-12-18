@@ -88,7 +88,77 @@
           "items": {
             "enum": ["PAYLOAD_CAPABILITY_FLAGS_RESOURCE", "PAYLOAD_CAPABILITY_FLAGS_INHIBIT", "PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT", "PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_RESET", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING", "PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE"]
           }
+        },
+        "profiles": {
+          "type": "array",
+          "description": "Capability profiles bound to this function: each a document valid against the dialect's capabilityProfileDocument schema. They need a catalogue, which references each by its SHA-256; the Payload Manager serves them over MAVLink FTP.",
+          "items": { "$ref": "#/$defs/profile" }
         }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "description": "A capability profile document. Fields not shown here (events, outputs, resources, constraints) may be added as JSON; the dialect's schema checks the whole document.",
+      "required": ["profileSchemaVersion", "profileId", "profileVersion", "name", "description"],
+      "properties": {
+        "profileSchemaVersion": { "const": 1 },
+        "profileId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*(\\.[A-Za-z0-9-]+)+$", "maxLength": 128, "description": "Reverse-domain identifier, such as com.example.gripper." },
+        "profileVersion": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Sent as profile_version." },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "properties": { "type": "array", "items": { "$ref": "#/$defs/profileProperty" } },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/profileAction" } }
+      }
+    },
+    "profileProperty": {
+      "type": "object",
+      "required": ["propertyId", "propertyKey", "name", "description", "valueType", "readable", "writable"],
+      "properties": {
+        "propertyId": { "$ref": "#/$defs/logicalId", "description": "Sent as property_id." },
+        "propertyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "valueType": { "enum": ["boolean", "integer", "number", "string", "enum", "object"] },
+        "units": { "type": "string" },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "allowedValues": { "description": "Required for valueType enum." },
+        "valueSchema": { "description": "Required for valueType object: a JSON Schema of the dialect's bounded subset, with type object." },
+        "readable": { "type": "boolean" },
+        "writable": { "type": "boolean" },
+        "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
+      }
+    },
+    "profileAction": {
+      "type": "object",
+      "required": ["actionId", "actionKey", "name", "description", "reporting"],
+      "properties": {
+        "actionId": { "$ref": "#/$defs/logicalId", "description": "Sent as action_id." },
+        "actionKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": { "description": "The typed input: a JSON Schema of the dialect's bounded subset. Omit for an action with no input." },
+        "resultSchema": { "description": "The typed result: a JSON Schema of the dialect's bounded subset. Omit for an action with no result." },
+        "reporting": { "enum": ["command-ack-only", "progress-and-ack", "service-binding"] },
+        "lifecycleEffect": { "enum": ["none", "arm", "disarm", "activate", "deactivate"], "default": "none" },
+        "idempotent": { "type": "boolean", "default": false },
+        "cancellable": { "type": "boolean", "default": false },
+        "cancelResponseMsec": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Required when cancellable." },
+        "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
+      }
+    },
+    "profileBinding": {
+      "type": "object",
+      "required": ["bindingId", "bindingKey", "service", "interfaceVersion", "role", "correlation"],
+      "properties": {
+        "bindingId": { "$ref": "#/$defs/logicalId", "description": "Sent as binding_id." },
+        "bindingKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "service": { "type": "string", "minLength": 1, "description": "payload-operation for a binding used through PAYLOAD_OPERATION_REQUEST." },
+        "interfaceVersion": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["read", "write", "request", "result", "report"] },
+        "requestMessage": { "type": "string" },
+        "responseMessage": { "type": "string" },
+        "correlation": { "type": "string", "minLength": 1 }
       }
     },
     "client": {
@@ -109,6 +179,21 @@
           "type": "boolean",
           "default": true,
           "description": "false: this Client runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic Payload Manager."
+        }
+      }
+    },
+    "progressPct": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Progress reported with EXECUTING. Unknown when absent." },
+    "cancelAnswers": {
+      "type": "array",
+      "description": "How the Device answers each cancel of the operation, in order; the last answers every later one. When absent it stops at once.",
+      "items": {
+        "type": "object",
+        "required": ["decision", "decideMs"],
+        "additionalProperties": false,
+        "properties": {
+          "decision": { "enum": ["stops", "refuses"], "description": "stops: it starts stopping, then stops. refuses: it cannot stop now and carries on." },
+          "decideMs": { "type": "integer", "minimum": 0, "description": "How long after the cancel the Device decides." },
+          "stopMs": { "type": "integer", "minimum": 0, "description": "stops only: how long stopping takes. 0 when absent." }
         }
       }
     },
@@ -135,7 +220,40 @@
             "properties": {
               "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
               "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." },
-              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." }
+              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." },
+              "progressPct": { "$ref": "#/$defs/progressPct" },
+              "cancel": { "$ref": "#/$defs/cancelAnswers" }
+            }
+          }
+        },
+        "actions": {
+          "type": "array",
+          "description": "How the Device carries out each profile action. An action not listed takes 500 ms, succeeds, and returns no result.",
+          "items": {
+            "type": "object",
+            "required": ["actionId", "durationMs", "outcome"],
+            "additionalProperties": false,
+            "properties": {
+              "actionId": { "$ref": "#/$defs/logicalId" },
+              "durationMs": { "type": "integer", "minimum": 0 },
+              "outcome": { "enum": ["succeeds", "fails", "faults"] },
+              "result": { "description": "The value the action returns when it succeeds; the Payload Manager checks it against the action's resultSchema and sends it as canonical JSON." },
+              "progressPct": { "$ref": "#/$defs/progressPct" },
+              "cancel": { "$ref": "#/$defs/cancelAnswers" }
+            }
+          }
+        },
+        "properties": {
+          "type": "array",
+          "description": "The Device's value of each profile property, as a read returns it until a write changes it.",
+          "items": {
+            "type": "object",
+            "required": ["propertyId", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "propertyId": { "$ref": "#/$defs/logicalId" },
+              "value": { "description": "Any JSON value." },
+              "durationMs": { "type": "integer", "minimum": 0, "description": "How long a read or write takes. 100 when absent." }
             }
           }
         },
@@ -182,9 +300,9 @@
     },
     "clientAction": {
       "type": "object",
-      "description": "What an operator does at a virtual time: request a generic operation, or resend an earlier request unchanged.",
+      "description": "What an operator does at a virtual time: request a generic or profile operation, resend or cancel an earlier request, or query reports.",
       "required": ["atMs", "client"],
-      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["command"] }],
+      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["profile", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["cancel"] }, { "required": ["command"] }],
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
@@ -192,7 +310,20 @@
         "operation": { "$ref": "#/$defs/genericOperation" },
         "payloadId": { "$ref": "#/$defs/logicalId" },
         "functionId": { "$ref": "#/$defs/logicalId" },
+        "profile": {
+          "type": "object",
+          "description": "A profile operation, which the Client builds from a capability profile it has verified: invoke an action, or read or write a property, by its ID. input is any JSON value, sent as canonical JSON; the Client refuses one over 64 bytes.",
+          "oneOf": [{ "required": ["action"] }, { "required": ["read"] }, { "required": ["write", "input"] }],
+          "additionalProperties": false,
+          "properties": {
+            "action": { "$ref": "#/$defs/logicalId" },
+            "read": { "$ref": "#/$defs/logicalId" },
+            "write": { "$ref": "#/$defs/logicalId" },
+            "input": {}
+          }
+        },
         "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
+        "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
         "command": {
           "type": "object",
           "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",

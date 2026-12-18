@@ -9,6 +9,7 @@ import { ftpDownload } from './ftp.ts';
 import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
+import { IO_BYTES, binding, canonical, declaring, profileKey, sha256, utf8 } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { shownWith } from './protective.ts';
 import { RULES } from './rules.ts';
@@ -27,7 +28,15 @@ export interface ManagerBelief {
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
-  requests: Record<string, { operation: string; function: string; stage: string; result: string; preempting?: string }>;
+  requests: Record<string, {
+    operation: string; function: string; stage: string; result: string; preempting?: string;
+    /** A PROFILE request's result or read value, as canonical JSON. */
+    output?: string;
+    /** Its latest cancel: SENT, the refusal or stage that answered it, or UNKNOWN once its wait ran out. */
+    cancel?: string;
+  }>;
+  /** Capability profiles the catalogue references, by profileId/profileVersion: downloading, verified against their SHA-256, or failed. */
+  profiles?: Record<string, 'downloading' | 'verified' | 'failed'>;
   managerEpoch?: string;
   /** A new instance_epoch seen for a payload, by payload_id, not yet adopted: an instance change is being confirmed. */
   pendingEpochs?: Record<string, string>;
@@ -92,7 +101,9 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
-  const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean }>();
+  const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean; cancelMsec?: number; cancelTime?: bigint }>();
+  /** Verified profile documents, by `manager/profileId/profileVersion`. */
+  const profileDocs = new Map<string, any>();
   /** Instance epochs by `manager/payload`: adopted, pending, and those whose order is forgotten after a restart. */
   const adopted = new Map<string, bigint>();
   const pending = new Map<string, bigint>();
@@ -284,7 +295,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   /** Managers whose COMPONENT_METADATA is awaited after an ACCEPTED ack. */
   const awaitingGeneral = new Set<string>();
   /** Per manager: the latest AVAILABLE status, the file being downloaded, the lease's start, and outstanding lease polls by request_id. */
-  const catalogues: Record<string, { status?: Fields; downloading?: string; leaseFromMs?: number; polls: Map<number, number>; ftp?: (m: any) => boolean }> = {};
+  const catalogues: Record<string, { status?: Fields; downloading?: string; leaseFromMs?: number; polls: Map<number, number>; ftp?: (m: any) => boolean; doc?: any }> = {};
   const fileKey = (s: Fields) => `${s.manager_epoch}/${s.catalogue_revision}/${s.catalogue_file_crc}/${s.payload_count}/${s.function_count}`;
   const me = { system: decl.systemId, component: decl.componentId };
   const poll = (io: Io, to: any) => {
@@ -312,9 +323,87 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         && doc.payloads.reduce((n: number, p: any) => n + p.functions.length, 0) === s.function_count;
       if (valid && c.status && fileKey(c.status) === c.downloading) {
         b.catalogueFile = { revision: s.catalogue_revision as number, crc: s.catalogue_file_crc as number, bytes: bytes.length };
+        c.doc = doc;
       }
       c.downloading = undefined;
+      fetchProfiles(io, to, b);
       poll(io, to); // confirms the file, or names the current one to fetch instead
+    });
+  };
+
+  /** Downloads, one at a time over MAVLink FTP, each profile the validated catalogue references, and verifies its digest (PM #capability-profiles). */
+  const fetchProfiles = (io: Io, to: any, b: ManagerBelief) => {
+    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const c = catalogues[key];
+    const got = (b.profiles ??= {});
+    const ref = (c.doc?.payloads ?? []).flatMap((p: any) => p.functions.flatMap((f: any) => f.capabilityProfiles ?? []))
+      .find((r: any) => !(profileKey(r) in got) && r.definitionUri.startsWith('mftp://'));
+    if (!ref || c.ftp) return;
+    got[profileKey(ref)] = 'downloading';
+    c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, ref.definitionUri.slice('mftp://'.length), (bytes) => {
+      c.ftp = undefined;
+      let doc: any;
+      try { doc = bytes && JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = undefined; }
+      const ok = !!bytes && sha256(bytes) === ref.sha256 && doc?.profileId === ref.profileId && doc?.profileVersion === ref.profileVersion;
+      got[profileKey(ref)] = ok ? 'verified' : 'failed';
+      if (ok) profileDocs.set(`${key}/${profileKey(ref)}`, doc);
+      fetchProfiles(io, to, b);
+    });
+  };
+
+  /** Sends an operator's request and follows it: resent after silence, timed out with its outcome unknown. */
+  const submit = (io: Io, b: ManagerBelief, id: number, fields: Fields, label: string, fk: string, rule: (typeof RULES)[keyof typeof RULES], cancelMsec?: number) => {
+    sent.set(id, { to: `${fields.target_system}/${fields.target_component}`, fields, heard: io.now, first: io.now, cancelMsec });
+    b.requests[id] = { operation: label, function: fk, stage: 'SENT', result: 'UNKNOWN' };
+    io.send('PAYLOAD_OPERATION_REQUEST', fields, rule);
+    watch(io, id);
+    io.after(TIMEOUT_MS, () => {
+      if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
+    });
+  };
+
+  /** A profile operation, built only from a verified profile that the function's catalogue entry binds. */
+  const profileRequest = (io: Io, key: string, b: ManagerBelief, action: Extract<ClientAction, { profile: unknown }>) => {
+    const { profile: pr, payloadId, functionId } = action;
+    const fk = `${payloadId}/${functionId}`;
+    const entry = catalogues[key].doc?.payloads.find((p: any) => p.payloadId === payloadId)?.functions.find((f: any) => f.functionId === functionId);
+    const docs = (entry?.capabilityProfiles ?? []).map((r: any) => profileDocs.get(`${key}/${profileKey(r)}`)).filter(Boolean);
+    const role = 'action' in pr ? 'request' : 'read' in pr ? 'read' : 'write';
+    const ids = 'action' in pr ? { action_id: pr.action } : { property_id: 'read' in pr ? pr.read : pr.write };
+    const t = declaring(docs, ids);
+    const b2 = t && binding(t, role);
+    const label = `PROFILE ${t ? (t.action ? t.action.name : `${role} ${t.property.name}`) : 'action' in pr ? `action ${pr.action}` : `${role} property ${ids.property_id}`}`;
+    const input = pr.input === undefined ? [] : utf8(canonical(pr.input));
+    // A value that does not fit cannot be sent through this exchange, so the form refuses it.
+    const why = b.manifest !== 'supported' || !b2 ? 'no verified profile declares it' : input.length > IO_BYTES ? `its input is ${input.length} bytes, over ${IO_BYTES}` : undefined;
+    if (why) return void (b.withheld ??= []).push(`${label} of function ${fk}: ${why}`);
+    const id = ++requestId;
+    const fields = {
+      ...operationFields(io, key, b.functions[fk], id, payloadId, functionId, 'PROFILE'),
+      profile_version: t!.doc.profileVersion, action_id: ids.action_id ?? 0, property_id: ids.property_id ?? 0, binding_id: b2.bindingId,
+      input_len: input.length, input: [...input, ...Array(IO_BYTES - input.length).fill(0)],
+    };
+    submit(io, b, id, fields, label, fk, RULES.profileRequest, t!.action?.cancellable ? t!.action.cancelResponseMsec : undefined);
+  };
+
+  /** A cancel of an earlier request, stamped like a request; it waits the declared bound plus the round trip, or its own timeout. */
+  const cancel = (io: Io, id: number) => {
+    const s = sent.get(id);
+    if (!s) return;
+    const b = belief[s.to];
+    const f = s.fields;
+    const basis = clocks[s.to].basis;
+    const at = timeOn(s.to, basis, io.now, f.payload_id, b.functions[`${f.payload_id}/${f.function_id}`]?.instanceEpoch);
+    const time = at ? at.usec - BigInt(at.uncertaintyUsec) : 0n;
+    s.cancelTime = time;
+    b.requests[id].cancel = 'SENT';
+    io.send('PAYLOAD_OPERATION_CANCEL', {
+      request_time_usec: time, time_basis: at ? basis : 'UNKNOWN', valid_for_msec: VALID_FOR_MS, request_id: id, session_id: f.session_id,
+      payload_id: f.payload_id, function_id: f.function_id, target_system: f.target_system, target_component: f.target_component,
+      requester_system_id: decl.systemId, requester_component_id: decl.componentId,
+    }, RULES.cancel);
+    io.after((s.cancelMsec ?? TIMEOUT_MS) + ROUND_TRIP_MS, () => {
+      if (s.cancelTime === time && b.requests[id].cancel === 'SENT') b.requests[id].cancel = 'UNKNOWN';
     });
   };
 
@@ -340,6 +429,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     start() {},
     act(action: ClientAction, io) {
       if ('command' in action) return command(io, action.command);
+      if ('cancel' in action) return cancel(io, action.cancel);
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
         if (earlier) io.send('PAYLOAD_OPERATION_REQUEST', earlier.fields, RULES.repeat);
@@ -349,6 +439,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
       const [key, b] = Object.entries(belief)[0] ?? [];
       if (!b) return;
+      if ('profile' in action) return profileRequest(io, key, b, action);
       const fk = `${action.payloadId}/${action.functionId}`;
       const f = b.functions[fk];
       const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
@@ -359,14 +450,11 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       }
       const id = ++requestId;
       const fields = operationFields(io, key, f, id, action.payloadId, action.functionId, operation);
-      sent.set(id, { to: key, fields, heard: io.now, first: io.now });
-      b.requests[id] = { operation, function: fk, stage: 'SENT', result: 'UNKNOWN' };
       const stop = stopOf(operation, f && traits(f));
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
-      watch(io, id);
-      io.after(TIMEOUT_MS, () => {
-        if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
-      });
+      const declared = catalogues[key].doc?.payloads.find((p: any) => p.payloadId === action.payloadId)?.functions.find((e: any) => e.functionId === action.functionId)
+        ?.genericOperations?.[operation === 'RUN_SELF_TEST' ? 'self-test' : operation.toLowerCase()];
+      submit(io, b, id, fields, operation, fk, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly,
+        declared?.cancellable && !stop ? declared.cancelResponseMsec : undefined);
     },
     receive(m, io) {
       const from = m._header;
@@ -438,7 +526,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
           }
         }
         if (available && !validated && known.catalogueUri && known.manifest === 'supported' && cat.downloading !== fileKey(s)) {
-          if (!cat.downloading) download(io, from, known);
+          if (!cat.downloading && !cat.ftp) download(io, from, known);
         }
       } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
         // Without a supported manifest digest no other payload message is interpreted.
@@ -487,7 +575,15 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (mine.probe) return; // a probe's answer is never shown to the operator
         const r = known.requests[m.request_id];
         if (FINAL.includes(r.stage)) return;
+        if (s.cancel_time_usec) {
+          // A refusal is applied only when it answers the latest cancel; CANCELLING and final stages whatever cancel they carry.
+          const refusal = !FINAL.includes(s.stage as string) && s.stage !== 'CANCELLING';
+          if (refusal && s.cancel_time_usec !== mine.cancelTime) return;
+          r.cancel = refusal ? s.result as string : s.stage as string;
+          if (refusal) return;
+        }
         Object.assign(r, { stage: s.stage, result: s.result });
+        if (s.output_len) r.output = f.output as string;
         if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
         }

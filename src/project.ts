@@ -23,12 +23,25 @@ export interface DeviceBehaviour {
   payloadId: number;
   functionId: number;
   /** Keyed by PAYLOAD_OPERATION entry name. An operation not listed takes 500 ms and succeeds. */
-  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome; unit?: UnitFate }>;
+  operations?: Record<string, DeviceAnswer & { unit?: UnitFate }>;
+  /** How the Device carries out each profile action; one not listed takes 500 ms, succeeds, and returns no result. */
+  actions?: (DeviceAnswer & { actionId: number; result?: unknown })[];
+  /** The Device's value of each profile property, as a read returns it until a write changes it. */
+  properties?: { propertyId: number; value: unknown; durationMs?: number }[];
   events?: DeviceEvent[];
   /** The units behind a SINGLE or MULTIPLE function. A SINGLE function always has one; a MULTIPLE function with none declared has one. */
   resource?: { capacity: number; events?: ResourceEvent[] };
 }
 export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
+export interface DeviceAnswer {
+  durationMs: number;
+  outcome: DeviceOutcome;
+  /** Progress reported with EXECUTING. */
+  progressPct?: number;
+  /** How the Device answers each cancel, in order; the last answers every later one. Absent: it stops at once. */
+  cancel?: CancelAnswer[];
+}
+export interface CancelAnswer { decision: 'stops' | 'refuses'; decideMs: number; stopMs?: number }
 /** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
 export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
@@ -74,6 +87,8 @@ export interface FunctionDecl {
   type: string; // PAYLOAD_FUNCTION_TYPE entry name
   activationPattern: string; // PAYLOAD_ACTIVATION_PATTERN entry name
   capabilityFlags: string[]; // PAYLOAD_CAPABILITY_FLAGS entry names
+  /** Capability profile documents bound to the function (the dialect's capabilityProfileDocument). */
+  profiles?: Record<string, any>[];
 }
 
 export interface ClientDecl {
@@ -130,9 +145,14 @@ export type Direction = 'uplink' | 'downlink' | 'both';
 /** An operator requests a generic operation, or resends an earlier request unchanged. */
 export type ClientAction = { atMs: number; client: string } & (
   | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
+  | { profile: ProfileRequest; payloadId: number; functionId: number }
   | { resend: number } // request_id
+  | { cancel: number } // request_id
   | { command: ReportCommand }
 );
+
+/** An action invoked, or a property read or written, by ID; input is any JSON value. */
+export type ProfileRequest = ({ action: number } | { read: number } | { write: number }) & { input?: unknown };
 
 /** MAV_CMD_REQUEST_MESSAGE or MAV_CMD_SET_MESSAGE_INTERVAL for a report; a selector left out is 0, the wildcard. */
 export interface ReportCommand {

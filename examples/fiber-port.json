@@ -1,0 +1,76 @@
+{
+  "$schema": "../project.schema.json",
+  "version": 2,
+  "name": "Fiber port",
+  "description": "A Catalogue Payload Manager presenting payload 20, a fiber port whose function only reports: it advertises no operation and stays INACTIVE. Its capability profile declares one read-only property, endpoint, the IP address and port the fiber link is reached at. Profile properties need a catalogue, which references the profile; the Client downloads both over MAVLink FTP and verifies the profile before it reads the property.",
+  "payloadManagers": [
+    {
+      "id": "manager",
+      "name": "Payload Manager",
+      "systemId": 1,
+      "componentId": 25,
+      "payloads": [
+        {
+          "payloadId": 20,
+          "label": "Fiber port",
+          "category": "PAYLOAD_CATEGORY_COMMUNICATION",
+          "functions": [
+            {
+              "functionId": 1,
+              "label": "Port",
+              "type": "PAYLOAD_FUNCTION_TYPE_COMMUNICATIONS_GATEWAY",
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_UNKNOWN",
+              "capabilityFlags": [],
+              "profiles": [
+                {
+                  "profileSchemaVersion": 1,
+                  "profileId": "com.example.fiber-port",
+                  "profileVersion": 1,
+                  "name": "Fiber port",
+                  "description": "A fiber link to the vehicle network, reached at an IP address and port.",
+                  "properties": [
+                    {
+                      "propertyId": 1,
+                      "propertyKey": "endpoint",
+                      "name": "Endpoint",
+                      "description": "The IP address and UDP port the fiber link is reached at.",
+                      "valueType": "object",
+                      "valueSchema": {
+                        "type": "object",
+                        "properties": {
+                          "ip": { "type": "string", "maxLength": 15 },
+                          "port": { "type": "integer", "minimum": 1, "maximum": 65535 }
+                        },
+                        "required": ["ip", "port"],
+                        "additionalProperties": false
+                      },
+                      "readable": true,
+                      "writable": false,
+                      "bindings": [
+                        {
+                          "bindingId": 1,
+                          "bindingKey": "endpoint-read",
+                          "service": "payload-operation",
+                          "interfaceVersion": "1",
+                          "role": "read",
+                          "requestMessage": "PAYLOAD_OPERATION_REQUEST",
+                          "responseMessage": "PAYLOAD_OPERATION_STATUS",
+                          "correlation": "requester_system_id, requester_component_id, session_id, and request_id"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "clients": [{ "id": "gcs", "name": "Client", "systemId": 255, "componentId": 190 }],
+  "connector": { "kind": "direct" },
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 20, "functionId": 1, "properties": [{ "propertyId": 1, "value": { "ip": "10.0.0.5", "port": 5600 } }] }
+  ]
+}
