@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Takeover refused",
-  "description": "The station in control does not permit takeover. The Payload Manager refuses another request for control and tells the station in control.",
+  "description": "The ground station is in control and does not permit takeover. The Payload Manager refuses the station that requests control and tells the ground station about the request.",
   "scenario": "takeover-refused",
   "parent": "second-station-and-router",
   "messages": [

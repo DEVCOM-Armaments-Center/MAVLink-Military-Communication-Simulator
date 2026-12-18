@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Stop while a preempted command is on the Device",
-  "description": "A DISARM preempts an ARM that is on the Device. The DISARM completes only from the answer of the Device.",
+  "description": "The station that disarms sends a DISARM that preempts the ARM of the ground station while the ARM is on the Device. The Payload Manager completes the DISARM only from the answer of the Device.",
   "scenario": "stop-while-a-preempted-command-is-on-the-device",
   "parent": "stops-and-protective-functions",
   "messages": [

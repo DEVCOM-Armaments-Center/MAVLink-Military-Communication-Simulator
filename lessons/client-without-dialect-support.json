@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "A Client without dialect support",
-  "description": "This Client does not support the definition manifest of the Payload Manager. It reads only the fields that do not change between releases, and it can still send a stop.",
+  "description": "The ground station supports the full dialect. The station without dialect support is a second Client that reads only the fields that do not change between releases, but it can still stop a function of the Payload Manager.",
   "scenario": "client-without-dialect-support",
   "parent": "discovery",
   "messages": [

@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Requester not authorised",
-  "description": "The Payload Manager authorises only some systems. It denies all requests from other systems, also stops.",
+  "description": "The Payload Manager authorises only some systems, for example the ground station. It denies all requests from the unlisted station, also stops.",
   "scenario": "requester-not-authorised",
   "parent": "second-station-and-router",
   "messages": [

@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Two Clients with the same request ID",
-  "description": "Two Clients use the same session and request ID. Their requester IDs make two different requests.",
+  "description": "The ground station and the station with the same request ID use the same session and request ID. Their requester IDs make two different requests for the Payload Manager.",
   "scenario": "two-clients-with-the-same-request-id",
   "parent": "second-station-and-router",
   "messages": [

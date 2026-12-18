@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Never refused for control",
-  "description": "Some requests are never refused for control: property reads, cancels, and requests from the own system of the vehicle.",
+  "description": "The Payload Manager never refuses some requests for control: property reads, cancels, and requests from the own system of the vehicle. The ground station is in control, and the station not in control and the companion computer show the exceptions.",
   "scenario": "never-refused-for-control",
   "parent": "second-station-and-router",
   "messages": [

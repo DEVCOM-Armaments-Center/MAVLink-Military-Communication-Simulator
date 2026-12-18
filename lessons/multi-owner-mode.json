@@ -1,10 +1,10 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Multi-owner mode",
-  "description": "Two stations can send requests that change state. Only gcs_main can arm or activate.",
+  "description": "The autopilot names the main station in gcs_main and the secondary station in gcs_secondary. The Payload Manager accepts requests that change state from both, but only the main station can arm or activate.",
   "scenario": "multi-owner-mode",
   "parent": "second-station-and-router",
   "messages": [
-    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: the ARM of the second station is REJECTED with NOT_IN_CONTROL.", "why": "The second station is gcs_secondary. ARM is a special controlled operation, and only gcs_main can send it.", "lookAt": ["stage", "result"]}
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "nth": 4, "what": "PAYLOAD_OPERATION_STATUS: the ARM of the secondary station is REJECTED with NOT_IN_CONTROL.", "why": "The secondary station is gcs_secondary. ARM is a special controlled operation, and only gcs_main can send it.", "lookAt": ["stage", "result"]}
   ]
 }

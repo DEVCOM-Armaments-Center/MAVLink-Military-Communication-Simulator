@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Second station and the drone's Router",
-  "description": "A second ground station connects through the Router of the drone. The Payload Manager refuses a station that is not in control, and some firmware drops PAYLOAD_* messages.",
+  "description": "The ground station is in control of the light. The station not in control connects through the Router of the drone, and the Payload Manager refuses its requests until it receives control. Some firmware drops PAYLOAD_* messages.",
   "scenario": "second-station-through-the-router",
   "order": 9,
   "messages": [

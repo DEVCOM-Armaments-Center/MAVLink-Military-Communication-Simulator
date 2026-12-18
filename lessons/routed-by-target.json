@@ -1,10 +1,10 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Requests routed by target",
-  "description": "A Router built with the dialect reads the target of each PAYLOAD_* message. A request goes only to its Payload Manager.",
+  "description": "A Router built with the dialect reads the target of each PAYLOAD_* message. The request of the requester (A) goes only to the flashlight manager, not to the marker light manager. Its status does not go to the other station (B).",
   "scenario": "routed-by-target",
   "parent": "second-station-and-router",
   "messages": [
-    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "what": "The Router forwards the request to Payload Manager 1/1 only.", "why": "This Router reads the target, so Manager 1/191 does not receive the request.", "lookAt": ["target_system", "target_component"]}
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "what": "The Router forwards the request to Payload Manager 1/1 only.", "why": "This Router reads the target, so the marker light manager (1/191) does not receive the request.", "lookAt": ["target_system", "target_component"]}
   ]
 }

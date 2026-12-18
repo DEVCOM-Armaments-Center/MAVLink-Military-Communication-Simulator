@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Nobody in control",
-  "description": "No station is in control. The Payload Manager accepts only stops, cancels and property reads, until a station requests control.",
+  "description": "No station is in control. The Payload Manager accepts only stops, cancels and property reads, until the station that takes control requests it. The ground station stays without control.",
   "scenario": "nobody-in-control",
   "parent": "second-station-and-router",
   "messages": [

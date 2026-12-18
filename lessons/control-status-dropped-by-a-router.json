@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "CONTROL_STATUS dropped by a Router",
-  "description": "CONTROL_STATUS comes from development.xml. A Router that cannot decode it drops it, so the Payload Manager does not apply operator control.",
+  "description": "CONTROL_STATUS comes from development.xml. A Router that cannot decode it drops it, so the Payload Manager does not apply operator control. The ground station and the other station cannot show which station is in control.",
   "scenario": "control-status-dropped-by-a-router",
   "parent": "second-station-and-router",
   "messages": [

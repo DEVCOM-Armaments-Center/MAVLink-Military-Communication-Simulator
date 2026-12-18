@@ -2,6 +2,7 @@
 // Scenarios, every built-in Scenario is in a Lesson, and its text points only at messages its run sends and at fields those messages have.
 // A Why that says it answers step N must agree with the cause in the run's log.
 // A quiz question's correct choice must name the message that comes next; a main Lesson has one to three.
+// A Lesson with a run of more than one Client or Payload Manager names each party of that run in its description.
 // The Project that "Try it in Build" opens must be valid and send the messages of the Lesson's last Scenario, the one on show at its end.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
@@ -37,6 +38,10 @@ for (const f of lessons) {
     const result = run(project, scenario);
     const { steps, problems } = lessonSteps(result, part);
     problems.push(...wrongAnswers(steps, result, count)); // step numbers run on across the Scenarios of a Lesson
+    const named = result.parties.filter((p) => p.role === 'Client' || p.role === 'Payload Manager');
+    if (named.filter((p) => p.role === 'Client').length > 1 || named.filter((p) => p.role === 'Payload Manager').length > 1) {
+      for (const { name } of named) if (!lesson.description.toLowerCase().includes(name.toLowerCase())) problems.push(`the description does not name the party ${name}`);
+    }
     if (part === lessonParts(lesson).at(-1)) {
       const built = forBuild(project, scenario);
       for (const e of schemaErrors(built)) problems.push(`the Project for Build${e.path}: ${e.message}`);

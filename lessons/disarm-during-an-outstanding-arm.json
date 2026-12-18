@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Disarm during an outstanding arm",
-  "description": "A second station disarms the light while the ARM of the ground station runs. The DISARM preempts the ARM.",
+  "description": "The ground station arms the light. While the ARM runs, the station that disarms, a second Client, sends a DISARM, and the Payload Manager lets it preempt the ARM.",
   "scenario": "disarm-during-an-outstanding-arm",
   "parent": "stops-and-protective-functions",
   "messages": [

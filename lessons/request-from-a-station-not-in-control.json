@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Request from a station not in control",
-  "description": "Station B is not in control, and its ACTIVATE is rejected. Its operator requests control, and then sends a new ACTIVATE.",
+  "description": "The station in control (A) arms the light. The Payload Manager rejects the ACTIVATE of the station not in control (B), until its operator requests control and sends a new ACTIVATE.",
   "scenario": "request-from-a-station-not-in-control",
   "parent": "second-station-and-router",
   "messages": [
