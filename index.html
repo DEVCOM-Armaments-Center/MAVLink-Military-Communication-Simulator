@@ -288,7 +288,7 @@
       #step-lead li { padding-left: var(--s1); }
       #step-lead li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
       #step-lead p { margin: var(--s1) 0 0; }
-      .step-nav { display: flex; gap: var(--s2); margin-left: auto; }
+      .step-nav { display: flex; flex-direction: column; gap: var(--s2); margin-left: auto; } /* stacked, one width: the list beside them keeps the room */
       #cannot-run h3 { margin-top: 0; font-size: var(--small); }
       #cannot-run .item { padding-left: 0; background: none; }
       #cannot-run .item:hover { border-color: var(--bad); }
