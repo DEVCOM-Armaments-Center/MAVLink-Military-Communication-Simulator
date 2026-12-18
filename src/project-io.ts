@@ -40,11 +40,13 @@ export function shareFragment(project: Project): string {
   return `#project=${b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 
-/** What a URL fragment asks to open: a Project carried in the link, or the address of a Project file elsewhere. */
-export function readFragment(hash: string): { project: Project } | { errors: string[] } | { url: string } | undefined {
+/** What a URL fragment asks to open: a Project carried in the link, the address of a Project file elsewhere, or a built-in Example and Scenario by name. */
+export function readFragment(hash: string): { project: Project } | { errors: string[] } | { url: string } | { example: string; scenario?: string } | undefined {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const url = params.get('url');
   if (url) return { url };
+  const example = params.get('example');
+  if (example) return { example, scenario: params.get('scenario') ?? undefined };
   const data = params.get('project');
   if (!data) return undefined;
   try {

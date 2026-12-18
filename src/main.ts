@@ -49,7 +49,10 @@ $('release').textContent =
 const byName = <T>(files: Record<string, { default: T }>) =>
   new Map(Object.entries(files).map(([path, m]) => [path.split('/').pop()!.slice(0, -5), m.default]));
 const examples = ordered(byName(import.meta.glob<{ default: Project }>('../examples/*.json', { eager: true })));
-const scenarios = [...byName(import.meta.glob<{ default: Scenario & { example: string } }>('../scenarios/*.json', { eager: true })).values()];
+// Each built-in Scenario keeps its file name as `key`, its stable address (#example=…&scenario=…).
+const scenarios = [...byName(import.meta.glob<{ default: Scenario & { example: string } }>('../scenarios/*.json', { eager: true }))].map(([key, s]) => ({ ...s, key }));
+/** A Scenario the address asks for, chosen once its Example is open. */
+let linkedScenario: string | undefined;
 const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 
 // On a phone the Connector, vehicle and fault controls start folded, so the messages come first.
@@ -201,9 +204,14 @@ function load() {
   const options = [...(project.scenarios ?? []), ...scenarios.filter((s) => s.example === example), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
   scenarioSelect.onchange = () => start(options[+scenarioSelect.value]);
-  const kept = Math.max(0, options.findIndex((s) => s.name === scenario?.name));
+  const linked = options.findIndex((s) => 'key' in s && s.key === linkedScenario);
+  linkedScenario = undefined;
+  const kept = linked >= 0 ? linked : Math.max(0, options.findIndex((s) => s.name === scenario?.name));
   scenarioSelect.value = String(kept);
   start(options[kept]);
+  // An Example and its built-in Scenario have a stable address to cite; an edited Project has none.
+  const s = options[kept];
+  history.replaceState(null, '', location.pathname + location.search + (example ? `#example=${example}${'key' in s ? `&scenario=${s.key}` : ''}` : ''));
 }
 
 function start(s: Scenario, at = 0) {
@@ -786,7 +794,11 @@ async function openFirst() {
   history.replaceState(null, '', location.pathname + location.search); // a reload then restores the edited Project
   if (linked && 'url' in linked) await openUrl(linked.url);
   else if (linked && 'project' in linked) status(`Opened ${linked.project.name} from the link.`), open(linked.project);
-  else if (linked) status('The link’s Project could not be opened:', linked.errors);
+  else if (linked && 'example' in linked) {
+    const chosen = examples.get(linked.example);
+    if (chosen) linkedScenario = linked.scenario, open(structuredClone(chosen));
+    else status(`The link names an Example this simulator does not have: ${linked.example}.`);
+  } else if (linked) status('The link’s Project could not be opened:', linked.errors);
   if (project) return;
   let kept;
   try {
