@@ -1,8 +1,21 @@
 {
   "name": "Stop While a Preempted Command Is on the Device",
-  "description": "The ARM of the ground station is on the Device when the DISARM of the second station preempts it. A link-loss policy then disarms the beam. But the DISARM of the second station stays outstanding, because the ARM is still on the Device. The late ARM shows ARMED from the request of the ground station. Then the DISARM of the second station completes from the answer of the Device.",
+  "description": "The ARM of the ground station is on the Device when the DISARM of the second station preempts it. A link-loss policy then disarms the light. But the DISARM of the second station stays outstanding, because the ARM is still on the Device. The late ARM shows ARMED from the request of the ground station. Then the DISARM of the second station completes from the answer of the Device.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stop-while-a-preempted-command-is-on-the-device",
-  "example": "laser-pointer-two-clients",
+  "example": "flashlight",
+  "situation": {
+    "clients": [
+      { "id": "gcs", "name": "Ground station" },
+      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+    ],
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 5000,
   "deviceBehaviours": [
     {
@@ -22,11 +35,11 @@
     { "label": "Payload Manager accepts the ground station's ARM", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED", "target_system": 255 } } },
     { "label": "The second station (254/190) requests DISARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "second", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "requester_system_id": 254 } } },
     { "label": "The ARM ends CANCELLED with PREEMPTED by the second station's DISARM", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "result": "PAYLOAD_OPERATION_RESULT_PREEMPTED", "target_system": 255, "preempting_system_id": 254, "preempting_change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
-    { "label": "The vehicle's link-loss policy disarms the beam: PAYLOAD_STATE shows DISARMED, source POLICY", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_POLICY", "change_requester_system_id": 0 } } },
+    { "label": "The vehicle's link-loss policy disarms the light: PAYLOAD_STATE shows DISARMED, source POLICY", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_POLICY", "change_requester_system_id": 0 } } },
     { "label": "The second station's DISARM stays outstanding: the arming is still on the device", "belief": { "client": "second", "expect": { "1/25": { "requests": { "2": { "operation": "DISARM", "stage": "ACCEPTED" } } } } } },
     { "label": "The late arming shows ARMED, from the ground station's ARM", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
     { "label": "The second station's DISARM completes with SUCCESS from the device's own answer", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS", "target_system": 254 } } },
-    { "label": "The ground station believes the beam DISARMED by the second station's request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } },
+    { "label": "The ground station believes the light DISARMED by the second station's request", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } },
     { "label": "The second station believes the same", "belief": { "client": "second", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeSource": "REQUEST", "changeRequester": "254/190" } } } } } } }
   ]
 }

@@ -1,8 +1,17 @@
 {
   "name": "Restart During a Request",
-  "description": "The ACTIVATE of the pulse is on the Device when the reporting process of the Payload Manager restarts. The process returns with a new manager_epoch and new instance epochs. It has no record of the request, so no status answers the request. The Client stops the resends and keeps the request until its 10 s timeout. Then the Client keeps the outcome as unknown. The Client adopts the new epoch from a current PAYLOAD_STATE. It discovers the payload again before a new request. In the simulator, request 23 of the specification is 2, epochs 40 and 91 are 1 and 2, and manager_epoch 8 is 2. The Client of the specification also sends a probe, as this Client does.",
+  "description": "In this Scenario, the Flashlight has a second function, the pulse. The ACTIVATE of the pulse is on the Device when the reporting process of the Payload Manager restarts. The process returns with a new manager_epoch and new instance epochs. It has no record of the request, so no status answers the request. The Client stops the resends and keeps the request until its 10 s timeout. Then the Client keeps the outcome as unknown. The Client adopts the new epoch from a current PAYLOAD_STATE. It discovers the payload again before a new request. In the simulator, request 23 of the specification is 2, epochs 40 and 91 are 1 and 2, and manager_epoch 8 is 2. The Client of the specification also sends a probe, as this Client does.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#restart-during-a-request",
-  "example": "laser-pointer",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 2, "label": "Pulse", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 12000,
   "deviceBehaviours": [
     { "manager": "manager", "payloadId": 1, "functionId": 2, "operations": { "PAYLOAD_OPERATION_ACTIVATE": { "durationMs": 3000, "outcome": "succeeds" } } }

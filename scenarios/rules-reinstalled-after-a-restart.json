@@ -1,8 +1,8 @@
 {
   "name": "Rules Reinstalled After a Restart",
-  "description": "The Client streams PAYLOAD_STATE for all functions of the laser pointer one time each second. The Payload Manager restarts and discards its rules. The Client sees the new manager_epoch and sends the same MAV_CMD_SET_MESSAGE_INTERVAL again. The command is ACCEPTED, and the stream starts again for the new instance. In the simulator, payload 10 and manager_epoch 8 of the specification are payload 1 and manager_epoch 2.",
+  "description": "The Client streams PAYLOAD_STATE for all functions of the Flashlight one time each second. The Payload Manager restarts and discards its rules. The Client sees the new manager_epoch and sends the same MAV_CMD_SET_MESSAGE_INTERVAL again. The command is ACCEPTED, and the stream starts again for the new instance. In the simulator, payload 10 and manager_epoch 8 of the specification are payload 1 and manager_epoch 2.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#rules-reinstalled-after-a-restart",
-  "example": "laser-pointer",
+  "example": "flashlight",
   "untilMs": 6000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 1000000, "payloadId": 1 } }

@@ -1,8 +1,17 @@
 {
   "name": "Indefinitely Repeatable Operation",
-  "description": "The pulse operates two times. Each ACTIVATE completes, and the function returns to INACTIVE after each. No resource report is expected.",
+  "description": "In this Scenario, the Flashlight has a second function, the pulse. The pulse operates two times. Each ACTIVATE completes, and the function returns to INACTIVE after each. No resource report is expected.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#indefinitely-repeatable-operation",
-  "example": "laser-pointer",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 2, "label": "Pulse", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 4000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 2 },

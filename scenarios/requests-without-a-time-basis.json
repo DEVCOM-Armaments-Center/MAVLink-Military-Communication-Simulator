@@ -1,8 +1,20 @@
 {
   "name": "Requests Without a Time Basis",
-  "description": "The Payload Manager has only a monotonic clock, and the Client does no TIMESYNC exchanges. For this reason, the Client has no usable time basis. A switch on the payload arms the beam. The Client cannot show a report as current. The Payload Manager rejects the ACTIVATE of the Client with EXPIRED. The DISARM of the Client is a stop. The Client stamps it on the UNKNOWN basis, and the DISARM still runs.",
+  "description": "The Payload Manager has only a monotonic clock, and the Client does no TIMESYNC exchanges. For this reason, the Client has no usable time basis. A switch on the payload arms the light. The Client cannot show a report as current. The Payload Manager rejects the ACTIVATE of the Client with EXPIRED. The DISARM of the Client is a stop. The Client stamps it on the UNKNOWN basis, and the DISARM still runs.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#clock-estimates",
-  "example": "laser-pointer-no-timesync",
+  "example": "flashlight",
+  "situation": {
+    "clients": [
+      { "id": "gcs", "timesync": false }
+    ],
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 5000,
   "deviceBehaviours": [
     {
@@ -15,12 +27,12 @@
     { "atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
   ],
   "checkpoints": [
-    { "label": "An external input arms the beam, reported on the manager's monotonic clock", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
-    { "label": "Client has no usable time basis: it believes the beam ARMED from a report of unknown age, never shown current", "belief": { "client": "gcs", "expect": { "1/25": { "time": "no usable basis", "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "unknown age" } } } } } } },
+    { "label": "An external input arms the light, reported on the manager's monotonic clock", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "Client has no usable time basis: it believes the light ARMED from a report of unknown age, never shown current", "belief": { "client": "gcs", "expect": { "1/25": { "time": "no usable basis", "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "unknown age" } } } } } } },
     { "label": "The ACTIVATE (request 2) carries the UNKNOWN basis and time 0, which only a stop may carry", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ACTIVATE", "time_basis": "PAYLOAD_TIME_BASIS_UNKNOWN", "request_time_usec": "0" } } },
     { "label": "Request 2 is REJECTED with EXPIRED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_EXPIRED" } } },
     { "label": "The DISARM (request 3), a stop, is stamped on the UNKNOWN basis with time 0", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_DISARM", "time_basis": "PAYLOAD_TIME_BASIS_UNKNOWN", "request_time_usec": "0" } } },
     { "label": "Its age cannot be evaluated, so it runs: request 3 completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Client believes the beam DISARMED, still from a report of unknown age", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "unknown age" } } }, "requests": { "2": { "stage": "REJECTED", "result": "EXPIRED" }, "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+    { "label": "Client believes the light DISARMED, still from a report of unknown age", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "unknown age" } } }, "requests": { "2": { "stage": "REJECTED", "result": "EXPIRED" }, "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
   ]
 }

@@ -1,8 +1,18 @@
 {
   "name": "Non-Safe State Kept Current",
-  "description": "This Scenario is the Non-Safe State Kept Current sequence of the specification. The Client sets a 1 s stream rule for PAYLOAD_STATE and arms the beam. While the beam is ARMED, the Payload Manager also renews PAYLOAD_STATE from the reserve every second, with a 3 s validity. When the link falls to 1200 bit/s, the stream rule no longer fits the budget. The Payload Manager suspends the rule and sends a STATUSTEXT, but the renewals continue. Then the link fails. After 3 s, the Client still shows ARMED and marks it as not current. The Client keeps this state until a newer report replaces it. When the link returns, the operator disarms the beam. The Payload Manager renews DISARMED for three validity periods. After these periods, the state is stale.",
+  "description": "This Scenario is the Non-Safe State Kept Current sequence of the specification. In this Scenario, the Flashlight has a second function, the pulse. Thus the stream rule sends two reports each second. The Client sets a 1 s stream rule for PAYLOAD_STATE and arms the light. While the light is ARMED, the Payload Manager also renews PAYLOAD_STATE from the reserve every second, with a 3 s validity. When the link falls to 1200 bit/s, the stream rule no longer fits the budget. The Payload Manager suspends the rule and sends a STATUSTEXT, but the renewals continue. Then the link fails. After 3 s, the Client still shows ARMED and marks it as not current. The Client keeps this state until a newer report replaces it. When the link returns, the operator disarms the light. The Payload Manager renews DISARMED for three validity periods. After these periods, the state is stale.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#non-safe-state-kept-current",
-  "example": "laser-pointer",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] },
+          { "functionId": 2, "label": "Pulse", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 32000,
   "actions": [
     { "atMs": 500, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 1000000 } },
@@ -13,7 +23,7 @@
     { "label": "The Client sets a 1 s PAYLOAD_STATE stream rule", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
     { "label": "PAYLOAD_STATE(ARMED, valid_for_msec=3000) arrives from the rule and from the renewals", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
-    { "label": "The Client shows the beam ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "The Client shows the light ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
     { "label": "The link's capacity falls: the rule is suspended, with a STATUSTEXT", "message": { "name": "STATUSTEXT", "from": "manager", "fields": { "text": "STATE */* 1000ms suspended" } } },
     { "label": "PAYLOAD_STATE(ARMED) is still renewed from the reserve", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
     { "label": "and once a second after that, within half its validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 }, "count": 1, "withinMs": 1000 } },
@@ -23,7 +33,7 @@
     { "label": "The link returns", "message": { "name": "Connector Fault: link-up" } },
     { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
     { "label": "A newer report showing DISARMED ends the armed view", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
-    { "label": "Renewals end three validity periods after the beam left ARMED: DISARMED is then stale", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "stale" } } } } } } }
+    { "label": "Renewals end three validity periods after the light left ARMED: DISARMED is then stale", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "stale" } } } } } } }
   ],
   "linkSpeeds": [
     { "atMs": 5000, "bitsPerSecond": 1200 }

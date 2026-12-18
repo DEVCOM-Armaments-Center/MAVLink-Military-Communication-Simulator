@@ -1,8 +1,24 @@
 {
   "name": "Disarm During an Outstanding Arm",
-  "description": "The second ground station disarms the beam while the ground station's ARM still runs. The Payload Manager does not refuse the DISARM because of the ARM. The ARM ends PREEMPTED. It names the second station as the requester of the stop, and a request as its cause. The ARM was already on the Device, and the Device cannot stop it. Thus PAYLOAD_STATE shows ARMED from the ground station's request before DISARMED from the second station's request.",
+  "description": "The second ground station disarms the light while the ground station's ARM still runs. The Payload Manager does not refuse the DISARM because of the ARM. The ARM ends PREEMPTED. It names the second station as the requester of the stop, and a request as its cause. The ARM was already on the Device, and the Device cannot stop it. Thus PAYLOAD_STATE shows ARMED from the ground station's request before DISARMED from the second station's request.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#disarm-during-an-outstanding-arm",
-  "example": "laser-pointer-two-clients",
+  "example": "flashlight",
+  "situation": {
+    "clients": [
+      { "id": "gcs", "name": "Ground station" },
+      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+    ],
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 1, "functionId": 1, "operations": { "PAYLOAD_OPERATION_ARM": { "durationMs": 2000, "outcome": "succeeds" } } }
+  ],
   "untilMs": 5000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
@@ -17,7 +33,7 @@
     { "label": "The ARM ends CANCELLED with PREEMPTED, reported to the ground station and naming the second station and a request as its cause", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_PREEMPTED", "target_system": 255, "preempting_system_id": 254, "preempting_component_id": 190, "preempting_change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
     { "label": "The arming already on the device completes: PAYLOAD_STATE shows ARMED, from the ground station's ARM", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 255 } } },
     { "label": "PAYLOAD_STATE then shows DISARMED, from the second station's DISARM", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED", "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST", "change_requester_system_id": 254 } } },
-    { "label": "The ground station believes the beam DISARMED by the second station, and the report current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeRequester": "254/190", "freshness": "current" } } } } } } },
+    { "label": "The ground station believes the light DISARMED by the second station, and the report current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "changeRequester": "254/190", "freshness": "current" } } } } } } },
     { "label": "The ground station holds its ARM preempted by the second station", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "operation": "ARM", "stage": "CANCELLED", "result": "PREEMPTED", "preempting": "254/190 by REQUEST" } } } } } },
     { "label": "The second station holds its DISARM COMPLETED with SUCCESS", "belief": { "client": "second", "expect": { "1/25": { "requests": { "2": { "operation": "DISARM", "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
   ]

@@ -1,8 +1,21 @@
 {
   "name": "Two Clients With the Same Request ID",
-  "description": "The ground station and the second ground station each request a self-test with the same session_id and request_id. Their requester IDs make them two requests, so the self-test runs twice. Both Clients share the Connector and receive both statuses. Each Client accepts only the status that has its own requester IDs. Simulator interpretation: The diagram of the specification shows that both requests arrive before the first self-test runs. This conflicts with the rule of the specification that a function is busy while an operation is outstanding. The simulator runs the two requests one after the other. The second station requests the self-test after the first self-test ends. Then both Clients disarm the beam at the same time, again with one request ID. For this reason, each status arrives while the other Client waits for a status with the same session and request.",
+  "description": "The ground station and the second ground station each request a self-test with the same session_id and request_id. Their requester IDs make them two requests, so the self-test runs twice. Both Clients share the Connector and receive both statuses. Each Client accepts only the status that has its own requester IDs. Simulator interpretation: The diagram of the specification shows that both requests arrive before the first self-test runs. This conflicts with the rule of the specification that a function is busy while an operation is outstanding. The simulator runs the two requests one after the other. The second station requests the self-test after the first self-test ends. Then both Clients disarm the light at the same time, again with one request ID. For this reason, each status arrives while the other Client waits for a status with the same session and request.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#two-clients-with-the-same-request-id",
-  "example": "laser-pointer-two-clients",
+  "example": "flashlight",
+  "situation": {
+    "clients": [
+      { "id": "gcs", "name": "Ground station" },
+      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+    ],
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 4000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 1, "functionId": 1 },
