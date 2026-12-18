@@ -98,7 +98,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
   // The header stays in view as the rows scroll: the sides, then each party's name and MAVLink address.
   const names = result.parties.map((p) => wrap(p.name, cell - 8, strong));
   const lines2 = Math.max(1, ...names.map((n) => n.length));
-  const tall = LINE * (2 + lines2) + PAD;
+  const tall = LINE * (2 + lines2) + PAD + 2;
   const head = svg('svg', { width: w, height: tall, class: 'parties', 'aria-hidden': 'true' });
   const diagram = svg('svg', { width: w, height, role: 'list', 'aria-label': 'Messages, in order of receipt' });
   box.style.setProperty('--head', `${tall}px`);
@@ -119,7 +119,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
     names[n].forEach((line, i) => t.append(svg('tspan', { x: xs[n], dy: i ? LINE : 0 }, line)));
     t.append(svg('title', {}, p.name === p.role ? p.name : `${p.name} (${p.role})`));
     head.append(t);
-    if (p.address) head.append(svg('text', { x: xs[n], y: (1 + lines2) * LINE + 15, 'text-anchor': 'middle', class: 'address' }, p.address));
+    if (p.address) head.append(svg('text', { x: xs[n], y: (1 + lines2) * LINE + 17, 'text-anchor': 'middle', class: 'address' }, p.address));
     diagram.append(svg('line', { x1: xs[n], y1: 0, x2: xs[n], y2: height, class: 'lane' }));
   });
   // One tab stop for the list: the selected row, else the newest; arrows move between rows.
