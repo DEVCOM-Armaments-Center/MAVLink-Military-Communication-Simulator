@@ -14,9 +14,10 @@ export function playbackControls(player: () => Playback | undefined) {
     update();
   } });
   const count = el('span', { className: 'count' });
-  const select = el('select', { name: 'pace', onchange: () => { pace.slow = select.value === 'slow'; } },
-    el('option', { value: 'normal', textContent: 'Normal' }), el('option', { value: 'slow', textContent: 'Slow' }));
-  select.value = pace.slow ? 'slow' : 'normal';
+  const shown = el('output');
+  const slider = el('input', { type: 'range', name: 'pace', min: '0', max: '1', step: '0.05', value: String(pace.position), oninput: () => { pace.position = Number(slider.value); speed(); } });
+  const speed = () => { shown.textContent = `${pace.speed.toFixed(2).replace(/\.?0+$/, '')}×`; slider.setAttribute('aria-valuetext', shown.textContent); };
+  speed();
   function update() {
     const p = player();
     back.disabled = !p || p.index <= 0;
@@ -27,6 +28,6 @@ export function playbackControls(player: () => Playback | undefined) {
   }
   update();
   const node = el('fieldset', { className: 'group playback' },
-    el('legend', { className: 'sr', textContent: 'Playback' }), back, toggle, next, count, el('label', {}, 'Speed', select));
+    el('legend', { className: 'sr', textContent: 'Playback' }), back, toggle, next, count, el('label', {}, 'Speed', slider, shown));
   return { node, update, toggle };
 }

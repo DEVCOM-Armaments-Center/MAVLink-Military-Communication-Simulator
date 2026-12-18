@@ -57,6 +57,8 @@
       /* Playback controls: Pause and Play are the same width, so that the row does not move. */
       .playback .toggle { min-width: 4.5rem; }
       .playback .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 6.5rem; }
+      .playback output { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; display: inline-block; min-width: 3rem; margin-left: var(--s1); }
+      .playback input[type='range'] { vertical-align: middle; width: 8rem; }
       /* Earlier arrows stay visible but step back; the current one is highlighted. */
       .diagram:has(.row.selected) .row:not(.selected) { opacity: 0.35; }
       /* The message the current one answers, and the ones that answer it, stay in full and take the accent colour. */

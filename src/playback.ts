@@ -2,17 +2,21 @@
 import { store } from './dom.ts';
 
 const PACE = 'payload-connector-sim:pace';
-/** How much longer Slow holds each step. */
-const SLOW = 2;
-let slow = store.get(PACE) === 'slow';
+/** Slider positions, 0 to 1, of the old Slow (each step held twice as long) and Normal settings. */
+export const SLOW = 0.25, NORMAL = 0.75;
+const kept = store.get(PACE);
+let position = kept === 'slow' ? SLOW : Number.isFinite(Number(kept)) && kept !== null ? Number(kept) : NORMAL;
 
 /** The pace of every playback on the site, kept in the browser. */
 export const pace = {
-  get slow() { return slow; },
-  set slow(v: boolean) {
-    slow = v;
-    store.set(PACE, v ? 'slow' : 'normal'); // not kept: the pace holds for this visit
+  /** The Speed slider's position, 0 to 1. */
+  get position() { return position; },
+  set position(v: number) {
+    position = v;
+    store.set(PACE, String(v)); // not kept: the pace holds for this visit
   },
+  /** Playback speed against Normal: halving from Normal to Slow, on the same scale past both ends. */
+  get speed() { return 2 ** ((position - NORMAL) * 2); },
 };
 
 export type Playback = ReturnType<typeof playback>;
@@ -26,7 +30,7 @@ export function playback(steps: { holdMs: number }[], show: (i: number) => void)
   const stop = () => clearTimeout(timer);
   const hold = () => {
     stop();
-    if (!paused && !held && index >= 0 && index < steps.length - 1) timer = setTimeout(() => go(index + 1), steps[index].holdMs * (slow ? SLOW : 1));
+    if (!paused && !held && index >= 0 && index < steps.length - 1) timer = setTimeout(() => go(index + 1), steps[index].holdMs / pace.speed);
   };
   const go = (i: number) => {
     index = Math.max(0, Math.min(steps.length - 1, i));
