@@ -86,12 +86,14 @@ export interface CancelAnswer { decision: 'stops' | 'refuses'; decideMs: number;
 /** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
 export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
-/** The function changes state, or its health changes, without a request, at a virtual time. */
+/** The function changes state, or its health changes, or it triggers a profile event, without a request, at a virtual time. */
 export interface DeviceEvent {
   atMs: number;
   activationState?: string; // PAYLOAD_ACTIVATION_STATE entry name
   changeSource?: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
   health?: string; // PAYLOAD_HEALTH entry name
+  /** A profile event the Device triggers, after any change above; its data by dataSchema property name. */
+  profileEvent?: { eventId: string; data?: Record<string, number> };
 }
 
 /** The Device's units change without a request, at a virtual time. */

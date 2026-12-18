@@ -3,6 +3,7 @@
 // Requirements: messages, behaviours, services and storage, each with its rule; factual costs
 // only, never a RAM estimate.
 import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
+import { CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, TOOLING_DATA_BYTES, boundEvents, eventDataBytes, eventIds, eventKey, eventRefusals, eventsMetadata } from './events.ts';
 import { FTP_RULES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { PayloadManagerDecl, Project } from './project.ts';
@@ -47,7 +48,7 @@ export function refusals(project: Project): { text: string; rule: Rule }[] {
       if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue });
     }
   }
-  return [...out, ...project.payloadManagers.flatMap(catalogueRefusals)];
+  return [...out, ...project.payloadManagers.flatMap(catalogueRefusals), ...project.payloadManagers.flatMap(eventRefusals)];
 }
 
 export type Tier = 'Runtime-only Payload Manager' | 'Catalogue Payload Manager';
@@ -86,6 +87,8 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
     ...Object.entries(generic).filter(([, g]: [string, any]) => g.cancellable).map(([op, g]: [string, any]) => `${name} ${op} (${g.cancelResponseMsec} ms)`),
   ]);
   const any = (flag: string) => fns.some((f) => f.t.flags.has(flag));
+  const events = boundEvents(m.payloads);
+  const eventsFile = fileBytes(eventsMetadata(m.componentId, m.payloads)).length;
 
   const catalogue = m.catalogue && fileBytes(catalogueDocument(m, m.payloads, 1));
   if (catalogue) {
@@ -109,8 +112,19 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
   } else {
     add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered ACCEPTED and then with COMPONENT_METADATA.', CATALOGUE_RULES.metadata);
     const served = profiles.map((d) => `${profilePath(d)} (${fileBytes(d).length} bytes)`);
-    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata().length} bytes) and the catalogue (${catalogue.length} bytes) from it${served.length ? `, and each capability profile the catalogue references by SHA-256: ${served.join(', ')}` : ''}.`, FTP_RULES.transfer);
+    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata(!!events.length).length} bytes) and the catalogue (${catalogue.length} bytes) from it${served.length ? `, and each capability profile the catalogue references by SHA-256: ${served.join(', ')}` : ''}${events.length ? `, and the events metadata file (${eventsFile} bytes)` : ''}.`, FTP_RULES.transfer);
     add('Storage', `The catalogue file: ${catalogue.length} bytes at startup, uncompressed JSON, replaced as one complete file at each change. A Client accepts at most 1 MiB.`, { text: 'Retrieving the Catalogue and Profiles', href: `${PM}#retrieving-the-catalogue-and-profiles` });
+  }
+
+  if (events.length) {
+    const ids = eventIds(m.componentId, m.payloads);
+    const each = [...new Map(events.map(({ doc, ev }) => [eventKey(doc, ev), { ev, id: ids.get(eventKey(doc, ev)) }])).values()];
+    add('Messages to send', `EVENT for each profile event bound to the events service, with the ID its eventScope gives and payload_id, function_id and instance_epoch as its first three arguments: ${each.map(({ ev, id }) => `${ev.eventId} (ID ${id})`).join(', ')}. CURRENT_EVENT_SEQUENCE every ${CURRENT_SEQUENCE_MS / 1000} s, with the reset flag after a restart.`, EVENT_RULES.event);
+    const over = each.filter(({ ev }) => eventDataBytes(ev) > TOOLING_DATA_BYTES);
+    add('Messages to send', `Event data within the ${TOOLING_DATA_BYTES} bytes left after the identity arguments, so that each event works with the usual tooling: ${each.map(({ ev }) => `${ev.eventId}: ${eventDataBytes(ev)} bytes`).join(', ')}.${over.length ? ` Over ${TOOLING_DATA_BYTES}: ${over.map(({ ev }) => ev.eventId).join(', ')}, which libevents' default limit rejects.` : ''}`, EVENT_RULES.data);
+    add('Messages to handle', 'REQUEST_EVENT, answered with each requested EVENT sent again unchanged, or RESPONSE_EVENT_ERROR for one no longer kept.', EVENT_RULES.resend);
+    add('Storage', `The events metadata file: ${eventsFile} bytes at mftp://${EVENTS_PATH}, listed as COMP_METADATA_TYPE_EVENTS in the general metadata without fileCrc, defining each bound event under its eventScope ID.`, EVENT_RULES.metadata);
+    add('Storage', 'Every EVENT sent since startup, to send again when REQUEST_EVENT asks; how many to keep is the sender’s choice.', EVENT_RULES.resend);
   }
 
   // A trusted-UTC manager here evaluates no INSTANCE_MONOTONIC request, so it has no TIMESYNC to answer (clock.ts).

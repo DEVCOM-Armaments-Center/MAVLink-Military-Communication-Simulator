@@ -9,6 +9,7 @@ import presets from '../presets.json';
 import { DEFAULT_BPS } from './engine.ts';
 import type { Rule } from './rules.ts';
 import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogue.ts';
+import { defined, eventsMetadata, unpackArgs } from './events.ts';
 import { describe } from './ftp.ts';
 import { projectForm } from './editor.ts';
 import { profileKey } from './profiles.ts';
@@ -329,11 +330,24 @@ function messageDetail(e: LogEntry) {
     // How a firmware preset's behaviour is known, beside each message its Router forwards or drops.
     ...(e.from === ROUTER && routerPreset() ? [el('p', { className: 'reading' }, el('strong', { textContent: `${routerPreset()!.name}. ` }), routerPreset()!.provenance)] : []),
     el('h4', { textContent: 'Decoded fields' }), table,
+    ...eventArguments(e),
     e.frame.length
       ? part(`Frame bytes (${e.frame.length}, MAVLink 2, unsigned)`, el('pre', { textContent: e.frame.map((b) => b.toString(16).padStart(2, '0')).join(' ') }))
       : el('p', { className: 'small muted', textContent: 'No MAVLink frame: this happens off the Connector.' }),
     part('Each Client’s belief after this message', el('pre', { textContent: JSON.stringify(e.beliefs, null, 2) })),
   ];
+}
+
+/** An EVENT's arguments, named and typed as its sender's events metadata defines them. */
+function eventArguments(e: LogEntry): Node[] {
+  const m = e.name === 'EVENT' && project.payloadManagers.find((d) => d.id === e.from);
+  const def = m && defined(eventsMetadata(m.componentId, m.payloads), e.fields.id as number);
+  if (!def) return [];
+  const bytes = String(e.fields.arguments).match(/../g)!.map((h) => parseInt(h, 16));
+  const values = unpackArgs(def.arguments, bytes);
+  return [el('h4', { textContent: `Arguments of ${def.name}, as the events metadata defines them` }), el('table', {},
+    el('tr', {}, el('th', { textContent: 'Argument' }), el('th', { textContent: 'Value' })),
+    ...def.arguments.map((a) => el('tr', {}, el('td', {}, el('code', { textContent: `${a.type} ${a.name}` })), el('td', {}, el('code', { textContent: String(values[a.name]) })))))];
 }
 
 /** Before any message is selected: what this run shows and what to do first. */
@@ -536,6 +550,14 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
     el('div', { className: 'small muted', textContent: inh.allClear ? 'All expected records report clear; that does not mean safe or ready.' : inh.inventory === 'unknown' ? 'Inventory unknown: no current catalogue.' : 'Not all expected records report clear.' }))]);
   if (f.measurements) facts.push(['Measurements', el('div', {}, ...Object.entries(f.measurements).map(([id, r]) =>
     recordLine(id, r, r.validity ? `${r.value ?? r.validity}${r.kind ? ` ${r.kind}` : ''}` : '')))]);
+  // Its profile events as the Client shows them, in sequence order, and any it could not use or recover (GP #events).
+  const ev = m.events;
+  const mine = ev ? Object.entries(ev.bindings).filter(([k]) => k.startsWith(`${fk} `)) : [];
+  if (ev && mine.length) facts.push(['Events', el('div', {},
+    ...ev.shown.filter((x) => x.function === fk).map((x) => el('div', { textContent: `${x.sequence}: ${x.name} (${Object.entries(x.data).map(([k, v]) => `${k} ${v}`).join(', ')})` })),
+    ...mine.filter(([, u]) => u === 'unusable').map(([k]) => el('div', {}, `${k.slice(fk.length + 1)} `, el('span', { className: 'chip bad', textContent: 'unusable' }))),
+    el('div', { className: 'small muted', textContent: [ev.requested.length && `asked again: ${ev.requested.join(', ')}`, ev.lost.length && `lost: ${ev.lost.join(', ')}`,
+      ev.setAside.length && `set aside, another instance: ${ev.setAside.join(', ')}`].filter(Boolean).join('; ') || (ev.shown.some((x) => x.function === fk) ? '' : 'No event yet.') }))]);
   // How a protective or self-activating function is shown, from its state and the vehicle's landed state.
   const flagged = [
     ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'alert small' }, `Needs attention: ${s.attention}`)] : []),

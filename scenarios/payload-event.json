@@ -1,0 +1,46 @@
+{
+  "name": "Payload Event",
+  "description": "The specification's Payload Event: the recorder stops early when its storage fills. PAYLOAD_STATE reports the stop, and the recording_stopped event says why, but the EVENT is lost. CURRENT_EVENT_SEQUENCE shows the gap, the Client asks for the event again with REQUEST_EVENT, and the Payload Manager sends it again unchanged. The simulator's event ID is component 25's, 419430401 (25 × 2^24 + 1), where the diagram shows component 191's; its first event is sequence 0, so the gap is found across the 16-bit wrap from 65535, where the diagram shows 40 and 41.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#payload-event",
+  "example": "survey-recorder",
+  "untilMs": 12000,
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 12,
+      "functionId": 2,
+      "actions": [{ "actionId": 1, "durationMs": 600000, "outcome": "succeeds", "result": { "file_id": 44 } }],
+      "events": [
+        {
+          "atMs": 8000,
+          "activationState": "PAYLOAD_ACTIVATION_STATE_INACTIVE",
+          "changeSource": "PAYLOAD_CHANGE_SOURCE_FUNCTION",
+          "profileEvent": { "eventId": "recording_stopped", "data": { "file_id": 44, "reason": 1 } }
+        }
+      ]
+    }
+  ],
+  "actions": [{ "atMs": 6000, "client": "gcs", "payloadId": 12, "functionId": 2, "profile": { "action": 1, "input": { "channel": 2, "duration_s": 3600 } } }],
+  "faults": [{ "atMs": 7000, "fault": "drop", "direction": "downlink", "message": "EVENT", "count": 1 }],
+  "checkpoints": [
+    {
+      "label": "The Client has read the events metadata over MAVLink FTP, and it defines recording_stopped under its eventScope ID",
+      "belief": { "client": "gcs", "expect": { "1/25": { "events": { "metadata": "read", "bindings": { "12/2 recording_stopped": "usable" } } } } }
+    },
+    { "label": "Payload Manager reports PAYLOAD_STATE INACTIVE, changed by the function", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_INACTIVE", "change_source": "PAYLOAD_CHANGE_SOURCE_FUNCTION" } } },
+    {
+      "label": "EVENT 419430401, sequence 0, with payload_id 12, function_id 2, instance_epoch 1, file_id 44 and reason 1, is lost",
+      "message": { "name": "EVENT", "from": "manager", "lost": true, "fields": { "id": 419430401, "sequence": 0, "arguments": "0c00020001000000000000002c000000010000000000000000000000000000000000000000000000" } }
+    },
+    { "label": "CURRENT_EVENT_SEQUENCE names sequence 0: the Client last saw 65535, so event 0 was missed", "message": { "name": "CURRENT_EVENT_SEQUENCE", "from": "manager", "fields": { "sequence": 0 } } },
+    { "label": "Client requests event 0 again", "message": { "name": "REQUEST_EVENT", "from": "gcs", "fields": { "target_system": 1, "target_component": 25, "first_sequence": 0, "last_sequence": 0 } } },
+    {
+      "label": "Payload Manager sends the same EVENT again",
+      "message": { "name": "EVENT", "from": "manager", "fields": { "id": 419430401, "sequence": 0, "arguments": "0c00020001000000000000002c000000010000000000000000000000000000000000000000000000" } }
+    },
+    {
+      "label": "Client shows recording stopped on payload 12, function 2, with file_id 44 and reason 1",
+      "belief": { "client": "gcs", "expect": { "1/25": { "events": { "shown": [{ "sequence": 0, "function": "12/2", "event": "recording_stopped", "data": { "file_id": 44, "reason": 1 } }], "requested": [] } } } }
+    }
+  ]
+}

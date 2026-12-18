@@ -4,6 +4,7 @@
 import Ajv from 'ajv';
 import schema from '../release/payloads.schema.json' with { type: 'json' };
 import type { FunctionDecl, PayloadDecl, PayloadManagerDecl, Project } from './project.ts';
+import { EVENTS_PATH, EVENTS_TYPE, eventIds } from './events.ts';
 import { profileRefs } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import type { Rule } from './rules.ts';
@@ -88,6 +89,7 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
   const bound = new Set(current.flatMap((p) => p.functions.flatMap((f) => profileRefs(p.payloadId, f).map((r) => r.instanceKey))));
   // A constraint naming a binding that is gone is removed with it (PM #runtime-changes).
   const constraints = (m.catalogue?.constraints ?? []).filter((c: any) => c.members.every((x: any) => bound.has(x.instanceKey)));
+  const events = eventIds(m.componentId, current);
   return {
     schemaVersion: 1,
     definitionManifest: { uri: MANIFEST_URI, sha256: MANIFEST_SHA256 },
@@ -100,8 +102,13 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
         ...entry, instanceEpoch: String(instanceEpoch(p.payloadId)),
         // shortcut: every descriptor revision is 1, as in PAYLOAD_INFO; a descriptor change would raise it.
         functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => {
-          const refs = profileRefs(p.payloadId, p.functions.find((d) => d.functionId === f.functionId)!);
-          return { ...f, descriptorRevision: 1, ...(refs.length && { capabilityProfiles: refs }) };
+          const refs = profileRefs(p.payloadId, p.functions.find((d) => d.functionId === f.functionId)!, events);
+          // A function whose profiles bind an event lists the events service (PM #event-bindings).
+          const needsEvents = refs.some((r) => r.eventScope) && !f.serviceBindings?.some((b: any) => b.service === 'events');
+          return {
+            ...f, descriptorRevision: 1, ...(refs.length && { capabilityProfiles: refs }),
+            ...(needsEvents && { serviceBindings: [...(f.serviceBindings ?? []), { service: 'events' }] }),
+          };
         }),
       };
     }),
@@ -112,8 +119,14 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
 /** The exact bytes a document is published as. */
 export const fileBytes = (doc: unknown) => new TextEncoder().encode(JSON.stringify(doc));
 
-/** The general metadata file: lists the catalogue at its stable URI, without fileCrc (PM #publishing-the-catalogue). */
-export const generalMetadata = () => fileBytes({ version: 1, metadataTypes: [{ type: CATALOGUE_TYPE, uri: `mftp://${CATALOGUE_PATH}` }] });
+/**
+ * The general metadata file: lists the catalogue at its stable URI, and with `events` the events metadata, each
+ * without fileCrc since both can change while the manager runs (PM #publishing-the-catalogue, #event-bindings).
+ */
+export const generalMetadata = (events = false) => fileBytes({
+  version: 1,
+  metadataTypes: [{ type: CATALOGUE_TYPE, uri: `mftp://${CATALOGUE_PATH}` }, ...(events ? [{ type: EVENTS_TYPE, uri: `mftp://${EVENTS_PATH}` }] : [])],
+});
 
 /** MAVLink's CRC-32 (XML catalogue_file_crc): reflected 0xEDB88320, initial value 0, no final XOR. */
 export function crc32(bytes: Uint8Array): number {

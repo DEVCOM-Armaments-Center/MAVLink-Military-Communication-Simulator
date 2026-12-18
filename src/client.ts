@@ -5,6 +5,7 @@ import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } f
 import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
+import { EVENTS_TYPE, EVENT_RULES, defined, definesEvent, unpackArgs } from './events.ts';
 import { ftpDownload } from './ftp.ts';
 import { INHIBIT_RULES, type Inventory, REPLY_WAIT_MS, inhibitionsView, measurementsView } from './inhibitions.ts';
 import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
@@ -45,6 +46,22 @@ export interface ManagerBelief {
   noReturnPath?: { silentForMs: number; offers: { function: string; operation: 'DISARM' | 'DEACTIVATE'; instanceEpoch: string; descriptorRevision: number }[] };
   /** The operator's actions the Client did not send, because without a supported manifest it may send only a generic stop. */
   withheld?: string[];
+  /** Profile events, when the manager's general metadata lists events metadata (GP #events). */
+  events?: EventsBelief;
+}
+export interface EventsBelief {
+  /** The events metadata file, read over MAVLink FTP once the catalogue's profiles are. */
+  metadata: 'not read' | 'downloading' | 'read' | 'failed';
+  /** Each events-bound profile event, by `payload/function eventId`: usable once the metadata defines it under its eventScope ID. */
+  bindings: Record<string, 'usable' | 'unusable'>;
+  /** The events shown, in sequence order, with their data. */
+  shown: { sequence: number; function: string; event: string; name: string; data: Record<string, number | string> }[];
+  /** Sequences asked for again with REQUEST_EVENT and not yet received. */
+  requested: number[];
+  /** Sequences RESPONSE_EVENT_ERROR answered: lost. */
+  lost: number[];
+  /** Sequences whose instance_epoch is not the instance in use: set aside. */
+  setAside: number[];
 }
 export interface FunctionBelief {
   instanceEpoch: string;
@@ -396,6 +413,72 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     });
   };
 
+  /** Per manager: the events metadata's URI and document, the usable bindings by `payload/function#id`, and the last sequence seen. */
+  const eventState: Record<string, { uri: string; doc?: any; usable: Map<string, { eventId: string; name: string }>; last?: number }> = {};
+  /** Reads the events metadata once, then checks each events-bound profile event against it (PM #validating-documents). */
+  const fetchEvents = (io: Io, to: any, b: ManagerBelief) => {
+    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const es = eventState[key];
+    const c = catalogues[key];
+    if (!es || !b.events || c.ftp) return;
+    // shortcut: read once; a definition missing from it is not read again for a later catalogue revision.
+    if (b.events.metadata === 'not read') {
+      b.events.metadata = 'downloading';
+      c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, es.uri.slice('mftp://'.length), (bytes) => {
+        c.ftp = undefined;
+        try { es.doc = bytes && JSON.parse(new TextDecoder().decode(bytes)); } catch { es.doc = undefined; }
+        b.events!.metadata = es.doc ? 'read' : 'failed';
+        fetchEvents(io, to, b);
+      });
+      return;
+    }
+    es.usable.clear();
+    b.events.bindings = {};
+    for (const p of c.doc?.payloads ?? []) for (const f of p.functions) for (const ref of f.capabilityProfiles ?? []) {
+      const doc = profileDocs.get(`${key}/${profileKey(ref)}`);
+      for (const [eventId, { id }] of Object.entries<any>(ref.eventScope ?? {})) {
+        const ev = doc?.events?.find((e: any) => e.eventId === eventId && e.binding?.service === 'events');
+        const ok = !!ev && f.serviceBindings?.some((s: any) => s.service === 'events') && definesEvent(defined(es.doc, id), ev);
+        b.events.bindings[`${p.payloadId}/${f.functionId} ${eventId}`] = ok ? 'usable' : 'unusable';
+        if (ok) es.usable.set(`${p.payloadId}/${f.functionId}#${id}`, { eventId, name: ev.name });
+      }
+    }
+  };
+  /** Asks again for the events from `first` to `last`. */
+  const requestEvents = (io: Io, key: string, first: number, last: number) => {
+    const [system, component] = key.split('/').map(Number);
+    const ev = belief[key].events!;
+    for (let s = first; ; s = (s + 1) & 0xffff) {
+      if (!ev.requested.includes(s)) ev.requested.push(s);
+      if (s === last) break;
+    }
+    io.send('REQUEST_EVENT', { target_system: system, target_component: component, first_sequence: first, last_sequence: last }, EVENT_RULES.request);
+  };
+  /** A newer sequence than `last`, allowing for the 16-bit wrap. */
+  const newer = (seq: number, last: number) => ((seq - last) & 0xffff) !== 0 && ((seq - last) & 0xffff) < 0x8000;
+  /** EVENT: gaps before it are asked for, and a usable bound event of the instance in use is shown. */
+  const event = (io: Io, key: string, m: any) => {
+    const es = eventState[key];
+    const ev = belief[key].events!;
+    const seq = m.sequence as number;
+    const asked = ev.requested.indexOf(seq);
+    if (asked >= 0) ev.requested.splice(asked, 1);
+    else if (es.last === undefined || newer(seq, es.last)) {
+      if (es.last !== undefined && ((seq - es.last) & 0xffff) > 1) requestEvents(io, key, (es.last + 1) & 0xffff, (seq - 1) & 0xffff);
+      es.last = seq;
+    } else return; // seen already
+    const def = defined(es.doc, m.id);
+    if (!def) return;
+    const { payload_id, function_id, instance_epoch, ...data } = unpackArgs(def.arguments, Array.from(m.arguments as string, (c) => c.charCodeAt(0)));
+    const fk = `${payload_id}/${function_id}`;
+    const bound = es.usable.get(`${fk}#${m.id}`);
+    if (!bound) return; // unusable: nothing else is affected
+    if (adopted.get(`${key}/${payload_id}`) !== instance_epoch) return void ev.setAside.push(seq);
+    // Ordered by sequence, never by event_time_boot_ms.
+    ev.shown.push({ sequence: seq, function: fk, event: bound.eventId, name: bound.name, data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, typeof v === 'bigint' ? String(v) : v])) });
+    ev.shown.sort((a, b) => ((a.sequence - b.sequence + 0x8000) & 0xffff) - 0x8000);
+  };
+
   /** Downloads, one at a time over MAVLink FTP, each profile the validated catalogue references, and verifies its digest (PM #capability-profiles). */
   const fetchProfiles = (io: Io, to: any, b: ManagerBelief) => {
     const key = `${to.srcSystem}/${to.srcComponent}`;
@@ -403,7 +486,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     const got = (b.profiles ??= {});
     const ref = (c.doc?.payloads ?? []).flatMap((p: any) => p.functions.flatMap((f: any) => f.capabilityProfiles ?? []))
       .find((r: any) => !(profileKey(r) in got) && r.definitionUri.startsWith('mftp://'));
-    if (!ref || c.ftp) return;
+    if (c.ftp) return;
+    if (!ref) return fetchEvents(io, to, b); // the events metadata is checked against the verified profiles
     got[profileKey(ref)] = 'downloading';
     c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, ref.definitionUri.slice('mftp://'.length), (bytes) => {
       c.ftp = undefined;
@@ -564,7 +648,13 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         catalogues[key].ftp = ftpDownload(io, me, { system: from.srcSystem, component: from.srcComponent }, String(f.uri).slice('mftp://'.length), (bytes) => {
           catalogues[key].ftp = undefined;
           try {
-            if (bytes && crc32(bytes) === m.file_crc) known.catalogueUri = JSON.parse(new TextDecoder().decode(bytes)).metadataTypes?.find((t: any) => t.type === CATALOGUE_TYPE)?.uri;
+            const types = bytes && crc32(bytes) === m.file_crc ? JSON.parse(new TextDecoder().decode(bytes)).metadataTypes ?? [] : [];
+            known.catalogueUri = types.find((t: any) => t.type === CATALOGUE_TYPE)?.uri;
+            const events = types.find((t: any) => t.type === EVENTS_TYPE)?.uri;
+            if (events) {
+              eventState[key] = { uri: events, usable: new Map() };
+              known.events = { metadata: 'not read', bindings: {}, shown: [], requested: [], lost: [], setAside: [] };
+            }
           } catch { /* unreadable: catalogue support is unknown */ }
           request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
         });
@@ -576,6 +666,11 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
           for (const [id, s] of sent) if (s.to === key && waiting(id)) restartedSince.add(id);
           for (const k of adopted.keys()) if (k.startsWith(`${key}/`)) forgotten.add(k);
           for (const [rule, fields] of installed) if (rule.startsWith(`${key}/`)) io.send('COMMAND_LONG', fields, RULES.reinstall);
+          // Its event sequence restarts too: the next CURRENT_EVENT_SEQUENCE sets the baseline, and no earlier event can come.
+          if (eventState[key]) {
+            eventState[key].last = undefined;
+            known.events!.lost.push(...known.events!.requested.splice(0));
+          }
         }
         known.managerEpoch = f.manager_epoch as string;
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
@@ -604,6 +699,17 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         }
       } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
         // Without a supported manifest digest no other payload message is interpreted.
+      } else if (m._name === 'EVENT' && known.events && (m.destination_system === 0 || forMe(m))) {
+        event(io, key, m);
+      } else if (m._name === 'CURRENT_EVENT_SEQUENCE' && known.events) {
+        const es = eventState[key];
+        // The first one, or one after a reset, sets the baseline; a newer one names events missed since the last seen.
+        if (es.last !== undefined && !(m.flags & mavlink20.MAV_EVENT_CURRENT_SEQUENCE_FLAGS_RESET) && newer(m.sequence, es.last)) requestEvents(io, key, (es.last + 1) & 0xffff, m.sequence);
+        if (es.last === undefined || m.flags & mavlink20.MAV_EVENT_CURRENT_SEQUENCE_FLAGS_RESET || newer(m.sequence, es.last)) es.last = m.sequence;
+      } else if (m._name === 'RESPONSE_EVENT_ERROR' && known.events && forMe(m)) {
+        const ev = known.events;
+        const asked = ev.requested.indexOf(m.sequence);
+        if (asked >= 0) ev.lost.push(...ev.requested.splice(asked, 1));
       } else if (m._name === 'PAYLOAD_INFO') {
         if (epoch(io, key, from, m, false) !== 'use') return;
         const fk = `${m.payload_id}/${m.function_id}`;

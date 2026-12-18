@@ -32,6 +32,10 @@ export function row(e: LogEntry): Row {
     }
     case 'FILE_TRANSFER_PROTOCOL': return { name: e.name, cue: describe(f.payload), bad: /^NAK/.test(describe(f.payload)) };
     case 'COMPONENT_METADATA': return { name: e.name, cue: f.uri };
+    case 'EVENT':
+    case 'CURRENT_EVENT_SEQUENCE': return cue(`seq ${f.sequence}`, false);
+    case 'REQUEST_EVENT': return cue(f.first_sequence === f.last_sequence ? `seq ${f.first_sequence}` : `seq ${f.first_sequence}–${f.last_sequence}`, false);
+    case 'RESPONSE_EVENT_ERROR': return cue(`seq ${f.sequence} unavailable`, true);
     case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);
   }
   if (e.name.startsWith('Connector Fault')) return { name: e.name, cue: f.direction };

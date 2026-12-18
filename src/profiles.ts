@@ -3,6 +3,7 @@
 // RFC 8785 canonical JSON that carries typed input and output (GP #operations, #processing-order;
 // PM #capability-profiles).
 import Ajv from 'ajv';
+import { eventScope } from './events.ts';
 import type { FunctionDecl } from './project.ts';
 
 /** Bytes of canonical JSON that input and output can carry. */
@@ -34,12 +35,19 @@ export function decodeCanonical(bytes: number[]): { value: unknown } | undefined
 export const profilePath = (doc: any) => `/component_metadata/profiles/${doc.profileId}-${doc.profileVersion}.json`;
 export const profileKey = (doc: { profileId: string; profileVersion: number }) => `${doc.profileId}/${doc.profileVersion}`;
 
-/** The catalogue's references to a function's profiles: the exact bytes served are what the digest covers. */
-export const profileRefs = (payloadId: number, f: FunctionDecl) =>
-  (f.profiles ?? []).map((doc) => ({
-    profileId: doc.profileId, profileVersion: doc.profileVersion, definitionUri: `mftp://${profilePath(doc)}`,
-    sha256: sha256(new TextEncoder().encode(JSON.stringify(doc))), instanceKey: `${payloadId}.${f.functionId}.${doc.profileId}`,
-  }));
+/**
+ * The catalogue's references to a function's profiles: the exact bytes served are what the digest covers. With the
+ * manager's event IDs (events.ts), each reference gives its events-bound events' IDs in eventScope.
+ */
+export const profileRefs = (payloadId: number, f: FunctionDecl, ids?: Map<string, number>) =>
+  (f.profiles ?? []).map((doc) => {
+    const scope = ids && eventScope(doc, ids);
+    return {
+      profileId: doc.profileId, profileVersion: doc.profileVersion, definitionUri: `mftp://${profilePath(doc)}`,
+      sha256: sha256(new TextEncoder().encode(JSON.stringify(doc))), instanceKey: `${payloadId}.${f.functionId}.${doc.profileId}`,
+      ...(scope && { eventScope: scope }),
+    };
+  });
 
 /** Names one action of one binding: its instanceKey and actionKey. */
 export const memberKey = (instanceKey: string, actionKey: string) => `${instanceKey}#${actionKey}`;

@@ -497,9 +497,9 @@
           "type": "array",
           "items": {
             "type": "object",
-            "description": "The function changes state, or its health changes, without a request.",
+            "description": "The function changes state, or its health changes, without a request; or the Device triggers a profile event.",
             "required": ["atMs"],
-            "anyOf": [{ "required": ["activationState", "changeSource"] }, { "required": ["health"] }],
+            "anyOf": [{ "required": ["activationState", "changeSource"] }, { "required": ["health"] }, { "required": ["profileEvent"] }],
             "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
@@ -507,7 +507,17 @@
                 "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
               },
               "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
-              "health": { "$ref": "#/$defs/health", "description": "The function's health from this time, reported in PAYLOAD_STATE." }
+              "health": { "$ref": "#/$defs/health", "description": "The function's health from this time, reported in PAYLOAD_STATE." },
+              "profileEvent": {
+                "type": "object",
+                "description": "A profile event the Device triggers, after any state or health change in the same entry. The Payload Manager sends it as EVENT when a bound profile binds it to the events service.",
+                "required": ["eventId"],
+                "additionalProperties": false,
+                "properties": {
+                  "eventId": { "type": "string", "minLength": 1, "description": "The eventId the function's profile declares." },
+                  "data": { "type": "object", "description": "The event's data, by dataSchema property name; a property left out is 0.", "additionalProperties": { "type": "number" } }
+                }
+              }
             }
           }
         }

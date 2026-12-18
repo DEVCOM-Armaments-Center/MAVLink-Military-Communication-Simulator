@@ -63,7 +63,7 @@ const ENUMS: Record<string, string> = {
 };
 const enumOf = (message: string, field: string): string | undefined => ENUMS[`${message}.${field}`] ?? ENUMS[field];
 const BITMASKS: Record<string, string> = { base_mode: 'MAV_MODE_FLAG', capability_flags: 'PAYLOAD_CAPABILITY_FLAGS', measurement_flags: 'PAYLOAD_MEASUREMENT_FLAGS' };
-const BYTES = new Set(['definition_manifest_sha256', 'payload']); // payload: FILE_TRANSFER_PROTOCOL's
+const BYTES = new Set(['definition_manifest_sha256', 'payload', 'arguments']); // payload: FILE_TRANSFER_PROTOCOL's; arguments: EVENT's
 
 /** The value of an enum entry, by its full name. */
 export function enumValue(name: string): number {

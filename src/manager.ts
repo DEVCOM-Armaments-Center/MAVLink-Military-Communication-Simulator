@@ -10,6 +10,7 @@ import type { Io, Party } from './engine.ts';
 import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import { type Ending, type Op, functionOperations } from './operations.ts';
+import { type Arg, CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, IDENTITY, boundEvents, dataArgs, eventIds, eventKey, eventsMetadata, packArgs } from './events.ts';
 import { ftpServer } from './ftp.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, prevents } from './inhibitions.ts';
 import { processRequest } from './processing.ts';
@@ -58,11 +59,59 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   let catalogue = new Uint8Array();
   let published: any; // the catalogue as now published
   const publish = () => { if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
-  const general = generalMetadata();
+  // A manager whose declared functions bind profile events lists, serves and sends them (events.ts).
+  // shortcut: an attached payload's events are served and sent, but only a manager that declared some at startup lists the file.
+  const hasEvents = boundEvents(decl.payloads).length > 0;
+  const general = generalMetadata(hasEvents);
   // Each current function's capability profiles, served as the exact bytes the catalogue's digest covers.
   const profileFiles = () => Object.fromEntries(payloads.flatMap((p) => p.functions.flatMap((f) => f.profiles ?? []))
     .map((doc) => [profilePath(doc), fileBytes(doc)]));
-  const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({ [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue, ...profileFiles() }));
+  const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({
+    [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue, ...profileFiles(), ...(hasEvents && { [EVENTS_PATH]: fileBytes(eventsMetadata(decl.componentId, payloads)) }),
+  }));
+
+  // The Events interface: one sequence for the component, restarted with the reporting process, and every event since kept for REQUEST_EVENT.
+  let eventSeq = 0;
+  let bootMs = 0;
+  let reset = true;
+  const sentEvents = new Map<number, Fields>();
+  const currentSequence = () => {
+    if (down) return;
+    io.send('CURRENT_EVENT_SEQUENCE', { sequence: (eventSeq - 1) & 0xffff, flags: reset ? mavlink20.MAV_EVENT_CURRENT_SEQUENCE_FLAGS_RESET : 0 }, EVENT_RULES.sequence);
+    reset = false;
+  };
+  const sequenceLoop = () => {
+    currentSequence();
+    io.after(CURRENT_SEQUENCE_MS, sequenceLoop);
+  };
+  /** A profile event the Device triggered, sent as EVENT when a bound profile binds it to the events service. */
+  const sendEvent = (fn: Fn, pe: { eventId: string; data?: Record<string, number> }) => {
+    const doc = (fn.f.profiles ?? []).find((d) => d.events?.some((e: any) => e.eventId === pe.eventId && e.binding?.service === 'events'));
+    if (!doc || down) return; // shortcut: an event no profile binds to events has no way to the Client
+    const ev = doc.events.find((e: any) => e.eventId === pe.eventId);
+    const fields: Fields = {
+      destination_component: 0, destination_system: 0, id: eventIds(decl.componentId, payloads).get(eventKey(doc, ev))!,
+      event_time_boot_ms: Math.round(io.now - bootMs), sequence: eventSeq, log_levels: 0x66, // info, internally and externally
+      arguments: packArgs([...IDENTITY, ...dataArgs(ev)] as Arg[], { ...pe.data, payload_id: fn.p.payloadId, function_id: fn.f.functionId, instance_epoch: epochs.get(fn.p.payloadId) }),
+    };
+    sentEvents.set(eventSeq, fields);
+    eventSeq = (eventSeq + 1) & 0xffff;
+    io.send('EVENT', fields, EVENT_RULES.event);
+  };
+  /** REQUEST_EVENT: each requested event sent again unchanged, or RESPONSE_EVENT_ERROR for one not kept. */
+  const requestEvent = (m: any) => {
+    if (m.target_system !== decl.systemId || m.target_component !== decl.componentId) return;
+    // shortcut: at most 32 sequences per request; a Client asks again for the rest.
+    const count = Math.min(((m.last_sequence - m.first_sequence) & 0xffff) + 1, 32);
+    for (let n = 0, seq = m.first_sequence; n < count; n++, seq = (seq + 1) & 0xffff) {
+      const kept = sentEvents.get(seq);
+      if (kept) io.send('EVENT', kept, EVENT_RULES.resend);
+      else io.send('RESPONSE_EVENT_ERROR', {
+        target_system: m._header.srcSystem, target_component: m._header.srcComponent, sequence: seq,
+        sequence_oldest_available: sentEvents.keys().next().value ?? eventSeq, reason: mavlink20.MAV_EVENT_ERROR_REASON_UNAVAILABLE,
+      }, EVENT_RULES.resend);
+    }
+  };
 
   /** Unsolicited when `answer` is absent: then broadcast with zero correlation fields. */
   const catalogueStatus = (rule: Rule, answer: Record<string, number> = {}) =>
@@ -124,10 +173,16 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
           io.device(`Device interface: health ${fn.ops.fn.health.toLowerCase()}`, at, RULES.device, true);
           changed(fn);
         }
-        if (!ev.activationState) return;
-        const state = short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State;
-        io.device(`Device interface: ${state.toLowerCase()}`, { ...at, change_source: ev.changeSource }, RULES.device, true);
-        fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource!));
+        if (ev.activationState) {
+          const state = short('PAYLOAD_ACTIVATION_STATE_', ev.activationState) as State;
+          io.device(`Device interface: ${state.toLowerCase()}`, { ...at, change_source: ev.changeSource }, RULES.device, true);
+          fn.ops.event(state, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource!));
+        }
+        if (ev.profileEvent) {
+          // An event only notifies: the change it explains is reported first, as a state (GP #events).
+          io.device(`Device interface: ${ev.profileEvent.eventId}`, { ...at, ...ev.profileEvent.data }, RULES.device, true);
+          sendEvent(fn, ev.profileEvent);
+        }
       });
     }
     // shortcut: a Device event for an inhibition or measurement the catalogue does not list is ignored.
@@ -400,6 +455,10 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     records.clear();
     for (const p of payloads) epochs.set(p.payloadId, ++lastEpoch);
     revision = 1; // a new manager epoch starts the catalogue revision again (PM #runtime-changes)
+    eventSeq = 0;
+    sentEvents.clear();
+    bootMs = io.now;
+    reset = true;
     publish();
     for (const fn of functions) {
       const { fn: { health }, units } = fn.ops;
@@ -415,6 +474,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       for (const fn of functions) payloadInfo(fn, RULES.restart);
       for (const fn of functions) reportState(fn, RULES.restart);
       functions.forEach(reportInhibits);
+      if (hasEvents) currentSequence(); // with the reset flag
     });
   };
 
@@ -484,6 +544,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       io.after(STARTUP_MS, () => {
         down = false;
         heartbeat();
+        if (hasEvents) sequenceLoop();
         catalogueStatus(RULES.announce);
         for (const fn of functions) payloadInfo(fn, RULES.announce);
         functions.forEach(reportInhibits);
@@ -524,6 +585,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       if (down) return;
       if (m._name === 'PAYLOAD_OPERATION_REQUEST') return operationRequest(m);
       if (m._name === 'PAYLOAD_OPERATION_CANCEL') return operationCancel(m);
+      if (m._name === 'REQUEST_EVENT') return requestEvent(m);
       if (ftp(m, io)) return;
       if (m._name === 'TIMESYNC') {
         // A probe (tc1 0) addressed to this component gets its ts1 back with this clock's time, in nanoseconds.
