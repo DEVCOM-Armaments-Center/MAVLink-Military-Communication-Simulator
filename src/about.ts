@@ -31,13 +31,15 @@ const rules: Rule[] = [RULES, VALIDATION_RULES, STREAM_RULES, INHIBIT_RULES, CAT
 const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.reading!, r])).values()];
 $('readings').replaceChildren(...readings.map((r) => el('li', {}, r.reading!, ' ', el('a', { href: r.href, textContent: r.text }))));
 
+// Each preset: one short line, and its pinned source folded in a details element.
+const where = (url: string) => url.replace(/^.*\/blob\/[0-9a-f]+\//, '').replace(/#L(\d+)-L(\d+)$/, ':$1-$2');
 $('presets').replaceChildren(...(presets as Presets).routers.flatMap((p) => [
   el('dt', { textContent: p.name }),
-  el('dd', {}, el('p', { textContent: p.provenance }), ...(p.source ? [el('ul', {},
-    el('li', { textContent: `Source: ${p.source.firmware}, commit ${p.source.commit}.` }),
+  el('dd', {}, p.provenance, ...(p.source ? [el('details', {}, el('summary', { textContent: 'Source' }), el('ul', {},
+    el('li', { textContent: `${p.source.firmware}, commit ${p.source.commit.slice(0, 10)}` }),
     el('li', { textContent: `Parameter: ${p.source.parameter}` }),
     el('li', { textContent: `Signed links: ${p.source.signedLinks}` }),
     el('li', { textContent: `CONTROL_STATUS: ${p.source.controlStatus}` }),
-    ...p.source.references.map((r) => el('li', {}, `${r.what}: `, el('a', { href: r.url, textContent: r.url.replace(/^https:\/\/github\.com\//, '').replace(/\/blob\/([0-9a-f]{7})[0-9a-f]+/, '@$1') }))),
-  )] : [])),
+    ...p.source.references.map((r) => el('li', {}, el('a', { href: r.url, textContent: where(r.url) }), `: ${r.what}`)),
+  ))] : [])),
 ]));
