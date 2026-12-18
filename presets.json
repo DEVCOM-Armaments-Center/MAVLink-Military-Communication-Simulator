@@ -116,6 +116,40 @@
       }
     },
     {
+      "id": "px4-main-107d8bb",
+      "name": "PX4 main (unreleased, after 107d8bb)",
+      "router": {
+        "behaviour": "broadcast-undecodable"
+      },
+      "provenance": "Forwards a MAVLink 2 frame whose message ID it is not built with, unchanged, on links with forwarding on. On a signed link, a frame with a bad signature is not forwarded. Expected in the next PX4 release; not released as of 2026-12-17. Read from source, not tested in SITL.",
+      "source": {
+        "firmware": "PX4 main, commit 107d8bb (fix(mavlink): forward received frames unchanged, #28891, 2026-09-29), not in v1.18.0",
+        "repository": "PX4/PX4-Autopilot",
+        "commit": "107d8bb0387cd917d6751cffa42213ca12f70f2f",
+        "parameter": "MAV_n_FORWARD = 1 on both links (instances 0, 1, 2; defaults 1, 0, 0; reboot required).",
+        "references": [
+          {
+            "what": "check_frame(): an unknown MAVLink 2 message ID is ForwardOnly; a bad signature is not",
+            "url": "https://github.com/PX4/PX4-Autopilot/blob/107d8bb0387cd917d6751cffa42213ca12f70f2f/src/modules/mavlink/mavlink_receiver.cpp#L4104-L4142"
+          },
+          {
+            "what": "A ForwardOnly frame is forwarded",
+            "url": "https://github.com/PX4/PX4-Autopilot/blob/107d8bb0387cd917d6751cffa42213ca12f70f2f/src/modules/mavlink/mavlink_receiver.cpp#L4016-L4029"
+          },
+          {
+            "what": "MAV_n_FORWARD",
+            "url": "https://github.com/PX4/PX4-Autopilot/blob/107d8bb0387cd917d6751cffa42213ca12f70f2f/src/modules/mavlink/module.yaml#L100-L113"
+          },
+          {
+            "what": "Forwarding to the other instances",
+            "url": "https://github.com/PX4/PX4-Autopilot/blob/107d8bb0387cd917d6751cffa42213ca12f70f2f/src/modules/mavlink/mavlink_main.cpp#L1254-L1262"
+          }
+        ],
+        "signedLinks": "Unknown, do not rely on it. The source forwards an unknown-ID frame only when its signature checks out, or when the link accepts it unsigned, but this was not tested.",
+        "controlStatus": "PX4 does not send CONTROL_STATUS at this commit (not checked beyond v1.18.0's source)."
+      }
+    },
+    {
       "id": "mavlink-router",
       "name": "mavlink-router",
       "router": {
