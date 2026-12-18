@@ -458,6 +458,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
           ...(s.keptInView ? [el('span', { className: 'chip warn', textContent: `kept: ${s.keptInView.activationState}` }), ' '] : []),
           ...(s.attention && s.attention !== 'none' ? [el('span', { className: 'chip bad', textContent: 'needs attention' })] : []),
           ...(s.caution && s.caution !== 'none' ? [el('span', { className: 'chip warn', textContent: 'caution' })] : []),
+          // Only every listed record reporting a current CLEAR, under a held lease, is all clear; missing or stale never is.
+          ...(f.inhibitions ? [' ', el('span', { className: `chip ${f.inhibitions.allClear ? 'good' : 'warn'}`, textContent: f.inhibitions.allClear ? 'inhibitions clear' : 'inhibitions not clear' })] : []),
         ], () => functionDetail(c.id, c.name, key, fk), true));
       }
       body.push(el('p', { className: 'small muted' }, `Manager ${key} · time basis `,
@@ -490,6 +492,16 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
   const u = f.resource;
   if (u) facts.push(['Units', u.freshness === 'missing' ? 'No report' : el('span', {}, `${u.remaining} of ${u.capacity} left, ${u.resourceState}, replenishment ${u.replenishmentEpoch} `, freshChip(u.freshness),
     u.resourceState === 'AVAILABLE' && !u.available ? ' not known to be available now' : '')]);
+  // Each inhibition and measurement, against the catalogue inventory.
+  const recordLine = (id: string, r: Record<string, any>, what: string) =>
+    el('div', {}, `${id}${r.label ? ` ${r.label}` : ''}: ${what}${what ? ' ' : ''}`, r.freshness === 'current' ? freshChip('current') : el('span', { className: 'chip bad', textContent: r.freshness }),
+      ...(r.unrecognised ? [' ', el('span', { className: 'chip warn', textContent: 'unrecognised' })] : []));
+  const inh = f.inhibitions;
+  if (inh) facts.push(['Inhibitions', inh.inventory === 'unknown' && !Object.keys(inh.records).length ? 'inventory unknown: no current catalogue' : el('div', {},
+    ...Object.entries(inh.records).map(([id, r]) => recordLine(id, r, r.state ? `${r.state}${r.reason && r.reason !== 'UNKNOWN' ? ` (${r.reason})` : ''}${r.countdown !== undefined && r.state !== 'CLEAR' ? `, ${r.countdown} left` : ''}` : '')),
+    el('div', { className: 'small muted', textContent: inh.allClear ? 'All expected records report clear; that does not mean safe or ready.' : inh.inventory === 'unknown' ? 'Inventory unknown: no current catalogue.' : 'Not all expected records report clear.' }))]);
+  if (f.measurements) facts.push(['Measurements', el('div', {}, ...Object.entries(f.measurements).map(([id, r]) =>
+    recordLine(id, r, r.validity ? `${r.value ?? r.validity}${r.kind ? ` ${r.kind}` : ''}` : '')))]);
   // How a protective or self-activating function is shown, from its state and the vehicle's landed state.
   const flagged = [
     ...(s.attention && s.attention !== 'none' ? [el('p', { className: 'alert small' }, `Needs attention: ${s.attention}`)] : []),
@@ -512,6 +524,8 @@ function functionDetail(clientId: string, clientName: string, key: string, fk: s
     el('button', { type: 'button', textContent: 'Stream every 1 s', onclick: stream(1000000) }),
     el('button', { type: 'button', textContent: 'Stream every 100 ms', onclick: stream(100000) }),
     el('button', { type: 'button', textContent: 'Remove the stream', onclick: stream(-1) }),
+    ...(['INHIBIT', 'MEASUREMENT'] as const).filter((flag) => f.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`)).map((flag) =>
+      el('button', { type: 'button', textContent: `Query ${flag === 'INHIBIT' ? 'inhibitions' : 'measurements'}`, onclick: () => operate({ client: clientId, command: { name: 'MAV_CMD_REQUEST_MESSAGE', message: `PAYLOAD_${flag}`, payloadId, functionId } }) })),
   ];
   const requests = Object.entries(m.requests).filter(([, r]) => r.function === fk);
   return [

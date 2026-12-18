@@ -52,7 +52,10 @@
         "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
-          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own."
+          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own. The form edits each entry's labels and its function's inventories; the dialect's schema checks the whole document.",
+          "properties": {
+            "payloads": { "type": "array", "items": { "$ref": "#/$defs/catalogueEntry" } }
+          }
         }
       }
     },
@@ -109,6 +112,141 @@
           "type": "boolean",
           "default": true,
           "description": "false: this Client runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic Payload Manager."
+        }
+      }
+    },
+    "catalogueEntry": {
+      "type": "object",
+      "description": "One payload's catalogue entry. Fields the form does not show are kept as they are.",
+      "required": [
+        "payloadId",
+        "instanceEpoch",
+        "label",
+        "description",
+        "functions"
+      ],
+      "properties": {
+        "payloadId": {
+          "$ref": "#/$defs/logicalId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogueFunction"
+          }
+        }
+      }
+    },
+    "catalogueFunction": {
+      "type": "object",
+      "description": "One function's catalogue entry. A function that advertises INHIBIT lists its inhibitions and the payload-inhibit service binding; one that advertises MEASUREMENT its measurements and the payload-measurement binding.",
+      "required": [
+        "functionId",
+        "descriptorRevision",
+        "label",
+        "description"
+      ],
+      "properties": {
+        "functionId": {
+          "$ref": "#/$defs/logicalId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "serviceBindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "service"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "payload-inhibit for a function with inhibitions, payload-measurement for one with measurements."
+              }
+            }
+          }
+        },
+        "inhibitions": {
+          "type": "array",
+          "description": "Every inhibition the Payload Manager reports for the function. An inhibitId is never reused within an instance epoch.",
+          "items": {
+            "type": "object",
+            "required": [
+              "inhibitId",
+              "label",
+              "description",
+              "prevents"
+            ],
+            "properties": {
+              "inhibitId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534
+              },
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "description": "The condition and how it affects the function."
+              },
+              "prevents": {
+                "type": "array",
+                "minItems": 1,
+                "description": "Operations the Payload Manager rejects INHIBITED while the inhibition is active or indeterminate. A stop is never rejected; a disarm or deactivate of a protective function only while it is ACTIVE.",
+                "items": {
+                  "anyOf": [
+                    { "enum": ["arm", "disarm", "activate", "deactivate", "reset", "self-test", "profile"] },
+                    { "type": "object", "description": "One action or property of a capability profile bound to the function." }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "measurements": {
+          "type": "array",
+          "description": "Every measurement the function reports. A measurementId is never reused within an instance epoch.",
+          "items": {
+            "type": "object",
+            "required": [
+              "measurementId",
+              "measurementKind",
+              "label",
+              "description"
+            ],
+            "properties": {
+              "measurementId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534
+              },
+              "measurementKind": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534,
+                "description": "PAYLOAD_MEASUREMENT_KIND value: 1 TEMPERATURE_C, 2 VOLTAGE_V, 3 DISTANCE_M, 4 PRESSURE_PA, 5 SPEED_M_S, 6 ACCELERATION_M_S2, 7 DURATION_S, 8 CURRENT_A, 9 POWER_W, 10 FREQUENCY_HZ, 11 DATA_RATE_BPS, 12 DURATION_REMAINING_S; 32768-65534 are private and need a privateTypeKey."
+              },
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "description": "The physical property, part or location measured."
+              }
+            }
+          }
         }
       }
     },
