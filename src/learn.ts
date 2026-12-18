@@ -5,7 +5,7 @@ import { type Project, type Scenario, forBuild, situated } from './project.ts';
 import { $, el, store } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
-import { type Lesson, lessonParts, lessonSteps } from './lesson.ts';
+import { type Lesson, causeTag, lessonParts, lessonSteps } from './lesson.ts';
 import { showBubble } from './bubble.ts';
 import { type Playback, playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
@@ -116,7 +116,8 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
         shown: result.log.slice(0, shownTo.entries.at(-1)! + 1), result, selected: step.entries[0], expanded: new Set(), empty: [],
         choose: (j) => player!.go(steps.findIndex((s) => s.result === result && s.entries.includes(j))), // another arrow: its Bubble again, and on from there
       });
-      showBubble(box, step, result, () => $('learn-detail-pane').focus());
+      const first = steps.findIndex((s) => s.result === result); // step numbers run on across the Scenarios of a Lesson
+      showBubble(box, step, result, () => $('learn-detail-pane').focus(), causeTag(step, steps.filter((s) => s.result === result), result, first));
       $('learn-detail').replaceChildren(...messageDetail(e, { project: situated(project, scenario), name, lookAt: step.lookAt }));
       $('learn-detail-pane').scrollTop = 0;
     };

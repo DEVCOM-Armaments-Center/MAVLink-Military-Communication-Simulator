@@ -103,10 +103,10 @@ export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
 /** The step (from 1, after `offset` earlier steps) that shows log entry `i`. */
 const stepNo = (steps: Step[], i: number, offset: number) => offset + steps.findIndex((s) => s.entries.includes(i)) + 1;
 
-/** The Bubble's tag line: what made the sender of the step's first message send it. None for a note. */
+/** The Bubble's tag line: what made the sender of the step's first message send it. None for a note or a group of messages. */
 export function causeTag(step: Step, steps: Step[], { log, parties }: Pick<Result, 'log' | 'parties'>, offset = 0) {
   const e = log[step.entries[0]];
-  if (!e.to.length) return undefined;
+  if (!e.to.length || (e.transfer === undefined && step.entries.length > 1)) return undefined;
   if (typeof e.cause === 'string') return `Sent on its own: ${e.cause}`;
   // A Client asks; what it sends after a received message follows from it, but answers nothing.
   const verb = ({ Client: 'Sent because of', Router: 'Forwards' } as Record<string, string>)[parties.find((p) => p.id === e.from)?.role ?? ''] ?? 'Answers';

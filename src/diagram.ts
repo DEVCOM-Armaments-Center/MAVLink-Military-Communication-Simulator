@@ -94,6 +94,8 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
   // One tab stop for the list: the selected row, else the newest; arrows move between rows.
   const isSelected = (l: Line) => (l.group !== undefined ? !expanded.has(l.group) && shown[selected]?.transfer === l.group : l.i === selected);
   const chosen = lines.findIndex(isSelected);
+  // The message the selected one answers, and the messages that answer it.
+  const related = (e: LogEntry, i: number) => selected >= 0 && (i === shown[selected]?.cause || e.cause === selected);
   const stop = chosen >= 0 ? chosen : lines.length - 1;
   lines.forEach((line, n) => {
     const { e, i, r, group, framed } = line;
@@ -107,7 +109,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
     const cut = fit(full, w - start - PAD, plain);
     const g = svg('g', {
       role: 'listitem', tabindex: n === stop ? 0 : -1, ...(group !== undefined && { 'aria-expanded': String(expanded.has(group)) }),
-      class: `row${isSelected(line) ? ' selected' : ''}${e.lost ? ' lost' : ''}${r.bad ? ' bad' : ''}${isNote ? ' note' : ''}${framed ? ' framed' : ''}`,
+      class: `row${isSelected(line) ? ' selected' : related(e, i) ? ' related' : ''}${e.lost ? ' lost' : ''}${r.bad ? ' bad' : ''}${isNote ? ' note' : ''}${framed ? ' framed' : ''}`,
       'aria-label': `${secs(e.receivedMs)}, ${name(e.from)}${isNote ? '' : ` to ${e.to.map(name).join(', ')}`}: ${full}`,
     });
     const label = svg('text', { x: start, y: y + 1 }, cut.slice(0, r.name.length));

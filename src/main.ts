@@ -21,7 +21,7 @@ import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
 import { canonical } from './profiles.ts';
 import { learn } from './learn.ts';
-import { type Step, lessonSteps } from './lesson.ts';
+import { type Step, causeTag, lessonSteps } from './lesson.ts';
 import { playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { showBubble } from './bubble.ts';
@@ -77,8 +77,10 @@ let player = playback([], () => {}); // paused: Build waits for Play
 /** Back, Pause or Play, Next, the step count and the pace, as in Learn; in the top bar. */
 const controls = playbackControls(() => player);
 $('run-controls').replaceWith(controls.node);
-/** How many messages of the log are on show. */
+/** How many messages of the log the step on show reaches. */
 let upto = 0;
+/** How many are on show: the arrows that played stay while an earlier one has the Bubble again, as in Learn. */
+let reached = 0;
 /** An item other than a message shown in the detail area; `live` ones are rebuilt as the run plays. */
 let pinned: { key: string; live?: boolean; build: () => (string | Node)[] } | null = null;
 let shownDetail = ''; // the key of what the detail area holds, so it is rebuilt only when that changes
@@ -175,6 +177,7 @@ function clear() {
   player = playback([], () => {});
   controls.update();
   upto = 0;
+  reached = 0;
   checks = [];
   playhead = 0;
   selected = -1;
@@ -212,6 +215,7 @@ function show(i: number) {
   const s = runSteps[i];
   if (!s) return;
   upto = s.entries.at(-1)! + 1;
+  reached = Math.max(reached, upto);
   playhead = result.log[upto - 1].receivedMs;
   selected = s.entries[0];
   pinned = null;
@@ -423,7 +427,7 @@ function render() {
   const blocked = blockers.length > 0;
   for (const id of ['apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
   renderClock();
-  const shown = result.log.slice(0, upto);
+  const shown = result.log.slice(0, reached);
   const name = (id: string) => partyName(result, id);
   renderDiagram($('diagram'), {
     shown, result, selected: pinned ? -1 : selected, expanded, empty: emptyDiagram(),
@@ -435,12 +439,12 @@ function render() {
     },
   });
   const k = pinned ? -1 : stepOfEntry(selected);
-  if (k >= 0) showBubble($('diagram'), runSteps[k], result, () => $('detail-pane').focus());
+  if (k >= 0) showBubble($('diagram'), runSteps[k], result, () => $('detail-pane').focus(), causeTag(runSteps[k], runSteps, result));
 
   // Checkpoints, marked met once the playhead has passed the message that met them; a met one selects its message.
   let met = 0;
   $('checkpoints').replaceChildren(...checks.map((c) => {
-    const passed = c.met && c.at! < shown.length;
+    const passed = c.met && c.at! < upto;
     if (passed) met++;
     const text = `${passed ? '✓ ' : c.met ? '… ' : '✗ '}${c.label}`;
     const li = el('li', { className: passed ? 'met' : c.met ? 'pending' : 'missed' });
@@ -456,7 +460,7 @@ function render() {
   $('checkpoints-count').className = `chip${met === checks.length ? ' good' : checks.some((c) => !c.met) ? ' bad' : ''}`;
   $('checkpoints-section').hidden = !checks.length;
 
-  $('beliefs').replaceChildren(...beliefs.render(shown.at(-1)?.beliefs ?? {}));
+  $('beliefs').replaceChildren(...beliefs.render(result.log[upto - 1]?.beliefs ?? {}));
 
   // The detail area holds one thing: the pinned item, else the selected message, else how to start.
   const e = shown[selected];

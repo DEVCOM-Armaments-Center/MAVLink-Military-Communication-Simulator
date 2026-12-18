@@ -58,7 +58,11 @@
       .playback .toggle { min-width: 4.5rem; }
       .playback .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 6.5rem; }
       /* Earlier arrows stay visible but step back; the current one is highlighted. */
-      .diagram:has(.row.selected) .row:not(.selected) { opacity: 0.55; }
+      .diagram:has(.row.selected) .row:not(.selected) { opacity: 0.35; }
+      /* The message the current one answers, and the ones that answer it, stay in full and take the accent colour. */
+      .diagram:has(.row.selected) .row.related { opacity: 1; }
+      .row.related line { stroke: var(--accent); }
+      .row.related text:not(.time) { fill: var(--accent-strong); }
       .bubble { position: absolute; z-index: 2; width: min(26rem, calc(100% - 2 * var(--s2))); padding: var(--s3); background: var(--page); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--small); line-height: 1.5; }
       /* Scrolled into view with a gap under it, not flush with the edge of the pane: ::after makes room to scroll. */
       .bubble { scroll-margin-bottom: var(--s2); }
@@ -67,6 +71,7 @@
       .bubble-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
       .bubble-head strong { overflow-wrap: anywhere; }
       .bubble p { margin: var(--s1) 0 0; }
+      .bubble .tag { color: var(--accent-strong); font-weight: 600; }
       .bubble .why { color: var(--muted); }
       .bubble .link { margin-top: var(--s2); color: var(--accent); }
       .bubble.brief p { margin: 0; }

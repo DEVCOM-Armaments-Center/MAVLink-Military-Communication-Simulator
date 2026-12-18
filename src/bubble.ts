@@ -14,8 +14,8 @@ function title(step: Step, { log, transfers }: Pick<Result, 'log' | 'transfers'>
   return step.entries.length > 1 ? `${step.entries.length} messages` : rowText(row(e));
 }
 
-/** Shows the Bubble for `step` of `result` under the selected row of the diagram in `box`. */
-export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'log' | 'transfers'>, details: () => void) {
+/** Shows the Bubble for `step` of `result` under the selected row of the diagram in `box`; `tag` says what caused its message. */
+export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'log' | 'transfers'>, details: () => void, tag?: string) {
   box.querySelector('.bubble')?.remove();
   const row = box.querySelector('.row.selected');
   if (!row) return;
@@ -24,6 +24,7 @@ export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'l
   const frame = box.getBoundingClientRect();
   const b = el('div', { className: `bubble${step.brief ? ' brief' : ''}`, role: 'region', ariaLabel: `About ${name}` },
     el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), el('span', { className: 'chip', title: 'Simulated time since the previous message', textContent: sinceLast(step.deltaMs) })),
+    ...(tag ? [el('p', { className: 'tag', textContent: tag })] : []),
     ...(step.what ? [el('p', { textContent: step.what })] : []),
     ...(step.why ? [el('p', { className: 'why', textContent: step.why })] : []),
     ...(step.brief ? [] : [el('button', { type: 'button', className: 'link', textContent: 'Details', onclick: details })]),
