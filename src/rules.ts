@@ -1,5 +1,5 @@
 // The rule behind each simulated behaviour, linked to the published documentation.
-/** The published documentation every rule links to. */
+/** The published documentation every rule links to. shortcut: the unversioned /en/ pages, as no MAVLink-M release is published; point DOCS at the release's own pages once one is. */
 export const DOCS = 'https://mavlink-m.dronecode.org/en';
 export const GP = `${DOCS}/services/generic_payload.html`;
 export const PM = `${DOCS}/services/payload_metadata.html`;
