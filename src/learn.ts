@@ -70,7 +70,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
 
   const label = (l: Keyed) => (l.order ? `${MAIN.indexOf(l) + 1}. ${l.title}` : `More cases of ${parentOf(l)!.title}: ${l.title}`);
   const buttons = new Map(ALL.map((l) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
-    ...(l.order ? [el('span', { className: 'muted', textContent: `${MAIN.indexOf(l) + 1}.` })] : []), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓' }))]));
+    ...(l.order ? [el('span', { className: 'muted', textContent: `${MAIN.indexOf(l) + 1}.` })] : []), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓', hidden: true }))]));
   // More cases sit collapsed under their main Lesson, so that they do not crowd the path.
   const more = new Map(MAIN.filter((m) => CASES.get(m.key)!.length).map((m) => [m.key, el('details', { className: 'more' },
     el('summary', { textContent: `More cases (${CASES.get(m.key)!.length})` }), el('ol', {}, ...CASES.get(m.key)!.map((c) => el('li', {}, buttons.get(c.key)!))))]));

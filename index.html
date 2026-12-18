@@ -311,9 +311,9 @@
 
       /* The end of a Lesson: its Project in Build. */
       #try-in-build { align-self: end; margin-top: var(--s2); }
-      /* Build tour: one pointer at a time, beside the outlined part that it explains (tour.ts). */
+      /* Learn and Build tours: one pointer at a time, beside the outlined part that it explains (tour.ts). */
       #project-heading { margin-right: auto; }
-      #show-tour { color: var(--accent); }
+      #show-tour, #show-learn-tour { color: var(--accent); }
       #tour { position: fixed; inset: auto; margin: 0; width: 22rem; padding: var(--s3) var(--s4); background: var(--page); color: var(--text); border: 1px solid var(--accent); border-radius: var(--radius-lg); box-shadow: var(--shadow); font-size: var(--small); }
       #tour::backdrop { background: color-mix(in srgb, var(--text) 20%, transparent); }
       #tour h2 { margin: 0; }
@@ -346,6 +346,7 @@
       <section class="pane messages" aria-labelledby="lesson-heading">
         <div class="pane-head">
           <h2 id="lesson-heading">Lesson</h2>
+          <button id="show-learn-tour" type="button" class="link">Show the tour</button>
         </div>
         <p id="lesson-description" class="small muted"></p>
         <div id="learn-diagram" class="diagram">The MAVLink library loads…</div>

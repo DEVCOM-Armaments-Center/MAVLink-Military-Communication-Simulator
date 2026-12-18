@@ -515,14 +515,16 @@ function tablist(tabs: HTMLElement[], shown: (tab: HTMLElement) => void) {
 
 // Learn | Build. Only the tab on show plays.
 let lessons: ReturnType<typeof learn> | undefined;
+/** Learn plays on; on the first entry, its tour holds the first step until it ends. */
+const enterLearn = () => { lessons?.resume(); if (tour('learn', true, () => lessons?.resume())) lessons?.pause(); };
 const showTab = tablist([$('tab-learn'), $('tab-build')], (tab) => {
   if (tab.id === 'tab-build') {
     lessons?.pause();
     if (project) steps.show(project); // the blocks size themselves only while on show
-    tour(true);
+    tour('build', true);
   } else {
     setPlaying(false);
-    lessons?.resume();
+    enterLearn();
   }
   if (project) address();
 });
@@ -578,9 +580,10 @@ try {
     $('tab-build').focus(); // the button goes with Learn: keep the keyboard's place
     showTab($('tab-build'));
   });
-  $('show-tour').onclick = () => tour();
+  $('show-tour').onclick = () => tour('build');
+  $('show-learn-tour').onclick = () => { lessons?.pause(); tour('learn', false, () => lessons?.resume()); };
   if (linked) showTab($('tab-build'));
-  else lessons.resume();
+  else enterLearn();
 } catch (e) {
   $('detail').textContent = $('learn-diagram').textContent = `The simulator failed: ${e}`;
 }
