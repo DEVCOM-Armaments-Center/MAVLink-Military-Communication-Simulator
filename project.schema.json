@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Payload Connector Simulator Project",
-  "description": "One saved simulator setup. version 2 holds Payload Managers described by their runtime declarations, each with an optional catalogue, their Device Behaviours, Clients, a direct Connector, and an optional Router.",
+  "description": "One saved setup of the simulator. A version 2 Project contains Payload Managers, their Device Behaviours, Clients, a direct Connector and an optional Router. Its runtime declarations describe each Payload Manager, which can have a catalogue.",
   "type": "object",
   "required": ["version", "name", "payloadManagers", "clients", "connector"],
   "additionalProperties": false,
@@ -10,37 +10,37 @@
     "version": { "const": 2, "description": "2 added Device Behaviours, and operator actions and Device Behaviours in Scenarios." },
     "name": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
-    "payloadManagers": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity and its own namespace of payload IDs.", "items": { "$ref": "#/$defs/payloadManager" } },
-    "clients": { "type": "array", "minItems": 1, "description": "Any number, each with its own MAVLink identity: two Clients with the same system and component ID cannot be told apart, and the Project is then refused.", "items": { "$ref": "#/$defs/client" } },
+    "payloadManagers": { "type": "array", "minItems": 1, "description": "You can add any number of Payload Managers. Each Payload Manager has its own MAVLink identity and its own namespace of payload IDs.", "items": { "$ref": "#/$defs/payloadManager" } },
+    "clients": { "type": "array", "minItems": 1, "description": "You can add any number of Clients. Each Client must have its own MAVLink identity. The simulator cannot identify two Clients with the same system and component ID. It refuses that Project.", "items": { "$ref": "#/$defs/client" } },
     "connector": {
       "type": "object",
       "required": ["kind"],
       "additionalProperties": false,
       "properties": {
-        "kind": { "const": "direct", "description": "One shared Connector: without a Router, every party receives every frame the others send, whoever it is addressed to." },
+        "kind": { "const": "direct", "description": "One shared Connector. Without a Router, each party receives all frames from the other parties, for all addressees." },
         "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" }
       }
     },
-    "router": { "$ref": "#/$defs/router", "description": "Present: the drone stands between the Clients and the Payload Managers as a Router. Absent: the Clients are on the Connector themselves." },
+    "router": { "$ref": "#/$defs/router", "description": "If present, the drone is a Router between the Clients and the Payload Managers. If absent, the Clients are directly on the Connector." },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
-    "scenarios": { "type": "array", "description": "Your own Scenarios, run against this Project: operator decisions, Connector Faults and Device Behaviours at virtual times. Scripted with blocks or here.", "items": { "$ref": "#/$defs/scenario" } },
-    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. The autopilot (the system manager under operator control, else an autopilot at component 1 of the vehicle's system) reports it in EXTENDED_SYS_STATE, from which each Client reads it." },
+    "scenarios": { "type": "array", "description": "Your own Scenarios, which run on this Project. A Scenario contains operator decisions, Connector Faults and Device Behaviours at virtual times. Make them with blocks or here.", "items": { "$ref": "#/$defs/scenario" } },
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The landed state of the vehicle when the run starts. If absent, nothing reports it. The autopilot reports it in EXTENDED_SYS_STATE, and each Client reads it there. Under operator control, the autopilot is the system manager. Otherwise, it is an autopilot at component 1 of the vehicle system." },
     "operatorControl": { "$ref": "#/$defs/operatorControl" }
   },
   "$defs": {
-    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "Names a party in Scenarios and in the log. The Router's is router." },
-    "ownId": { "$ref": "#/$defs/id", "not": { "const": "router" }, "description": "Names this party in Scenarios and in the log; router is kept for the Router." },
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$", "description": "The name of a party in Scenarios and in the log. The id of the Router is router." },
+    "ownId": { "$ref": "#/$defs/id", "not": { "const": "router" }, "description": "The name of this party in Scenarios and in the log. Only the Router uses the id router." },
     "router": {
       "type": "object",
-      "description": "Router settings: how the drone forwards each frame, unchanged, between the links. Each party has its own link to the Router; a Payload Manager's is the Connector.",
+      "description": "Router settings. They set how the drone forwards each frame between the links, without changes. Each party has its own link to the Router. The link of a Payload Manager is the Connector.",
       "required": ["behaviour"],
       "additionalProperties": false,
       "properties": {
         "behaviour": {
           "enum": ["route-by-target", "broadcast-undecodable", "drop-undecodable"],
-          "description": "route-by-target: built with the dialect, it reads every message's target. The other two know only the upstream definitions (common, standard, minimal) and route those by target; a frame with any other message ID is forwarded on every other link (broadcast-undecodable) or dropped (drop-undecodable)."
+          "description": "route-by-target: the Router decodes the dialect and reads the target of each message. broadcast-undecodable and drop-undecodable decode only the upstream definitions (common, standard, minimal), and route those messages by target. broadcast-undecodable forwards a frame with any other message ID to all other links. drop-undecodable drops this frame."
         },
-        "preset": { "$ref": "#/$defs/id", "description": "The id of the Router preset in presets.json that these settings were taken from." }
+        "preset": { "$ref": "#/$defs/id", "description": "The id of the Router preset in presets.json that is the source of these settings." }
       }
     },
     "presets": {
@@ -60,17 +60,17 @@
               "id": { "$ref": "#/$defs/id" },
               "name": { "type": "string", "minLength": 1 },
               "router": { "$ref": "#/$defs/router" },
-              "provenance": { "type": "string", "minLength": 1, "description": "How the behaviour is known: where it was read, when, and whether it was tested." },
+              "provenance": { "type": "string", "minLength": 1, "description": "The source of the behaviour data: where and when it was read, and if it was tested." },
               "source": {
                 "type": "object",
-                "description": "Where a firmware reading comes from, pinned so that it can be cited.",
+                "description": "The source of the firmware data, fixed to one commit so that you can cite it.",
                 "required": ["firmware", "repository", "commit", "parameter", "references", "signedLinks", "controlStatus"],
                 "additionalProperties": false,
                 "properties": {
-                  "firmware": { "type": "string", "minLength": 1, "description": "Firmware and release tag read." },
-                  "repository": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$", "description": "The GitHub owner/repository the commit is in." },
+                  "firmware": { "type": "string", "minLength": 1, "description": "The firmware and the release tag that were read." },
+                  "repository": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$", "description": "The GitHub owner/repository that contains the commit." },
                   "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
-                  "parameter": { "type": "string", "minLength": 1, "description": "The exact per-link parameter and value this behaviour needs." },
+                  "parameter": { "type": "string", "minLength": 1, "description": "The exact parameter and value that each link must have for this behaviour." },
                   "references": {
                     "type": "array", "minItems": 1,
                     "items": {
@@ -79,7 +79,7 @@
                     }
                   },
                   "signedLinks": { "type": "string", "minLength": 1 },
-                  "controlStatus": { "type": "string", "minLength": 1, "description": "Whether this firmware sends CONTROL_STATUS as the system manager." }
+                  "controlStatus": { "type": "string", "minLength": 1, "description": "If this firmware sends CONTROL_STATUS as the system manager." }
                 }
               }
             }
@@ -89,14 +89,14 @@
     },
     "systemId": { "type": "integer", "minimum": 1, "maximum": 255 },
     "componentId": { "type": "integer", "minimum": 1, "maximum": 255 },
-    "bitsPerSecond": { "type": "integer", "minimum": 300, "description": "Link speed, used for every transfer time at 10 bits a frame byte. 57600 when absent." },
-    "selector": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "0 selects every current entry; 65535 is reserved and refused." },
+    "bitsPerSecond": { "type": "integer", "minimum": 300, "description": "The link speed. The simulator uses it for all transfer times, at 10 bits for each frame byte. If absent, 57600." },
+    "selector": { "type": "integer", "minimum": 0, "maximum": 65535, "description": "0 selects all current entries. 65535 is reserved and refused." },
     "logicalId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "0 is the wildcard selector and 65535 is reserved." },
     "label": { "type": "string", "maxLength": 31, "pattern": "^[ -~]*$", "description": "Sent in a char[32] field with its terminating null." },
     "landedState": { "enum": ["MAV_LANDED_STATE_UNDEFINED", "MAV_LANDED_STATE_ON_GROUND", "MAV_LANDED_STATE_IN_AIR", "MAV_LANDED_STATE_TAKEOFF", "MAV_LANDED_STATE_LANDING"] },
     "payloadManager": {
       "type": "object",
-      "description": "A Payload Manager described by its runtime declarations, as PAYLOAD_INFO reports them: with a catalogue, a Catalogue Payload Manager; without one, a Runtime-only Payload Manager.",
+      "description": "A Payload Manager, described by its runtime declarations as PAYLOAD_INFO reports them. With a catalogue, it is a Catalogue Payload Manager. Without a catalogue, it is a Runtime-only Payload Manager.",
       "required": ["id", "name", "systemId", "componentId", "payloads"],
       "additionalProperties": false,
       "properties": {
@@ -107,15 +107,15 @@
         "clock": {
           "enum": ["trusted-utc", "monotonic"],
           "default": "monotonic",
-          "description": "trusted-utc: it has UTC that it and its Clients trust, reports on UNIX_UTC and evaluates requests on it. monotonic: it has a monotonic clock only, reports on INSTANCE_MONOTONIC, and answers TIMESYNC so that Clients can estimate that clock."
+          "description": "trusted-utc: the Payload Manager and its Clients use a trusted UTC clock. The Payload Manager reports on UNIX_UTC and evaluates requests on UNIX_UTC. monotonic: the Payload Manager has only a monotonic clock. It reports on INSTANCE_MONOTONIC and answers TIMESYNC, so that Clients can estimate that clock."
         },
         "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
-        "ownControl": { "type": "boolean", "default": true, "description": "Whether it supports control of its own component under the operator control protocol. false: it answers MAV_CMD_REQUEST_OPERATOR_CONTROL with UNSUPPORTED and applies only the system manager's CONTROL_STATUS." },
-        "authorisedSystems": { "type": "array", "items": { "$ref": "#/$defs/systemId" }, "uniqueItems": true, "description": "Its local authorisation policy: the requester system IDs it accepts requests and cancels from, besides its own system. A request from any other system is rejected DENIED at step 5, a stop too. Absent: every requester is authorised." },
-        "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
+        "ownControl": { "type": "boolean", "default": true, "description": "Set to true if the Payload Manager supports control of its own component under the operator control protocol. false: the Payload Manager answers MAV_CMD_REQUEST_OPERATOR_CONTROL with UNSUPPORTED. It applies only the CONTROL_STATUS of the system manager." },
+        "authorisedSystems": { "type": "array", "items": { "$ref": "#/$defs/systemId" }, "uniqueItems": true, "description": "The local authorisation policy of the Payload Manager. It lists the requester system IDs from which it accepts requests and cancels, in addition to its own system. At step 5, it denies a request from all other systems, also a stop. If absent, all requesters are authorised." },
+        "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Set to true if each payload and Function stays on the same equipment after a restart of the manager. Then a generic stop that names an instance_epoch from before the restart can still stop it. If false, the manager rejects this stop with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
-          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own. The form edits each entry's labels and its function's inventories; the dialect's schema checks the whole document.",
+          "description": "Present only for a Catalogue Payload Manager. The simulator adds a catalogue when a feature must have one. The catalogue is a document that is valid against the catalogue schema of the dialect (release/payloads.schema.json). It shows the catalogue at the first startup of the manager. When the manager publishes it, its runtime values come from the run (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest). The form edits the labels of each entry and the inventories of its Function. The schema of the dialect checks the full document.",
           "properties": {
             "payloads": { "type": "array", "items": { "$ref": "#/$defs/catalogueEntry" } }
           }
@@ -157,14 +157,14 @@
         },
         "profiles": {
           "type": "array",
-          "description": "Capability profiles bound to this function: each a document valid against the dialect's capabilityProfileDocument schema. They need a catalogue, which references each by its SHA-256; the Payload Manager serves them over MAVLink FTP.",
+          "description": "Capability profiles bound to this Function. Each profile is a document that is valid against the capabilityProfileDocument schema of the dialect. Profiles are possible only with a catalogue, which references each profile by its SHA-256. The Payload Manager serves the profiles over MAVLink FTP.",
           "items": { "$ref": "#/$defs/profile" }
         }
       }
     },
     "profile": {
       "type": "object",
-      "description": "A capability profile document. Fields not shown here (events, outputs, resources, constraints) may be added as JSON; the dialect's schema checks the whole document.",
+      "description": "A capability profile document. You can add the fields that are not shown here (events, outputs, resources, constraints) as JSON. The schema of the dialect checks the full document.",
       "required": ["profileSchemaVersion", "profileId", "profileVersion", "name", "description"],
       "properties": {
         "profileSchemaVersion": { "const": 1 },
@@ -188,8 +188,8 @@
         "units": { "type": "string" },
         "minimum": { "type": "number" },
         "maximum": { "type": "number" },
-        "allowedValues": { "description": "Required for valueType enum." },
-        "valueSchema": { "description": "Required for valueType object: a JSON Schema of the dialect's bounded subset, with type object." },
+        "allowedValues": { "description": "Necessary for valueType enum." },
+        "valueSchema": { "description": "Necessary for valueType object. A JSON Schema in the bounded subset of the dialect, with type object." },
         "readable": { "type": "boolean" },
         "writable": { "type": "boolean" },
         "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
@@ -203,13 +203,13 @@
         "actionKey": { "type": "string", "minLength": 1, "maxLength": 128 },
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": "string", "minLength": 1 },
-        "inputSchema": { "description": "The typed input: a JSON Schema of the dialect's bounded subset. Omit for an action with no input." },
-        "resultSchema": { "description": "The typed result: a JSON Schema of the dialect's bounded subset. Omit for an action with no result." },
+        "inputSchema": { "description": "The typed input: a JSON Schema in the bounded subset of the dialect. Do not set it for an action with no input." },
+        "resultSchema": { "description": "The typed result: a JSON Schema in the bounded subset of the dialect. Do not set it for an action with no result." },
         "reporting": { "enum": ["command-ack-only", "progress-and-ack", "service-binding"] },
         "lifecycleEffect": { "enum": ["none", "arm", "disarm", "activate", "deactivate"], "default": "none" },
         "idempotent": { "type": "boolean", "default": false },
         "cancellable": { "type": "boolean", "default": false },
-        "cancelResponseMsec": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Required when cancellable." },
+        "cancelResponseMsec": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Necessary when cancellable." },
         "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
       }
     },
@@ -219,7 +219,7 @@
       "properties": {
         "bindingId": { "$ref": "#/$defs/logicalId", "description": "Sent as binding_id." },
         "bindingKey": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "service": { "type": "string", "minLength": 1, "description": "payload-operation for a binding used through PAYLOAD_OPERATION_REQUEST." },
+        "service": { "type": "string", "minLength": 1, "description": "payload-operation for a binding that the Client uses with PAYLOAD_OPERATION_REQUEST." },
         "interfaceVersion": { "type": "string", "minLength": 1 },
         "role": { "enum": ["read", "write", "request", "result", "report"] },
         "requestMessage": { "type": "string" },
@@ -239,12 +239,12 @@
         "dialectSupport": {
           "enum": ["full", "none"],
           "default": "full",
-          "description": "full: the Client supports the Payload Manager's definition manifest. none: it supports no manifest digest the Payload Manager reports, so it interprets no payload values and sends no payload requests. With its own definitions it still reads the fields that never change between releases (a function's identity, labels and stop flags, and its activation state with the fields that make it current), and may send a generic DISARM or DEACTIVATE of a function without PROTECTIVE."
+          "description": "full: the Client supports the definition manifest of the Payload Manager. none: the Client supports no manifest digest that the Payload Manager reports. Thus it does not interpret payload values and does not send payload requests. With its own definitions, it still reads the fields that never change between releases: the identity, labels and stop flags of a Function, and its activation state with the fields that make that state current. It can send a generic DISARM or DEACTIVATE of a Function without PROTECTIVE."
         },
         "timesync": {
           "type": "boolean",
           "default": true,
-          "description": "false: this Client runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic Payload Manager."
+          "description": "false: this Client runs no TIMESYNC exchanges. Thus it has no usable time basis for a monotonic Payload Manager."
         }
       }
     },
@@ -255,27 +255,27 @@
       "properties": {
         "propertyId": { "$ref": "#/$defs/logicalId" },
         "value": { "description": "Any JSON value." },
-        "durationMs": { "type": "integer", "minimum": 0, "description": "How long a read or write takes. 100 when absent." }
+        "durationMs": { "type": "integer", "minimum": 0, "description": "The time that a read or write takes. If absent, 100." }
       }
     },
-    "progressPct": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Progress reported with EXECUTING. Unknown when absent." },
+    "progressPct": { "type": "integer", "minimum": 0, "maximum": 100, "description": "The progress reported with EXECUTING. If absent, it is unknown." },
     "cancelAnswers": {
       "type": "array",
-      "description": "How the Device answers each cancel of the operation, in order; the last answers every later one. When absent it stops at once.",
+      "description": "How the Device answers each cancel of the operation, in sequence. The last entry answers all later cancels. If absent, the Device stops immediately.",
       "items": {
         "type": "object",
         "required": ["decision", "decideMs"],
         "additionalProperties": false,
         "properties": {
-          "decision": { "enum": ["stops", "refuses"], "description": "stops: it starts stopping, then stops. refuses: it cannot stop now and carries on." },
-          "decideMs": { "type": "integer", "minimum": 0, "description": "How long after the cancel the Device decides." },
-          "stopMs": { "type": "integer", "minimum": 0, "description": "stops only: how long stopping takes. 0 when absent." }
+          "decision": { "enum": ["stops", "refuses"], "description": "stops: the Device starts to stop, then stops. refuses: the Device cannot stop now, and continues." },
+          "decideMs": { "type": "integer", "minimum": 0, "description": "The time from the cancel until the Device decides." },
+          "stopMs": { "type": "integer", "minimum": 0, "description": "Only for stops: the time that the stop takes. If absent, 0." }
         }
       }
     },
     "catalogueEntry": {
       "type": "object",
-      "description": "One payload's catalogue entry. Fields the form does not show are kept as they are.",
+      "description": "The catalogue entry of one payload. The form does not change the fields that it does not show.",
       "required": [
         "payloadId",
         "instanceEpoch",
@@ -303,7 +303,7 @@
     },
     "catalogueFunction": {
       "type": "object",
-      "description": "One function's catalogue entry. A function that advertises INHIBIT lists its inhibitions and the payload-inhibit service binding; one that advertises MEASUREMENT its measurements and the payload-measurement binding.",
+      "description": "The catalogue entry of one Function. A Function that advertises INHIBIT lists its inhibitions and the payload-inhibit service binding. A Function that advertises MEASUREMENT lists its measurements and the payload-measurement binding.",
       "required": [
         "functionId",
         "descriptorRevision",
@@ -330,14 +330,14 @@
             "properties": {
               "service": {
                 "type": "string",
-                "description": "payload-inhibit for a function with inhibitions, payload-measurement for one with measurements."
+                "description": "payload-inhibit for a Function with inhibitions. payload-measurement for a Function with measurements."
               }
             }
           }
         },
         "inhibitions": {
           "type": "array",
-          "description": "Every inhibition the Payload Manager reports for the function. An inhibitId is never reused within an instance epoch.",
+          "description": "All inhibitions that the Payload Manager reports for the Function. The Payload Manager never uses an inhibitId again in the same instance epoch.",
           "items": {
             "type": "object",
             "required": [
@@ -357,16 +357,16 @@
               },
               "description": {
                 "type": "string",
-                "description": "The condition and how it affects the function."
+                "description": "The condition, and its effect on the Function."
               },
               "prevents": {
                 "type": "array",
                 "minItems": 1,
-                "description": "Operations the Payload Manager rejects INHIBITED while the inhibition is active or indeterminate. A stop is never rejected; a disarm or deactivate of a protective function only while it is ACTIVE.",
+                "description": "The operations that the Payload Manager rejects with INHIBITED while the inhibition is active or indeterminate. The Payload Manager never rejects a stop. It rejects a disarm or deactivate of a protective Function only while the inhibition is ACTIVE.",
                 "items": {
                   "anyOf": [
                     { "enum": ["arm", "disarm", "activate", "deactivate", "reset", "self-test", "profile"] },
-                    { "type": "object", "description": "One action or property of a capability profile bound to the function." }
+                    { "type": "object", "description": "One action or property of a capability profile bound to the Function." }
                   ]
                 }
               }
@@ -375,7 +375,7 @@
         },
         "measurements": {
           "type": "array",
-          "description": "Every measurement the function reports. A measurementId is never reused within an instance epoch.",
+          "description": "All measurements that the Function reports. The Payload Manager never uses a measurementId again in the same instance epoch.",
           "items": {
             "type": "object",
             "required": [
@@ -394,14 +394,14 @@
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 65534,
-                "description": "PAYLOAD_MEASUREMENT_KIND value: 1 TEMPERATURE_C, 2 VOLTAGE_V, 3 DISTANCE_M, 4 PRESSURE_PA, 5 SPEED_M_S, 6 ACCELERATION_M_S2, 7 DURATION_S, 8 CURRENT_A, 9 POWER_W, 10 FREQUENCY_HZ, 11 DATA_RATE_BPS, 12 DURATION_REMAINING_S; 32768-65534 are private and need a privateTypeKey."
+                "description": "PAYLOAD_MEASUREMENT_KIND value: 1 TEMPERATURE_C, 2 VOLTAGE_V, 3 DISTANCE_M, 4 PRESSURE_PA, 5 SPEED_M_S, 6 ACCELERATION_M_S2, 7 DURATION_S, 8 CURRENT_A, 9 POWER_W, 10 FREQUENCY_HZ, 11 DATA_RATE_BPS, 12 DURATION_REMAINING_S. 32768-65534 are private and must have a privateTypeKey."
               },
               "label": {
                 "type": "string"
               },
               "description": {
                 "type": "string",
-                "description": "The physical property, part or location measured."
+                "description": "The physical property, part or location that the Function measures."
               }
             }
           }
@@ -414,7 +414,7 @@
     },
     "deviceBehaviour": {
       "type": "object",
-      "description": "How the Device behind one function answers each operation, and what it does by itself. The protocol does not define the device interface.",
+      "description": "How the Device behind one Function answers each operation, and what the Device does without a request. The protocol does not define the device interface.",
       "required": ["manager", "payloadId", "functionId"],
       "additionalProperties": false,
       "properties": {
@@ -423,16 +423,16 @@
         "functionId": { "$ref": "#/$defs/logicalId" },
         "operations": {
           "type": "object",
-          "description": "Keyed by generic operation. An operation not listed takes 500 ms and succeeds.",
+          "description": "One entry for each generic operation. An operation that is not in the list takes 500 ms and succeeds.",
           "propertyNames": { "$ref": "#/$defs/genericOperation" },
           "additionalProperties": {
             "type": "object",
             "required": ["durationMs", "outcome"],
             "additionalProperties": false,
             "properties": {
-              "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
-              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." },
-              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." },
+              "durationMs": { "type": "integer", "minimum": 0, "description": "The time from the start of the command to the answer of the Device." },
+              "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the state of the operation is reached. fails: the Device could not do the operation. faults: the Device could not do the operation, and its health becomes FAULT." },
+              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "The condition of the unit when an ACTIVATE of a SINGLE or MULTIPLE Function does not succeed. spent: the unit leaves the count. reusable (if not set): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event corrects them. An ACTIVATE that succeeds always spends its unit." },
               "progressPct": { "$ref": "#/$defs/progressPct" },
               "cancel": { "$ref": "#/$defs/cancelAnswers" }
             }
@@ -440,7 +440,7 @@
         },
         "actions": {
           "type": "array",
-          "description": "How the Device carries out each profile action. An action not listed takes 500 ms, succeeds, and returns no result.",
+          "description": "How the Device does each profile action. An action that is not in the list takes 500 ms, succeeds and returns no result.",
           "items": {
             "type": "object",
             "required": ["actionId", "durationMs", "outcome"],
@@ -449,7 +449,7 @@
               "actionId": { "$ref": "#/$defs/logicalId" },
               "durationMs": { "type": "integer", "minimum": 0 },
               "outcome": { "enum": ["succeeds", "fails", "faults"] },
-              "result": { "description": "The value the action returns when it succeeds; the Payload Manager checks it against the action's resultSchema and sends it as canonical JSON." },
+              "result": { "description": "The value that the action returns when it succeeds. The Payload Manager checks it against the resultSchema of the action and sends it as canonical JSON." },
               "progressPct": { "$ref": "#/$defs/progressPct" },
               "cancel": { "$ref": "#/$defs/cancelAnswers" }
             }
@@ -457,27 +457,27 @@
         },
         "properties": {
           "type": "array",
-          "description": "The Device's value of each profile property, as a read returns it until a write changes it.",
+          "description": "The value of each profile property in the Device. A read returns this value until a write changes it.",
           "items": { "$ref": "#/$defs/propertyValue" }
         },
         "resource": {
           "type": "object",
-          "description": "The units behind a SINGLE or MULTIPLE function. One unit is one future activation.",
+          "description": "The units behind a SINGLE or MULTIPLE Function. One unit is one future activation.",
           "required": ["capacity"],
           "additionalProperties": false,
           "properties": {
-            "capacity": { "type": "integer", "minimum": 1, "maximum": 4294967294, "description": "Units loaded at the start and after each replenishment, for a MULTIPLE function. A SINGLE function always has one, and a MULTIPLE function with no resource declared has one." },
+            "capacity": { "type": "integer", "minimum": 1, "maximum": 4294967294, "description": "The units loaded at the start and after each replenishment, for a MULTIPLE Function. A SINGLE Function always has one unit. A MULTIPLE Function without a declared resource has one unit." },
             "events": {
               "type": "array",
               "items": {
                 "type": "object",
-                "description": "The Device's units change without a request.",
+                "description": "The units of the Device change without a request.",
                 "required": ["atMs", "change", "changeSource"],
                 "additionalProperties": false,
                 "properties": {
                   "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
-                  "change": { "enum": ["unit-spent", "replenished"], "description": "unit-spent: one unit is gone, which also settles a unit whose fate was unknown. replenished: the resource is loaded to its capacity under a new replenishment epoch, and a fault of the Device is cleared with it." },
-                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when the change moves the function's state." }
+                  "change": { "enum": ["unit-spent", "replenished"], "description": "unit-spent: one unit is gone. If a unit had an unknown condition, this event also sets it as spent. replenished: the resource is loaded to its capacity with a new replenishment epoch. This also clears a fault of the Device." },
+                  "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"], "description": "Reported in PAYLOAD_STATE when this event changes the state of the Function." }
                 }
               }
             }
@@ -485,44 +485,44 @@
         },
         "inhibitions": {
           "type": "array",
-          "description": "The Device's inhibition sources change, at virtual times. Every inhibition the catalogue lists for the function starts CLEAR.",
+          "description": "The inhibition sources of the Device change at virtual times. Each inhibition that the catalogue lists for the Function is CLEAR at the start.",
           "items": {
             "type": "object",
             "required": ["atMs", "inhibitId", "inhibitState"],
             "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
-              "inhibitId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "An inhibitId the catalogue lists for the function." },
+              "inhibitId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "An inhibitId that the catalogue lists for the Function." },
               "inhibitState": { "enum": ["PAYLOAD_INHIBIT_STATE_ACTIVE", "PAYLOAD_INHIBIT_STATE_CLEAR", "PAYLOAD_INHIBIT_STATE_UNKNOWN", "PAYLOAD_INHIBIT_STATE_FAULT"] },
               "inhibitReason": { "enum": ["PAYLOAD_INHIBIT_REASON_UNKNOWN", "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK", "PAYLOAD_INHIBIT_REASON_HEALTH", "PAYLOAD_INHIBIT_REASON_RESOURCE", "PAYLOAD_INHIBIT_REASON_ENVIRONMENT", "PAYLOAD_INHIBIT_REASON_COMMUNICATION", "PAYLOAD_INHIBIT_REASON_EXTERNAL_PERMISSION", "PAYLOAD_INHIBIT_REASON_LOCKOUT"] },
-              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurement of the same function that the inhibition links." },
-              "measurementRole": { "enum": ["PAYLOAD_INHIBIT_MEASUREMENT_ROLE_EVIDENCE", "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"], "description": "Required with measurementId." }
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurement of the same Function that the inhibition links." },
+              "measurementRole": { "enum": ["PAYLOAD_INHIBIT_MEASUREMENT_ROLE_EVIDENCE", "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"], "description": "Necessary with measurementId." }
             },
             "dependentRequired": { "measurementId": ["measurementRole"], "measurementRole": ["measurementId"] }
           }
         },
         "measurements": {
           "type": "array",
-          "description": "The Device's readings, at virtual times. Every measurement the catalogue lists for the function starts NOT_AVAILABLE. A new value alone is reported only on request or schedule.",
+          "description": "The values that the Device measures at virtual times. Each measurement that the catalogue lists for the Function is NOT_AVAILABLE at the start. The Payload Manager reports a new value alone only on request or on schedule.",
           "items": {
             "type": "object",
             "required": ["atMs", "measurementId"],
             "additionalProperties": false,
             "properties": {
-              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the reading." },
-              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurementId the catalogue lists for the function." },
-              "value": { "type": "number", "description": "In the canonical unit of the measurement's kind." },
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the measurement." },
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurementId that the catalogue lists for the Function." },
+              "value": { "type": "number", "description": "In the canonical unit of the measurement kind." },
               "measurementValidity": { "enum": ["PAYLOAD_MEASUREMENT_VALIDITY_VALID", "PAYLOAD_MEASUREMENT_VALIDITY_INVALID", "PAYLOAD_MEASUREMENT_VALIDITY_NOT_AVAILABLE", "PAYLOAD_MEASUREMENT_VALIDITY_OUT_OF_RANGE", "PAYLOAD_MEASUREMENT_VALIDITY_UNKNOWN"], "default": "PAYLOAD_MEASUREMENT_VALIDITY_VALID" },
               "health": { "$ref": "#/$defs/health", "default": "PAYLOAD_HEALTH_NOMINAL", "description": "Health of the sensor or measurement source." }
             }
           }
         },
-        "linkLostAtMs": { "type": "integer", "minimum": 0, "description": "Virtual time at which the Payload Manager loses its link to this function's Device. It then has nothing new to observe, so it sends no new report of the function." },
+        "linkLostAtMs": { "type": "integer", "minimum": 0, "description": "Virtual time at which the Payload Manager loses its link to the Device of this Function. After this time, the Payload Manager has no new data. Thus it sends no new report of the Function." },
         "events": {
           "type": "array",
           "items": {
             "type": "object",
-            "description": "The function changes state, or its health changes, without a request; or the Device triggers a profile event.",
+            "description": "The state or the health of the Function changes without a request, or the Device triggers a profile event.",
             "required": ["atMs"],
             "anyOf": [{ "required": ["activationState", "changeSource"] }, { "required": ["health"] }, { "required": ["profileEvent"] }],
             "additionalProperties": false,
@@ -532,15 +532,15 @@
                 "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
               },
               "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
-              "health": { "$ref": "#/$defs/health", "description": "The function's health from this time, reported in PAYLOAD_STATE." },
+              "health": { "$ref": "#/$defs/health", "description": "The health of the Function from this time, reported in PAYLOAD_STATE." },
               "profileEvent": {
                 "type": "object",
-                "description": "A profile event the Device triggers, after any state or health change in the same entry. The Payload Manager sends it as EVENT when a bound profile binds it to the events service.",
+                "description": "A profile event that the Device triggers after any state or health change in the same entry. The Payload Manager sends it as EVENT when a bound profile binds it to the events service.",
                 "required": ["eventId"],
                 "additionalProperties": false,
                 "properties": {
-                  "eventId": { "type": "string", "minLength": 1, "description": "The eventId the function's profile declares." },
-                  "data": { "type": "object", "description": "The event's data, by dataSchema property name; a property left out is 0.", "additionalProperties": { "type": "number" } }
+                  "eventId": { "type": "string", "minLength": 1, "description": "The eventId that the profile of the Function declares." },
+                  "data": { "type": "object", "description": "The data of the event, by dataSchema property name. If you do not set a property, it is 0.", "additionalProperties": { "type": "number" } }
                 }
               }
             }
@@ -550,13 +550,13 @@
     },
     "operatorControl": {
       "type": "object",
-      "description": "Present: the vehicle uses the operator control protocol of development.xml. Its system manager publishes CONTROL_STATUS once at startup; each Payload Manager of its system applies it at step 5 and rejects a request from a station not in control with NOT_IN_CONTROL.",
+      "description": "If present, the vehicle uses the operator control protocol of development.xml. Its system manager publishes CONTROL_STATUS one time at startup. Each Payload Manager in its system applies it at step 5. The Payload Manager rejects a request from a station that is not in control with NOT_IN_CONTROL.",
       "required": ["systemManager", "gcsMain"],
       "additionalProperties": false,
       "properties": {
         "systemManager": {
           "type": "object",
-          "description": "The vehicle component that sends CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER, such as its autopilot. It is on the vehicle, on the Clients' side of the Connector.",
+          "description": "The vehicle component that sends CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER, such as its autopilot. It is on the vehicle, on the same side of the Connector as the Clients.",
           "required": ["id", "name", "systemId", "componentId"],
           "additionalProperties": false,
           "properties": {
@@ -566,9 +566,9 @@
             "componentId": { "$ref": "#/$defs/componentId" }
           }
         },
-        "gcsMain": { "type": "integer", "minimum": 0, "maximum": 255, "description": "System ID of the ground station in control (the dialect's gcs_main). 0: no station is, and other systems may send only stops, cancels and property reads." },
-        "gcsSecondary": { "type": "array", "maxItems": 10, "items": { "type": "integer", "minimum": 1, "maximum": 255 }, "description": "Multi-owner mode: system IDs of further ground stations that may send state-changing requests (gcs_secondary). Only gcsMain may arm, activate, or disarm or deactivate a protective function." },
-        "takeoverAllowed": { "type": "boolean", "default": true, "description": "Whether a request for control is granted without the ground station in control allowing it." }
+        "gcsMain": { "type": "integer", "minimum": 0, "maximum": 255, "description": "System ID of the ground station in control (gcs_main in the dialect). 0: no station has control. Other systems can send only stops, cancels and property reads." },
+        "gcsSecondary": { "type": "array", "maxItems": 10, "items": { "type": "integer", "minimum": 1, "maximum": 255 }, "description": "Multi-owner mode: system IDs of other ground stations that can send requests that change the state (gcs_secondary). Only gcsMain can arm or activate a Function, or disarm or deactivate a protective Function." },
+        "takeoverAllowed": { "type": "boolean", "default": true, "description": "If true, a request for control is granted without permission from the ground station in control." }
       }
     },
     "clientAction": {
@@ -580,13 +580,13 @@
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
         "client": { "$ref": "#/$defs/id" },
-        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager the action is for; left out, the first one the Client discovered." },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager for the action. If you do not set it, the Client uses the first Payload Manager that it found." },
         "operation": { "$ref": "#/$defs/genericOperation" },
         "payloadId": { "$ref": "#/$defs/logicalId" },
         "functionId": { "$ref": "#/$defs/logicalId" },
         "profile": {
           "type": "object",
-          "description": "A profile operation, which the Client builds from a capability profile it has verified: invoke an action, or read or write a property, by its ID. input is any JSON value, sent as canonical JSON; the Client refuses one over 64 bytes.",
+          "description": "A profile operation, which the Client builds from a capability profile that it verified. The operation invokes an action, or reads or writes a property, by its ID. input is any JSON value, sent as canonical JSON. The Client refuses an input of more than 64 bytes.",
           "oneOf": [{ "required": ["action"] }, { "required": ["read"] }, { "required": ["write", "input"] }],
           "additionalProperties": false,
           "properties": {
@@ -596,19 +596,19 @@
             "input": {}
           }
         },
-        "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
-        "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
-        "control": { "enum": ["request", "release"], "description": "The operator's choice to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never sends it by itself." },
-        "allowTakeover": { "type": "boolean", "default": true, "description": "With control request: param2, whether a later request from another GCS is granted without asking this one." },
+        "resend": { "type": "integer", "minimum": 1, "description": "The request_id of an earlier request of the Client." },
+        "cancel": { "type": "integer", "minimum": 1, "description": "The request_id of an earlier request of the Client. The Client cancels it with PAYLOAD_OPERATION_CANCEL." },
+        "control": { "enum": ["request", "release"], "description": "The decision of the operator to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never sends this command without the operator." },
+        "allowTakeover": { "type": "boolean", "default": true, "description": "With control request: param2. It sets if a later request from another GCS is granted without permission from this GCS." },
         "command": {
           "type": "object",
-          "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",
+          "description": "Query reports one time, or set a stream rule. If you do not set a selector, it is 0, the wildcard.",
           "required": ["name", "message"],
           "additionalProperties": false,
           "properties": {
             "name": { "enum": ["MAV_CMD_REQUEST_MESSAGE", "MAV_CMD_SET_MESSAGE_INTERVAL"] },
-            "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "The report's message name, such as PAYLOAD_STATE." },
-            "intervalUs": { "type": "integer", "minimum": -1, "description": "MAV_CMD_SET_MESSAGE_INTERVAL only: a positive interval schedules, -1 removes the identical rule, 0 restores the default." },
+            "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$", "description": "The message name of the report, such as PAYLOAD_STATE." },
+            "intervalUs": { "type": "integer", "minimum": -1, "description": "Only for MAV_CMD_SET_MESSAGE_INTERVAL. A positive interval schedules the report. -1 removes the identical rule. 0 restores the default." },
             "payloadId": { "$ref": "#/$defs/selector" },
             "functionId": { "$ref": "#/$defs/selector" },
             "recordId": { "$ref": "#/$defs/selector" }
@@ -622,15 +622,15 @@
       "properties": {
         "name": { "type": "string", "minLength": 1 },
         "description": { "type": "string" },
-        "rule": { "type": "string", "pattern": "^https://", "description": "The specification sequence this Scenario reproduces." },
+        "rule": { "type": "string", "pattern": "^https://", "description": "The sequence of the specification that this Scenario shows." },
         "untilMs": { "type": "integer", "minimum": 1, "description": "Virtual time at which the run ends." },
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
-        "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
-        "router": { "$ref": "#/$defs/router", "description": "For this Scenario only: the Router, in place of the Project's." },
-        "operatorControl": { "$ref": "#/$defs/operatorControl", "description": "For this Scenario only: the operator control the system manager publishes, in place of the Project's." },
+        "deviceBehaviours": { "type": "array", "description": "Only for this Scenario. A Device Behaviour for a Function replaces the Device Behaviour of the Project for that Function.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
+        "router": { "$ref": "#/$defs/router", "description": "Only for this Scenario. This Router replaces the Router of the Project." },
+        "operatorControl": { "$ref": "#/$defs/operatorControl", "description": "Only for this Scenario. The operator control that the system manager publishes. It replaces the operator control of the Project." },
         "linkSpeeds": {
           "type": "array",
-          "description": "The Connector's link speed changes at virtual times.",
+          "description": "The link speed of the Connector changes at virtual times.",
           "items": {
             "type": "object", "required": ["atMs", "bitsPerSecond"], "additionalProperties": false,
             "properties": { "atMs": { "type": "integer", "minimum": 0 }, "bitsPerSecond": { "$ref": "#/$defs/bitsPerSecond" } }
@@ -638,7 +638,7 @@
         },
         "inventoryChanges": {
           "type": "array",
-          "description": "A payload attached to a Payload Manager, a function removed from it (every function of the payload when functionId is absent), or a function moved to a new descriptor, at virtual times.",
+          "description": "At virtual times: a payload attached to a Payload Manager, a Function removed from it, or a Function moved to a new descriptor. If functionId is absent, all Functions of the payload are removed.",
           "items": {
             "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }, { "required": ["redescribe"] }], "additionalProperties": false,
             "properties": {
@@ -651,7 +651,7 @@
               },
               "redescribe": {
                 "type": "object", "required": ["payloadId", "functionId"], "additionalProperties": false,
-                "description": "The function moves to a new descriptor: its descriptor_revision rises, with a new label when one is given.",
+                "description": "The Function moves to a new descriptor. Its descriptor_revision increases. If you set a label, the descriptor has this new label.",
                 "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" }, "label": { "type": "string", "minLength": 1 } }
               }
             }
@@ -659,7 +659,7 @@
         },
         "landedStates": {
           "type": "array",
-          "description": "The vehicle's landed state changes, at virtual times.",
+          "description": "The landed state of the vehicle changes at virtual times.",
           "items": {
             "type": "object",
             "required": ["atMs", "landedState"],
@@ -668,27 +668,27 @@
           }
         },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } },
-        "faults": { "type": "array", "description": "Connector Faults, applied at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } },
+        "faults": { "type": "array", "description": "Connector Faults that start at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } },
         "staleProfiles": {
-          "type": "array", "description": "Capability profiles a Payload Manager serves with bytes that do not match the catalogue's digest, as a stale file on its server would.",
+          "type": "array", "description": "Capability profiles that a Payload Manager serves with bytes that do not agree with the digest in the catalogue. An old file on its server can cause this.",
           "items": { "type": "object", "required": ["manager", "profile"], "additionalProperties": false, "properties": { "manager": { "$ref": "#/$defs/id" }, "profile": { "type": "string", "pattern": "^[^/]+/[0-9]+$", "description": "profileId/profileVersion" } } }
         }
       }
     },
-    "direction": { "enum": ["uplink", "downlink", "both"], "description": "uplink: from a Client to the Payload Manager. downlink: the reverse. Default both." },
+    "direction": { "enum": ["uplink", "downlink", "both"], "description": "uplink: from a Client to the Payload Manager. downlink: in the opposite direction. If absent, both." },
     "connectorFault": {
       "type": "object",
-      "description": "A Connector Fault at a virtual time. drop, delay and duplicate act on the next count messages that match; a delay holds the message and everything its sender sends after it, so nothing is reordered.",
+      "description": "A Connector Fault at a virtual time. drop, delay and duplicate operate on the next count messages that match. A delay keeps the message and all messages that its sender sends after it. Thus the sequence of messages does not change.",
       "required": ["atMs", "fault"],
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
-        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap", "demate", "mate"], "description": "restart, hot-swap, demate and mate are events of the payload side, not of the link. hot-swap replaces the payload behind a Payload Manager that stays up; demate pulls the payload off the Connector with its Payload Manager, which falls silent; mate puts it back, and it powers on with a new manager_epoch and its payload in its initial state." },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap", "demate", "mate"], "description": "restart, hot-swap, demate and mate are events on the payload side, not on the link. hot-swap replaces the payload behind a Payload Manager that continues to operate. demate removes the payload and its Payload Manager from the Connector. The Payload Manager then sends no messages. mate connects them again. The Payload Manager then switches on with a new manager_epoch, and its payload is in its initial state." },
         "direction": { "$ref": "#/$defs/direction" },
-        "message": { "type": "string", "description": "Message name to match; any message when absent." },
+        "message": { "type": "string", "description": "The message name to match. If absent, all messages match." },
         "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
-        "count": { "type": "integer", "minimum": 1, "description": "How many matching messages; default 1." },
-        "delayMs": { "type": "integer", "minimum": 1, "description": "How long a delay holds the message; default 1000." },
+        "count": { "type": "integer", "minimum": 1, "description": "The number of messages that match. Default 1." },
+        "delayMs": { "type": "integer", "minimum": 1, "description": "The time that a delay keeps the message. Default 1000." },
         "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, whose payload is replaced, or that is demated or mated with its payload." },
         "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
       },
@@ -699,7 +699,7 @@
       ]
     },
     "builtInScenario": {
-      "description": "A Scenario shipped in the scenarios folder, run against one Example.",
+      "description": "A Scenario in the scenarios folder. It runs on one Example.",
       "type": "object",
       "$ref": "#/$defs/scenario",
       "required": ["example"],
@@ -708,7 +708,7 @@
     },
     "checkpoint": {
       "type": "object",
-      "description": "Checked in order: each must be met at or after the log entry that met the one before.",
+      "description": "The simulator checks the checkpoints in sequence. Each checkpoint must be met at or after the log entry that met the checkpoint before it.",
       "required": ["label"],
       "oneOf": [{ "required": ["message"] }, { "required": ["belief"] }],
       "additionalProperties": false,
@@ -723,10 +723,10 @@
             "from": { "$ref": "#/$defs/id" },
             "to": { "$ref": "#/$defs/id" },
             "fields": { "type": "object", "description": "Decoded field values, with enum entries by name." },
-            "count": { "type": "integer", "minimum": 1, "description": "With withinMs: exactly this many matching messages are received in the withinMs from the first one." },
+            "count": { "type": "integer", "minimum": 1, "description": "With withinMs: exactly this number of matching messages are received in withinMs after the first one." },
             "withinMs": { "type": "integer", "minimum": 1 },
-            "lost": { "type": "boolean", "description": "Match a message the Connector lost; otherwise only delivered ones match." },
-            "absent": { "type": "boolean", "description": "Met when no matching message comes after the checkpoint before, to the end of the run." }
+            "lost": { "type": "boolean", "description": "Match a message that the Connector lost. Otherwise, only delivered messages match." },
+            "absent": { "type": "boolean", "description": "Met when no matching message occurs after the previous checkpoint, until the end of the run." }
           },
           "dependentRequired": { "count": ["withinMs"], "withinMs": ["count"] }
         },
@@ -736,7 +736,7 @@
           "additionalProperties": false,
           "properties": {
             "client": { "$ref": "#/$defs/id" },
-            "expect": { "type": "object", "description": "Part of the Client's belief, keyed by the manager's system/component." }
+            "expect": { "type": "object", "description": "Part of the data of the Client, keyed by the system/component of the manager." }
           }
         }
       }
