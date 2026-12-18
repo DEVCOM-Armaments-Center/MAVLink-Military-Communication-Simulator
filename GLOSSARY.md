@@ -82,7 +82,7 @@ The part of the site where a visitor makes a Project with blocks and watches its
 _Avoid_: sandbox, editor (alone), playground
 
 **Lesson**:
-A guided run of one Scenario in Learn, with a written explanation of what each message is and why it is sent. A main Lesson can have short "More cases" Lessons under it.
+A guided run of one Scenario in Learn, or of more than one in order when its topic needs more than one payload, with a written explanation of what each message is and why it is sent. A main Lesson can have short "More cases" Lessons under it.
 _Avoid_: tutorial, module, chapter
 
 **Bubble**:

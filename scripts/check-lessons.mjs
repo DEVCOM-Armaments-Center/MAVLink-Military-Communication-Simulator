@@ -1,11 +1,11 @@
-// CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names a built-in
-// Scenario, and its text points only at messages its run sends and at fields those messages have.
+// CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names built-in
+// Scenarios, and its text points only at messages its run sends and at fields those messages have.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { run } from '../src/engine.ts';
-import { lessonSteps } from '../src/lesson.ts';
+import { lessonParts, lessonSteps } from '../src/lesson.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const validate = new Ajv({ allErrors: true }).compile(read('lesson.schema.json'));
@@ -15,18 +15,24 @@ for (const f of lessons) {
   const file = `lessons/${f}`;
   const lesson = read(file);
   if (!validate(lesson)) { for (const e of validate.errors) errors.push(`${file}${e.instancePath}: ${e.message}`); continue; }
-  let scenario, project;
-  try {
-    scenario = read(`scenarios/${lesson.scenario}.json`);
-    project = read(`examples/${scenario.example}.json`);
-  } catch {
-    errors.push(`${file}: no built-in Scenario ${lesson.scenario} with its Example`);
-    continue;
+  let count = 0, failed = false;
+  for (const part of lessonParts(lesson)) {
+    let scenario, project;
+    try {
+      scenario = read(`scenarios/${part.scenario}.json`);
+      project = read(`examples/${scenario.example}.json`);
+    } catch {
+      errors.push(`${file}: no built-in Scenario ${part.scenario} with its Example`);
+      failed = true;
+      continue;
+    }
+    const { steps, problems } = lessonSteps(part, run(project, scenario));
+    for (const p of problems) errors.push(`${file} (${part.scenario}): ${p}`);
+    count += steps.length;
+    failed ||= problems.length > 0;
   }
-  const { steps, problems } = lessonSteps(lesson, run(project, scenario));
-  for (const p of problems) errors.push(`${file}: ${p}`);
   if (lesson.parent && !lessons.includes(`${lesson.parent}.json`)) errors.push(`${file}: no main Lesson ${lesson.parent}`);
-  console.log(`${problems.length ? 'FAILED' : 'ok'}: ${file}, ${steps.length} steps`);
+  console.log(`${failed ? 'FAILED' : 'ok'}: ${file}, ${count} steps`);
 }
 if (errors.length) {
   console.error(errors.join('\n'));

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Lesson",
-  "description": "A guided run of one built-in Scenario in Learn. Text for a message is matched by the order of messages with that name and sender in the run.",
+  "description": "A guided run of a built-in Scenario in Learn, or of more than one in order (then). Text for a message is matched by the order of messages with that name and sender in the run.",
   "type": "object",
   "required": ["title", "scenario", "messages"],
   "additionalProperties": false,
@@ -11,6 +11,22 @@
     "scenario": { "type": "string", "description": "The file name of a built-in Scenario, without .json.", "minLength": 1 },
     "order": { "type": "integer", "minimum": 1, "description": "The place of a main Lesson in the path." },
     "parent": { "type": "string", "description": "For a More cases Lesson: the file name of its main Lesson." },
+    "messages": { "$ref": "#/$defs/messages" },
+    "then": {
+      "type": "array",
+      "description": "Scenarios that the Lesson plays next, in order, each with its own message text. For a main Lesson whose topic needs more than one payload.",
+      "items": {
+        "type": "object",
+        "required": ["scenario", "messages"],
+        "additionalProperties": false,
+        "properties": {
+          "scenario": { "type": "string", "minLength": 1 },
+          "messages": { "$ref": "#/$defs/messages" }
+        }
+      }
+    }
+  },
+  "$defs": {
     "messages": {
       "type": "array",
       "items": {

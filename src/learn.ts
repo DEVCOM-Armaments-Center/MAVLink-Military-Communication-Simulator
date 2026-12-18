@@ -5,7 +5,7 @@ import { type Project, type Scenario, situated } from './project.ts';
 import { $, el } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
-import { type Lesson, lessonSteps } from './lesson.ts';
+import { type Lesson, lessonParts, lessonSteps } from './lesson.ts';
 import { showBubble } from './bubble.ts';
 import { playback } from './playback.ts';
 import { row, rowText } from './view.ts';
@@ -21,21 +21,25 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
 
   function open(lesson: Lesson) {
     player?.stop();
-    const scenario = scenarios.find((s) => s.key === lesson.scenario)!;
-    const project = examples.get(scenario.example)!;
-    const result: Result = run(project, scenario);
-    const { steps } = lessonSteps(lesson, result);
-    const name = (id: string) => partyName(result, id);
+    // A Lesson can play more than one Scenario: one list of steps, each with the run it belongs to.
+    const steps = lessonParts(lesson).flatMap((part) => {
+      const scenario = scenarios.find((s) => s.key === part.scenario)!;
+      const project = examples.get(scenario.example)!;
+      const result: Result = run(project, scenario);
+      const name = (id: string) => partyName(result, id);
+      return lessonSteps(part, result).steps.map((step) => ({ ...step, scenario, project, result, name }));
+    });
     $('lesson-heading').textContent = `${MAIN.indexOf(lesson) + 1}. ${lesson.title}`;
     for (const b of document.querySelectorAll<HTMLButtonElement>('#lessons button')) b.setAttribute('aria-current', String(b.dataset.title === lesson.title));
     draw = (i) => {
       const step = steps[i];
+      const { scenario, project, result, name } = step;
       const e = result.log[step.entries[0]];
       const label = e.transfer === undefined ? rowText(row(e)) : `MAVLink FTP ${result.transfers[e.transfer].path}`;
       $('lesson-progress').textContent = `Step ${i + 1} of ${steps.length}`;
       renderDiagram(box, {
         shown: result.log.slice(0, step.entries.at(-1)! + 1), result, selected: step.entries[0], expanded: new Set(), empty: [],
-        choose: (j) => player!.go(steps.findIndex((s) => s.entries.includes(j))), // an earlier arrow: its Bubble again, and on from there
+        choose: (j) => player!.go(steps.findIndex((s) => s.result === result && s.entries.includes(j))), // an earlier arrow: its Bubble again, and on from there
       });
       showBubble(box, step, label, () => $('learn-detail-pane').focus());
       $('learn-detail').replaceChildren(...messageDetail(e, { project: situated(project, scenario), name, lookAt: step.lookAt }));

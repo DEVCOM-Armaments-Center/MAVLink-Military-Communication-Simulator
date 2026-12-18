@@ -5,8 +5,14 @@ import type { Result } from './engine.ts';
 /** Text for one message: the `nth` (from 1) message of this name from this sender (to this receiver). */
 export interface MessageText { name: string; from: string; to?: string; nth?: number; what: string; why?: string; lookAt?: string[] }
 
-/** A Lesson file (lessons/*.json, lesson.schema.json). */
-export interface Lesson { title: string; scenario: string; order?: number; parent?: string; messages: MessageText[] }
+/** One Scenario of a Lesson, with the text for its run. */
+export interface LessonPart { scenario: string; messages: MessageText[] }
+
+/** A Lesson file (lessons/*.json, lesson.schema.json). `then` plays more Scenarios after the first, in order. */
+export interface Lesson extends LessonPart { title: string; order?: number; parent?: string; then?: LessonPart[] }
+
+/** The Scenarios a Lesson plays, in order. */
+export const lessonParts = (lesson: Lesson): LessonPart[] => [lesson, ...(lesson.then ?? [])];
 
 export interface Step {
   /** Log indices: one message, or every frame of a MAVLink FTP transfer. */
@@ -30,8 +36,8 @@ const MS_PER_WORD = 170;
 const words = (t = '') => t.split(/\s+/).filter(Boolean).length;
 const firstSentence = (t: string) => t.match(/^.*?\.(?=\s|$)/)?.[0] ?? t;
 
-/** The steps to play, and the Lesson text that points at nothing in the run. */
-export function lessonSteps(lesson: Lesson, { log }: Pick<Result, 'log'>) {
+/** The steps to play for one Scenario of a Lesson, and the Lesson text that points at nothing in its run. */
+export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
   const problems: string[] = [];
   const written = new Map<number, MessageText>();
   for (const m of lesson.messages) {
