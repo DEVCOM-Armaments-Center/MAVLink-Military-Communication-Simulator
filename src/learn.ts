@@ -6,7 +6,7 @@ import { $, el, store } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
 import { type Lesson, causeTag, lessonParts, lessonSteps } from './lesson.ts';
-import { showBubble } from './bubble.ts';
+import { showBubble, timeBubble } from './bubble.ts';
 import { type Playback, playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { lessonAddress, parseAddress, readProgress, startAt } from './progress.ts';
@@ -165,7 +165,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       try {
         history.replaceState(null, '', lessonAddress(lesson.key, i + 1));
       } catch {} // a browser's limit on address changes: the Lesson still plays
-    });
+    }, (ms) => timeBubble(box, ms));
     player.paused = hold;
     player.go(at - 1);
   }

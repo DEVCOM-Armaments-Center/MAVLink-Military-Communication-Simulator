@@ -73,6 +73,10 @@
       .bubble-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
       .bubble-head strong { overflow-wrap: anywhere; }
       .bubble p { margin: var(--s1) 0 0; }
+      /* The timer circle empties over the hold before the next step. */
+      .bubble .timer { flex: none; align-self: flex-start; width: 16px; height: 16px; margin-top: 3px; }
+      .bubble .timer circle { fill: none; stroke-width: 2.5; stroke: var(--line); }
+      .bubble .timer circle:last-child { stroke: var(--accent); stroke-dasharray: 1; transform: rotate(-90deg); transform-origin: center; }
       .bubble .tag { color: var(--accent-strong); font-weight: 600; }
       .bubble .why { color: var(--muted); }
       .bubble .link { margin-top: var(--s2); color: var(--accent); }

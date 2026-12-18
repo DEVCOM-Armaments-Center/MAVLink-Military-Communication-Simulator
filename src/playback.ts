@@ -21,16 +21,19 @@ export const pace = {
 
 export type Playback = ReturnType<typeof playback>;
 
-/** Plays `steps` through `show`; `go(i)` shows step i and, unless paused, plays on from there. */
-export function playback(steps: { holdMs: number }[], show: (i: number) => void) {
+/** Plays `steps` through `show`; `go(i)` shows step i and, unless paused, plays on from there. `timed` gets each hold's time, or none when nothing plays on. */
+export function playback(steps: { holdMs: number }[], show: (i: number) => void, timed?: (ms?: number) => void) {
   let index = -1;
   let paused = true; // a playback waits for Play, or for `paused = false`
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const stop = () => clearTimeout(timer);
+  const stop = () => { clearTimeout(timer); timed?.(); };
   const hold = () => {
     stop();
-    if (!paused && !held && index >= 0 && index < steps.length - 1) timer = setTimeout(() => go(index + 1), steps[index].holdMs / pace.speed);
+    if (paused || held || index < 0 || index >= steps.length - 1) return;
+    const ms = steps[index].holdMs / pace.speed;
+    timer = setTimeout(() => go(index + 1), ms);
+    timed?.(ms);
   };
   const go = (i: number) => {
     index = Math.max(0, Math.min(steps.length - 1, i));

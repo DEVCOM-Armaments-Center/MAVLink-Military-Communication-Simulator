@@ -24,7 +24,7 @@ import { learn } from './learn.ts';
 import { type Step, causeTag, lessonSteps } from './lesson.ts';
 import { playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
-import { showBubble } from './bubble.ts';
+import { showBubble, timeBubble } from './bubble.ts';
 import { tour } from './tour.ts';
 
 declare const __COMMIT__: string;
@@ -201,7 +201,7 @@ function start(s: Scenario, at = 0) {
   steps.setProblems(blockers);
   showRouter();
   runSteps = lessonSteps(result).steps;
-  player = playback(runSteps, show);
+  player = playback(runSteps, show, (ms) => timeBubble($('diagram'), ms));
   playhead = at; // the detail area starts on the Scenario, not on a message
   renderRequirements();
   // The first step, paused; a replay from `at` shows the last step before it, as it was on show.

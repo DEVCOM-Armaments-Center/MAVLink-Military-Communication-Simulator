@@ -7,6 +7,24 @@ import { row, rowText } from './view.ts';
 /** The simulated time since the last step, as the Bubble shows it. */
 export const sinceLast = (ms: number) => (ms < 1000 ? `+${Math.round(ms)} ms` : `+${(ms / 1000).toFixed(1)} s`);
 
+/** The hold on show: the next step comes `ms` after `start`. */
+let hold: { box: HTMLElement; start: number; ms: number } | undefined;
+
+/** Starts the Bubble's timer circle in `box`: the next step comes in `ms`. No `ms` (paused, held or last step) hides it. */
+export function timeBubble(box: HTMLElement, ms?: number) {
+  hold = ms ? { box, start: performance.now(), ms } : undefined;
+  spin(box);
+}
+
+/** Runs the timer circle of the Bubble in `box` from the hold on show, also after the Bubble is drawn again. */
+function spin(box: HTMLElement) {
+  const ring = box.querySelector<SVGCircleElement>('.bubble .timer circle:last-child');
+  if (!ring) return;
+  ring.ownerSVGElement!.style.visibility = hold?.box === box ? '' : 'hidden';
+  ring.getAnimations().forEach((a) => a.cancel());
+  if (hold?.box === box) ring.animate([{ strokeDashoffset: 0 }, { strokeDashoffset: 1 }], { duration: hold.ms, fill: 'forwards' }).currentTime = performance.now() - hold.start;
+}
+
 /** What the Bubble names: the row's message, a MAVLink FTP transfer, or a group of messages. */
 function title(step: Step, { log, transfers }: Pick<Result, 'log' | 'transfers'>) {
   const e = log[step.entries[0]];
@@ -24,13 +42,15 @@ export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'l
   const frame = box.getBoundingClientRect();
   const b = el('div', { className: `bubble${step.brief ? ' brief' : ''}`, role: 'region', ariaLabel: `About ${name}` },
     el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), ...(step.count > 1 && result.log[step.entries[0]].transfer === undefined ? [el('span', { className: 'chip', title: 'How many times the run sent this message, up to this step', textContent: `Sent ${step.count} times${step.entries.length > 1 ? ` (${step.entries.length} here)` : ''}` })] : []),
-      el('span', { className: 'chip', title: 'Simulated time after the previous message', textContent: sinceLast(step.deltaMs) })),
+      el('span', { className: 'chip', title: 'Simulated time after the previous message', textContent: sinceLast(step.deltaMs) }),
+      el('span', { className: 'timer', title: 'Time before the next step', innerHTML: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" pathLength="1"/><circle cx="8" cy="8" r="6" pathLength="1"/></svg>' })),
     ...(tag ? [el('p', { className: 'tag', textContent: tag })] : []),
     ...(step.what ? [el('p', { textContent: step.what })] : []),
     ...(step.why ? [el('p', { className: 'why', textContent: step.why })] : []),
     el('button', { type: 'button', className: 'link', textContent: 'Details', onclick: details }),
   );
   box.append(b);
+  spin(box);
   // Under the row, starting at the arrow, inside the pane; the tip points at the arrow's middle.
   const left = Math.max(8, Math.min(at.left - frame.left, box.clientWidth - b.offsetWidth - 8));
   b.style.left = `${left}px`;

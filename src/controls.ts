@@ -20,6 +20,8 @@ export function playbackControls(player: () => Playback | undefined) {
   speed();
   function update() {
     const p = player();
+    slider.value = String(pace.position); // Learn and Build each have a slider for the one pace
+    speed();
     back.disabled = !p || p.index <= 0;
     // Nothing plays on from the last step, or past a question that waits for its answer.
     next.disabled = toggle.disabled = !p || p.index >= p.last || p.held;
