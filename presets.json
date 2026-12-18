@@ -7,7 +7,7 @@
       "router": {
         "behaviour": "route-by-target"
       },
-      "provenance": "This data does not come from firmware. A router with a MAVLink library generated from military.xml decodes all messages. Thus it routes each message by its target."
+      "provenance": "This data is not from firmware. A router with a MAVLink library generated from military.xml decodes all messages. Thus it routes each message by its target."
     },
     {
       "id": "ardupilot-default",
