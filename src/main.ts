@@ -4,6 +4,7 @@ import { version as SIMULATOR_VERSION } from '../package.json';
 
 declare const __COMMIT__: string;
 import { check } from './checkpoints.ts';
+import { componentKey } from './codec.ts';
 import { type LogEntry, type Result, landedStateAt, routerOf, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
 import type { ManagerBelief } from './client.ts';
@@ -375,7 +376,7 @@ function showRouter() {
   routerSelect.value = preset?.id ?? (r ? 'custom' : '');
 }
 /** The id of the Payload Manager a Client knows by `system/component`, for an operator's action. */
-const managerId = (key: string) => project.payloadManagers.find((m) => `${m.systemId}/${m.componentId}` === key)?.id;
+const managerId = (key: string) => project.payloadManagers.find((m) => componentKey(m.systemId, m.componentId) === key)?.id;
 
 /** The link speed at the playhead. */
 const linkAt = (ms: number) =>

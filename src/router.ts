@@ -2,7 +2,7 @@
 // party on each, and presents no payload. Built with the dialect it routes every message by its
 // target; otherwise it knows only the upstream definitions.
 import { wire } from './release.ts';
-import { parse } from './codec.ts';
+import { componentKey, parse } from './codec.ts';
 import type { RouterDecl } from './project.ts';
 import { type Rule, RULES } from './rules.ts';
 
@@ -18,14 +18,14 @@ export function router(decl: RouterDecl) {
   return {
     /** Where a frame that arrived on `link` goes: the links it is forwarded on, or why it is forwarded on none. */
     forward(frame: number[], link: string, links: string[]): { to: string[]; rule: Rule; lost?: string } {
-      routes.set(`${frame[5]}/${frame[6]}`, link); // MAVLink 2 header: system and component ID
+      routes.set(componentKey(frame[5], frame[6]), link); // MAVLink 2 header: system and component ID
       const others = links.filter((l) => l !== link);
       const id = frame[7] | (frame[8] << 8) | (frame[9] << 16);
       if (decl.behaviour === 'broadcast-undecodable' && !UPSTREAM.has(id)) return { to: others, rule: RULES.routerBroadcast };
       if (decl.behaviour === 'drop-undecodable' && !UPSTREAM.has(id)) return { to: [], rule: RULES.routerDrop, lost: 'Router cannot decode it' };
       const { target_system: system = 0, target_component: component = 0 } = parse(frame);
       if (!system) return { to: others, rule: RULES.routing };
-      const to = others.filter((l) => [...routes].some(([key, at]) => at === l && (key === `${system}/${component}` || (!component && key.startsWith(`${system}/`)))));
+      const to = others.filter((l) => [...routes].some(([key, at]) => at === l && (key === componentKey(system, component) || (!component && key.startsWith(`${system}/`)))));
       return to.length ? { to, rule: RULES.routing } : { to, rule: RULES.routing, lost: `Router has no route to ${system}/${component}` };
     },
   };

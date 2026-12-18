@@ -1,6 +1,7 @@
 // MAVLink FTP over the Connector: a read-only server for a Payload Manager's files, a Client's
 // download of one file, and the grouping of a run's FTP frames into transfers for the log.
 // https://mavlink.io/en/services/ftp.html; transfer profile: PM #retrieving-the-catalogue-and-profiles.
+import { componentKey } from './codec.ts';
 import { BITS_PER_BYTE, type Io, type LogEntry } from './engine.ts';
 import { ROUTER } from './router.ts';
 import { PM, type Rule } from './rules.ts';
@@ -61,7 +62,7 @@ export function ftpServer(me: Peer, files: () => Record<string, Uint8Array>) {
     if (!forMe(m, me)) return false;
     const r = unpack(bytes(m));
     const from = { system: m._header.srcSystem, component: m._header.srcComponent };
-    const peer = `${from.system}/${from.component}`;
+    const peer = componentKey(from.system, from.component);
     const before = last.get(peer);
     if (before?.seq === r.seq) return send(io, from, before.reply, FTP_RULES.transfer), true; // a resend: its reply was lost
     const reply = (fields: Partial<Packet>) => {
@@ -182,7 +183,7 @@ export function transfers(log: LogEntry[], speedAt: (ms: number) => number): Tra
     if (e.name !== 'FILE_TRANSFER_PROTOCOL') continue;
     const p = unpack(hex(e.fields.payload as string));
     // The session's two components, by MAVLink identity: through a Router a frame is logged on both of its hops.
-    const pair = [`${e.frame[5]}/${e.frame[6]}`, `${e.fields.target_system}/${e.fields.target_component}`].sort().join('|');
+    const pair = [componentKey(e.frame[5], e.frame[6]), componentKey(e.fields.target_system, e.fields.target_component)].sort().join('|');
     const onward = e.from === ROUTER;
     if (p.opcode === OP.OpenFileRO && !onward) {
       open.set(pair, out.length);

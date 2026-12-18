@@ -1,7 +1,7 @@
 // Request records: keyed by requester, session and request ID, in one space for every
 // operation, answering repeats from the record. GP #repeated-requests-and-records.
 import { type ManagerClock, TOLERANCE_MS } from './clock.ts';
-import type { Fields } from './codec.ts';
+import { type Fields, componentKey } from './codec.ts';
 
 export interface RequestRecord {
   key: string;
@@ -47,7 +47,7 @@ export function records(clock: ManagerClock) {
     },
     /** Records a request, or returns undefined when the requester's share has no room. */
     add(request: Fields, stop: boolean, nowMs: number): RequestRecord | undefined {
-      const requester = `${request.requester_system_id}/${request.requester_component_id}`;
+      const requester = componentKey(request.requester_system_id, request.requester_component_id);
       const used = [...held.values()].filter((r) => r.key.startsWith(`${requester}/`) && counts(r, nowMs)).length;
       // shortcut: records past their share time stay in one unbounded store per requester, never released early; add GP's store limit when a Scenario fills a store.
       if (used >= SHARE) return undefined;

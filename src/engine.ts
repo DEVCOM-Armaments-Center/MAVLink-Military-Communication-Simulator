@@ -3,7 +3,7 @@
 // renders the result.
 import { catalogueDocument, catalogueReasons, fileBytes, withCatalogues } from './catalogue.ts';
 import { matches } from './checkpoints.ts';
-import { type Fields, display, encode, parse } from './codec.ts';
+import { type Fields, componentKey, display, encode, parse } from './codec.ts';
 import { client } from './client.ts';
 import { systemManager } from './control.ts';
 import { type Transfer, transfers } from './ftp.ts';
@@ -225,7 +225,7 @@ export function run(declared: Project, scenario: Scenario): Result {
     const party = parties.find((p) => p.id === a.client);
     const manager = project.payloadManagers.find((m) => m.id === a.manager);
     // A manager the Project does not have is no manager the Client knows: the action does nothing.
-    at(a.atMs, () => party?.act?.(a, io(party), a.manager === undefined ? undefined : manager ? `${manager.systemId}/${manager.componentId}` : ''));
+    at(a.atMs, () => party?.act?.(a, io(party), a.manager === undefined ? undefined : manager ? componentKey(manager.systemId, manager.componentId) : ''));
   }
   for (const c of scenario.inventoryChanges ?? []) at(c.atMs, () => parties.find((p) => p.id === c.manager)?.change?.(c));
   for (const l of scenario.linkSpeeds ?? []) {

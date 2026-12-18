@@ -127,3 +127,6 @@ function flagNames(bitmask: string, v: number): string {
   const bits = Array.from({ length: 32 }, (_, i) => 2 ** i).filter((bit) => Math.floor(v / bit) % 2);
   return bits.map((bit) => enumName(bitmask, bit) ?? `${bit} (unknown)`).join(' | ');
 }
+
+/** A MAVLink component's key in maps and beliefs: `system/component`. */
+export const componentKey = (system: unknown, component: unknown) => `${system}/${component}`;

@@ -4,7 +4,7 @@ import { type Report, type StateBelief, freshness, observe, observeResource, res
 import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
 import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
 import { type Control, readStatus } from './control.ts';
-import { type Fields, display, endpoint, named, values } from './codec.ts';
+import { type Fields, componentKey, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { EVENTS_TYPE, EVENT_RULES, defined, definesEvent, unpackArgs } from './events.ts';
 import { ftpDownload } from './ftp.ts';
@@ -396,7 +396,7 @@ export function client(decl: ClientDecl): Party {
   const fileKey = (s: Fields) => `${s.manager_epoch}/${s.catalogue_revision}/${s.catalogue_file_crc}/${s.payload_count}/${s.function_count}`;
   const me = { system: decl.systemId, component: decl.componentId };
   const poll = (io: Io, to: any) => {
-    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const key = componentKey(to.srcSystem, to.srcComponent);
     catalogues[key].polls.set(++requestId, io.now);
     io.send('COMMAND_LONG', {
       target_system: to.srcSystem, target_component: to.srcComponent, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
@@ -405,7 +405,7 @@ export function client(decl: ClientDecl): Party {
   };
   /** Downloads the file the latest AVAILABLE status names, validates it against that status, then polls to confirm it. */
   const download = (io: Io, to: any, b: ManagerBelief) => {
-    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const key = componentKey(to.srcSystem, to.srcComponent);
     const c = catalogues[key];
     const s = c.status!;
     c.downloading = fileKey(s);
@@ -443,7 +443,7 @@ export function client(decl: ClientDecl): Party {
   const eventState: Record<string, { uri: string; doc?: any; usable: Map<string, { eventId: string; name: string }>; last?: number }> = {};
   /** Reads the events metadata once, then checks each events-bound profile event against it (PM #validating-documents). */
   const fetchEvents = (io: Io, to: any, b: ManagerBelief) => {
-    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const key = componentKey(to.srcSystem, to.srcComponent);
     const es = eventState[key];
     const c = catalogues[key];
     if (!es || !b.events || c.ftp) return;
@@ -507,7 +507,7 @@ export function client(decl: ClientDecl): Party {
 
   /** Downloads, one at a time over MAVLink FTP, each profile the validated catalogue references, and verifies its digest (PM #capability-profiles). */
   const fetchProfiles = (io: Io, to: any, b: ManagerBelief) => {
-    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const key = componentKey(to.srcSystem, to.srcComponent);
     const c = catalogues[key];
     const got = (b.profiles ??= {});
     const ref = (c.doc?.payloads ?? []).flatMap((p: any) => p.functions.flatMap((f: any) => f.capabilityProfiles ?? []))
@@ -528,7 +528,7 @@ export function client(decl: ClientDecl): Party {
 
   /** Sends an operator's request and follows it: resent after silence, timed out with its outcome unknown. */
   const submit = (io: Io, b: ManagerBelief, id: number, fields: Fields, label: string, fk: string, rule: (typeof RULES)[keyof typeof RULES], cancelMsec?: number) => {
-    sent.set(id, { to: `${fields.target_system}/${fields.target_component}`, fields, heard: io.now, first: io.now, cancelMsec });
+    sent.set(id, { to: componentKey(fields.target_system, fields.target_component), fields, heard: io.now, first: io.now, cancelMsec });
     b.requests[id] = { operation: label, function: fk, stage: 'SENT', result: 'UNKNOWN' };
     io.send('PAYLOAD_OPERATION_REQUEST', fields, rule);
     watch(io, id);
@@ -671,7 +671,7 @@ export function client(decl: ClientDecl): Party {
     },
     receive(m, io) {
       const from = m._header;
-      const key = `${from.srcSystem}/${from.srcComponent}`;
+      const key = componentKey(from.srcSystem, from.srcComponent);
       const known = belief[key];
       heard.set(key, io.now);
       if (m._name === 'COMMAND_LONG' && m.command === mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL && m.target_system === decl.systemId && [0, decl.componentId].includes(m.target_component)) {
