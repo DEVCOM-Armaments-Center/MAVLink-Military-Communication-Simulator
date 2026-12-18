@@ -7,9 +7,9 @@ import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { run } from '../src/engine.ts';
 import { OBLIGATIONS, bulletOf } from '../src/obligations.ts';
+import { manifest } from '../src/release.ts';
 import { implementBullets } from './implement-bullets.mjs';
 
-const manifest = JSON.parse(readFileSync(new URL('../release/mavlink-m-0.0.0-manifest.json', import.meta.url)));
 const page = async (name) => process.env.DIALECT_DOCS
   ? readFileSync(`${process.env.DIALECT_DOCS}/${name}.md`, 'utf8')
   : fetch(`https://raw.githubusercontent.com/Dronecode/mavlink-military/${manifest.commit}/docs/en/services/${name}.md`)

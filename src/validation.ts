@@ -10,12 +10,12 @@ import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.t
 import type { FunctionDecl, PayloadManagerDecl, Presets, Project } from './project.ts';
 import { profilePath } from './profiles.ts';
 import presets from '../presets.json' with { type: 'json' };
-import wire from '../release/mavlink-m-0.0.0-wire.json' with { type: 'json' };
 import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS } from './inhibitions.ts';
 import { RENEW_MS, VALID_MS } from './manager.ts';
 import { GP, MESSAGES, PM, type Rule, RULES } from './rules.ts';
 import { STREAM_RULES } from './streams.ts';
+import { wire } from './release.ts';
 
 // "Can report ARMED / ACTIVE" is not on the wire; lifecycle.ts derives it from the flags and the pattern.
 const DERIVED = 'The simulator’s reading of a point the specification does not settle: whether a function can report ARMED or ACTIVE is not on the wire. Here a function can report ARMED when it advertises ARM or DISARM, and ACTIVE when its activation pattern is CONTINUOUS. Its activations can be stopped while they run when a profile action that activates, or its generic ACTIVATE, is declared cancellable.';

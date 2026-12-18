@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { check } from '../src/checkpoints.ts';
 import { run } from '../src/engine.ts';
-import { MANIFEST_SHA256 } from '../src/release.ts';
+import { MANIFEST_FILE, MANIFEST_SHA256 } from '../src/release.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const folder = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url)).filter((f) => f.endsWith('.json')).sort()
@@ -15,7 +15,7 @@ const errors = [];
 
 // The digest the simulated parties send must be the vendored release's.
 const sums = readFileSync(new URL('../release/SHA256SUMS', import.meta.url), 'utf8');
-if (!sums.includes(`${MANIFEST_SHA256}  mavlink-m-0.0.0-manifest.json`)) errors.push('src/release.ts: MANIFEST_SHA256 is not the manifest digest in release/SHA256SUMS');
+if (!sums.includes(`${MANIFEST_SHA256}  ${MANIFEST_FILE}`)) errors.push('src/release.ts: MANIFEST_SHA256 is not the manifest digest in release/SHA256SUMS');
 
 const ajv = new Ajv({ allErrors: true });
 ajv.addSchema(read('project.schema.json'), 'project');

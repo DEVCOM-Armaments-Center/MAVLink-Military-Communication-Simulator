@@ -7,6 +7,7 @@ import type { FunctionDecl, PayloadDecl, PayloadManagerDecl, Project } from './p
 import { EVENTS_PATH, EVENTS_TYPE, eventIds } from './events.ts';
 import { profileRefs } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
+import { MANIFEST_FILE, RELEASE_VERSION } from './release.ts';
 import { DIGEST, PM, type Rule } from './rules.ts';
 
 
@@ -15,7 +16,7 @@ export const GENERAL_PATH = '/component_metadata/general.json';
 // Uncompressed .json is as valid as .json.xz (PM #retrieving-the-catalogue-and-profiles) and needs no XZ encoder.
 export const CATALOGUE_PATH = '/component_metadata/payloads.json';
 // shortcut: the rehearsal release's manifest has no published URI yet; this is where a GitHub release would serve it.
-const MANIFEST_URI = 'https://github.com/Dronecode/mavlink-military/releases/download/v0.0.0/mavlink-m-0.0.0-manifest.json';
+const MANIFEST_URI = `https://github.com/Dronecode/mavlink-military/releases/download/v${RELEASE_VERSION}/${MANIFEST_FILE}`;
 
 export const CATALOGUE_RULES = {
   needed: {

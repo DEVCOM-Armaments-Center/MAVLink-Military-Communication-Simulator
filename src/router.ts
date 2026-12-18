@@ -1,7 +1,7 @@
 // The Router: the drone as a pass-through node. It forwards frames unchanged between links, one
 // party on each, and presents no payload. Built with the dialect it routes every message by its
 // target; otherwise it knows only the upstream definitions.
-import wire from '../release/mavlink-m-0.0.0-wire.json' with { type: 'json' };
+import { wire } from './release.ts';
 import { parse } from './codec.ts';
 import type { RouterDecl } from './project.ts';
 import { type Rule, RULES } from './rules.ts';

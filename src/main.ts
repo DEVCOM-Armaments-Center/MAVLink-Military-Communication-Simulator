@@ -1,4 +1,5 @@
-import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json';
+import { manifest } from './release.ts';
+const { commit, pins, version } = manifest;
 import { version as SIMULATOR_VERSION } from '../package.json';
 
 declare const __COMMIT__: string;

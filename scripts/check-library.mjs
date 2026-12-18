@@ -8,10 +8,8 @@ import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { manifest, wire } from '../src/release.ts';
 
-const release = (name) => JSON.parse(readFileSync(new URL(`../release/${name}`, import.meta.url)));
-const wire = release('mavlink-m-0.0.0-wire.json');
-const manifest = release('mavlink-m-0.0.0-manifest.json');
 
 // Load the library the way Node would, with the ES-module jspack beside it.
 const file = resolve(process.argv[2] ?? new URL('../mavlink/v2.0.js', import.meta.url).pathname);
