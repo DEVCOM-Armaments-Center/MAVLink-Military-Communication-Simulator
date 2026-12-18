@@ -132,8 +132,7 @@ export const validPair = (stage: string, result: string, answersCancel: boolean)
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
-/** `landedState` gives the vehicle's MAV_LANDED_STATE entry name at a virtual time, or undefined while none is reported. */
-export function client(decl: ClientDecl, landedState: (nowMs: number) => string | undefined = () => undefined): Party {
+export function client(decl: ClientDecl): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
@@ -158,6 +157,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const probes = new Map<string, number>();
   /** Reports of a pending epoch, held aside by `manager/payload/function` until it is adopted. */
   const held = new Map<string, Report>();
+  /** Each vehicle's landed state, by system ID, from the latest EXTENDED_SYS_STATE of that system (MAV_LANDED_STATE entry name). */
+  const landed = new Map<number, string>();
   /** When each manager was last heard from, by `system/component`. */
   const heard = new Map<string, number>();
   /** Managers whose restart the Client has seen since each request was sent: no status will come. */
@@ -609,7 +610,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const inventory = lease === 'held' ? inventories[key]?.[fk] : undefined;
         const measured = recordsOf(`${key}/${fk}/PAYLOAD_MEASUREMENT/`);
         return [fk, {
-          ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
+          ...f, state: { ...state, ...shownWith(state, traits(f), landed.get(Number(key.split('/')[0]))) },
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_INHIBIT') ? { inhibitions: inhibitionsView(recordsOf(`${key}/${fk}/PAYLOAD_INHIBIT/`), measured, inventory, lease === 'held', now) } : {}),
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT') ? { measurements: measurementsView(measured, inventory, now) } : {}),
@@ -670,6 +671,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         // A refused request for control of a component this GCS controls: acknowledged, and shown to the operator, who decides.
         takeoverAsks.set(key, m.param4);
         return io.send('COMMAND_ACK', { command: m.command, result: mavlink20.MAV_RESULT_ACCEPTED, target_system: from.srcSystem, target_component: from.srcComponent }, RULES.takeoverRefused);
+      }
+      if (m._name === 'EXTENDED_SYS_STATE') {
+        const state = Object.keys(mavlink20).find((k) => k.startsWith('MAV_LANDED_STATE_') && mavlink20[k] === m.landed_state);
+        return void (state ? landed.set(from.srcSystem, state) : landed.delete(from.srcSystem));
       }
       if (m._name === 'CONTROL_STATUS') {
         const s = readStatus(m);

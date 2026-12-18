@@ -4,6 +4,7 @@
 // only, never a RAM estimate.
 import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
 import { CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, TOOLING_DATA_BYTES, boundEvents, eventDataBytes, eventIds, eventKey, eventRefusals, eventsMetadata } from './events.ts';
+import { AUTOPILOT } from './control.ts';
 import { FTP_RULES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { PayloadManagerDecl, Project } from './project.ts';
@@ -33,7 +34,8 @@ export function refusals(project: Project): { text: string; rule: Rule; at?: str
   const out: { text: string; rule: Rule; at?: string }[] = [];
   // Payload Managers first, so that a pair of Clients keeps the rule about telling their requests apart.
   const components = [...project.payloadManagers.map((m, i) => ({ ...m, at: `/payloadManagers/${i}`, noun: 'component', rule: VALIDATION_RULES.componentIdentity })),
-    ...(project.operatorControl ? [{ ...project.operatorControl.systemManager, at: '/operatorControl', noun: 'component', rule: VALIDATION_RULES.componentIdentity }] : []), ...project.clients.map((c, i) => ({ ...c, at: `/clients/${i}`, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
+    ...(project.operatorControl ? [{ ...project.operatorControl.systemManager, at: '/operatorControl', noun: 'component', rule: VALIDATION_RULES.componentIdentity }]
+      : project.landedState ? [{ ...AUTOPILOT, systemId: project.payloadManagers[0]?.systemId ?? 1, at: '/landedState', noun: 'component', rule: VALIDATION_RULES.componentIdentity }] : []), ...project.clients.map((c, i) => ({ ...c, at: `/clients/${i}`, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
   components.forEach((c, i) => {
     for (const earlier of components.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
       out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each ${earlier.noun} its own system or component ID.`, rule: earlier.rule, at: c.at });

@@ -39,6 +39,7 @@ export function row(e: LogEntry): Row {
     case 'CURRENT_EVENT_SEQUENCE': return cue(`seq ${f.sequence}`, false);
     case 'REQUEST_EVENT': return cue(f.first_sequence === f.last_sequence ? `seq ${f.first_sequence}` : `seq ${f.first_sequence}–${f.last_sequence}`, false);
     case 'RESPONSE_EVENT_ERROR': return cue(`seq ${f.sequence} unavailable`, true);
+    case 'EXTENDED_SYS_STATE': return cue(['UNDEFINED', 'ON_GROUND', 'IN_AIR', 'TAKEOFF', 'LANDING'][f.landed_state] ?? f.landed_state, false);
     case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);
   }
   if (e.name.startsWith('Connector Fault')) return { name: e.name, cue: f.direction };

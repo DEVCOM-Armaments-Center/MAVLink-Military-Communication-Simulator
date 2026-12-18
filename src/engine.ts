@@ -91,10 +91,7 @@ export const DEFAULT_BPS = 57600;
 /** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
 export const BITS_PER_BYTE = 10;
 
-/**
- * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
- * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
- */
+/** The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), as its autopilot reports it; undefined while none is set. */
 export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
   (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
@@ -113,8 +110,10 @@ export function run(declared: Project, scenario: Scenario): Result {
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
   const parties: Party[] = [
     ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
-    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
-    ...(project.operatorControl ? [systemManager(project.operatorControl)] : []),
+    ...project.clients.map((c) => client(c)),
+    // The autopilot reports the landed state when the run sets one, and is the system manager under operator control.
+    ...(project.operatorControl || landedStateAt(project, scenario, Infinity) ? [systemManager(project.operatorControl, project.payloadManagers[0]?.systemId ?? 1,
+      landedStateAt(project, scenario, Infinity) ? { at: (ms) => landedStateAt(project, scenario, ms), changesMs: (scenario.landedStates ?? []).map((l) => l.atMs) } : undefined)] : []),
   ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];

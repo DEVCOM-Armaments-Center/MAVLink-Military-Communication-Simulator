@@ -24,7 +24,7 @@
     "router": { "$ref": "#/$defs/router", "description": "Present: the drone stands between the Clients and the Payload Managers as a Router. Absent: the Clients are on the Connector themselves." },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
     "scenarios": { "type": "array", "description": "Your own Scenarios, run against this Project: operator decisions, Connector Faults and Device Behaviours at virtual times. Scripted with blocks or here.", "items": { "$ref": "#/$defs/scenario" } },
-    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." },
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. The autopilot (the system manager under operator control, else an autopilot at component 1 of the vehicle's system) reports it in EXTENDED_SYS_STATE, from which each Client reads it." },
     "operatorControl": { "$ref": "#/$defs/operatorControl" }
   },
   "$defs": {

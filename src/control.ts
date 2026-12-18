@@ -30,19 +30,35 @@ export function readStatus(m: any): { systemManager: boolean; control: Control }
   };
 }
 
-/** The vehicle's system manager, such as its autopilot: it publishes the controlling GCS of the whole system. */
-export function systemManager(decl: OperatorControlDecl): Party {
-  const s = decl.systemManager;
-  const control: Control = { main: decl.gcsMain, secondary: decl.gcsSecondary ?? [], takeover: decl.takeoverAllowed ?? true };
+/** The autopilot that reports the landed state when the vehicle has no operator control: a component of the vehicle's system. */
+export const AUTOPILOT = { id: 'autopilot', name: 'Autopilot', componentId: 1 };
+/** EXTENDED_SYS_STATE period: the simulator's choice; it is also sent at once on each change. */
+export const LANDED_STATE_MS = 1000;
+
+/**
+ * The vehicle's autopilot: its system manager when `decl` is set, which publishes the controlling GCS of the whole system,
+ * and, when `landed` is set, the source of the vehicle's landed state in EXTENDED_SYS_STATE.
+ * `landed.at` gives the MAV_LANDED_STATE entry name at a time; `changesMs` are the times it changes.
+ */
+export function systemManager(decl: OperatorControlDecl | undefined, systemId: number, landed?: { at(ms: number): string | undefined; changesMs: number[] }): Party {
+  const s = decl?.systemManager ?? { ...AUTOPILOT, systemId };
+  const control: Control | undefined = decl && { main: decl.gcsMain, secondary: decl.gcsSecondary ?? [], takeover: decl.takeoverAllowed ?? true };
   return {
     id: s.id, name: s.name, role: 'System Manager', tx: endpoint(s.systemId, s.componentId),
     // It sends no HEARTBEAT, so the Clients do not try to discover payloads on it.
     start(io) {
-      const stream = () => {
-        io.send('CONTROL_STATUS', statusFields(control, true), RULES.systemControl);
-        io.after(CONTROL_STATUS_MS, stream);
+      const every = (ms: number, send: () => void) => {
+        const loop = () => { send(); io.after(ms, loop); };
+        io.after(STARTUP_MS, loop);
       };
-      io.after(STARTUP_MS, stream);
+      if (control) every(CONTROL_STATUS_MS, () => io.send('CONTROL_STATUS', statusFields(control, true), RULES.systemControl));
+      if (!landed) return;
+      const report = () => {
+        const state = landed.at(io.now);
+        if (state) io.send('EXTENDED_SYS_STATE', { vtol_state: mavlink20.MAV_VTOL_STATE_UNDEFINED, landed_state: mavlink20[state] }, RULES.landedState);
+      };
+      every(LANDED_STATE_MS, report);
+      for (const t of landed.changesMs) if (t >= STARTUP_MS) io.after(t, report);
     },
     receive() {},
   };

@@ -78,6 +78,11 @@ export const RULES = {
     text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
     reading: 'The simulator’s reading: the specification lets a Client without a usable time basis stamp only a stop, and shows no other request from it. The simulated Client sends the operator’s request anyway, on the UNKNOWN basis, so that the rejection can be seen.',
   },
+  landedState: {
+    text: 'The autopilot reports the vehicle’s landed state in EXTENDED_SYS_STATE. A Client shows a protective function from it: needing attention while airborne or while the landed state is unknown, unless a current report shows it protecting, and as a caution on the ground while it is armed or COMPLETED.',
+    href: `${GP}#recovery-parachute-through-two-flights`,
+    reading: 'The simulator’s choice: the autopilot sends EXTENDED_SYS_STATE once a second and at once on each change.',
+  },
   systemControl: { text: 'The vehicle’s system manager publishes its controlling GCS in CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER. A Payload Manager applies operator control once it arrives, and keeps the latest one until a newer one replaces it.', href: `${GP}#operator-control` },
   notInControl: { text: 'At step 5, a request from another system that the operator control protocol does not let control the Payload Manager is rejected NOT_IN_CONTROL. Components of its own system, stops, cancels and property reads are never rejected for control.', href: `${GP}#operator-control` },
   requestControl: {

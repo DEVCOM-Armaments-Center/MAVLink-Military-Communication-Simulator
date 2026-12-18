@@ -16,7 +16,7 @@ export interface Project {
   scenarios?: Scenario[];
   /**
    * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
-   * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
+   * The autopilot party reports it in EXTENDED_SYS_STATE, and each Client reads it from there.
    */
   landedState?: string;
   /** Present: the vehicle uses the operator control protocol of development.xml, and its system manager publishes CONTROL_STATUS. */
