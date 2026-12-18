@@ -109,6 +109,7 @@ export function renderDiagram(box: HTMLElement, { shown, result, selected, expan
     const [a, b] = [members[0], members.at(-1)!];
     const [left, right] = [xs[a] - cell / 2 + 4, xs[b] + cell / 2 - 4];
     const label = key === 'Clients' ? (a === b ? 'Client' : 'Clients') : key === 'Vehicle' ? 'Vehicle' : 'Payload side';
+    if (a === b && result.parties[a].name === label) continue; // the lane's own name already says it
     head.append(
       svg('text', { x: (left + right) / 2, y: LINE - 3, 'text-anchor': 'middle', class: 'side' }, fit(label, right - left, small)),
       svg('line', { x1: left, y1: LINE + 1, x2: right, y2: LINE + 1, class: 'side' }),
