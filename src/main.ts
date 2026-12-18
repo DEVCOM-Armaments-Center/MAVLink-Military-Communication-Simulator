@@ -20,6 +20,7 @@ import { forget, projectFiles } from './files.ts';
 import { plain, stepOf } from './problems.ts';
 import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
+import { canonical } from './profiles.ts';
 
 declare const __COMMIT__: string;
 const { commit, pins, version } = manifest;
@@ -77,7 +78,12 @@ const STORE = 'payload-connector-sim:project';
 
 const steps = stepsEditor({
   project: () => project,
-  edited: (p) => { project = p; steps.renderForm(); load(); },
+  edited: (p) => {
+    if (canonical(p) === canonical(project)) return; // a block moved, nothing changed: keep the run
+    project = p;
+    steps.renderForm();
+    load();
+  },
   formEdited: () => load(),
   showRule: (key, title, rule) => pin(key, () => [el('h3', { textContent: title }), ...ruleBlock(rule)]),
 });
@@ -90,7 +96,7 @@ const files = projectFiles({ project: () => project, open: (p) => open(p), openE
 /** Opens a Project in the editor and the simulator, from the start of its first Scenario. */
 function open(p: Project, quiet = false) {
   project = p;
-  opened = JSON.stringify(p);
+  opened = canonical(p);
   scenario = undefined;
   expanded.clear();
   if (!quiet) forget();
@@ -104,14 +110,15 @@ function refresh() {
   load();
 }
 
+// Compared by canonical JSON: the blocks write a Project's keys in another order than its file.
 /** True when the Project differs from the one last opened. */
-const changed = () => JSON.stringify(project) !== opened;
+const changed = () => canonical(project) !== opened;
 
 /** After every change: keep the Project, check it, and replay it. */
 function load() {
   localStorage.setItem(STORE, JSON.stringify(project));
-  const json = JSON.stringify(project);
-  example = [...examples].find(([, p]) => JSON.stringify(p) === json)?.[0] ?? '';
+  const json = canonical(project);
+  example = [...examples].find(([, p]) => canonical(p) === json)?.[0] ?? '';
   exampleSelect.value = example;
   const errors = schemaErrors(project);
   if (errors.length) {
