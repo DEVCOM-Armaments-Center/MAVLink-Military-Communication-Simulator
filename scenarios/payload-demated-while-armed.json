@@ -1,7 +1,16 @@
 {
   "name": "Payload Demated While Armed",
-  "description": "This is the simulator's own Scenario. The Payload Manager is on the payload side of the Connector, as the connector specification requires. For this reason, a removal of the payload also removes the Payload Manager. The beam is armed. Then the payload is demated. HEARTBEAT and the renewals stop, and no message reaches the Payload Manager. The Client still shows ARMED and marks it as not current. It tells its operator that it receives no messages, and it offers DISARM. The operator sends the DISARM, and it is lost. The payload is mated again. The Payload Manager starts with a new manager_epoch and a new instance epoch. The beam is in its initial state, DISARMED. The Client adopts the new instance, and a newer report replaces the ARMED state.",
-  "example": "laser-pointer",
+  "description": "This is the simulator's own Scenario. The Payload Manager is on the payload side of the Connector, as the connector specification requires. For this reason, a removal of the payload also removes the Payload Manager. The light is armed. Then the payload is demated. HEARTBEAT and the renewals stop, and no message reaches the Payload Manager. The Client still shows ARMED and marks it as not current. It tells its operator that it receives no messages, and it offers DISARM. The operator sends the DISARM, and it is lost. The payload is mated again. The Payload Manager starts with a new manager_epoch and a new instance epoch. The light is in its initial state, DISARMED. The Client adopts the new instance, and a newer report replaces the ARMED state.",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 20000,
   "actions": [
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
@@ -18,7 +27,7 @@
     { "label": "The Client keeps ARMED in view, not current, and offers DISARM, since nothing comes back", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "keptInView": { "activationState": "ARMED", "freshness": "stale" } } } }, "noReturnPath": { "offers": [{ "function": "1/1", "operation": "DISARM" }] } } } } },
     { "label": "The payload is mated again", "message": { "name": "Payload and its Payload Manager mated", "from": "manager" } },
     { "label": "It powers on with a new manager_epoch", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "manager_epoch": "2" } } },
-    { "label": "The beam starts DISARMED under a new instance epoch", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
+    { "label": "The light starts DISARMED under a new instance epoch", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "function_id": 1, "instance_epoch": "2", "activation_state": "PAYLOAD_ACTIVATION_STATE_DISARMED" } } },
     { "label": "The Client adopts instance 2: a newer report replaces the ARMED view", "belief": { "client": "gcs", "expect": { "1/25": { "managerEpoch": "2", "functions": { "1/1": { "instanceEpoch": "2", "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
     { "label": "The DISARM sent while demated ends with its outcome unknown", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "operation": "DISARM", "stage": "TIMED_OUT" } } } } } }
   ],

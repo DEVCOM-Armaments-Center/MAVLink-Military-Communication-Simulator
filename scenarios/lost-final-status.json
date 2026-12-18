@@ -1,8 +1,17 @@
 {
   "name": "Lost Final Status",
-  "description": "The beam arms, but the Connector drops its final status. The Client receives no message for 2.5 s. Then it resends the identical request under the same key. The Payload Manager replays COMPLETED with SUCCESS from its record and does not contact the Device again. The specification shows a gripper's profile action with an output, session 9 and request 150. A Runtime-only Payload Manager has only generic operations, so this run uses the beam's ARM.",
+  "description": "The light arms, but the Connector drops its final status. The Client receives no message for 2.5 s. Then it resends the identical request under the same key. The Payload Manager replays COMPLETED with SUCCESS from its record and does not contact the Device again. The specification shows a gripper's profile action with an output, session 9 and request 150. A Runtime-only Payload Manager has only generic operations, so this run uses the light's ARM.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#lost-final-status",
-  "example": "laser-pointer",
+  "example": "flashlight",
+  "situation": {
+    "payloadManagers": [
+      { "id": "manager", "payloads": [
+        { "payloadId": 1, "functions": [
+          { "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
+        ] }
+      ] }
+    ]
+  },
   "untilMs": 6000,
   "actions": [{ "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 }],
   "faults": [
