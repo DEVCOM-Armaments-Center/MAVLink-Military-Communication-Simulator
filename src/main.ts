@@ -23,6 +23,7 @@ import { canonical } from './profiles.ts';
 import { learn } from './learn.ts';
 import { type Step, lessonSteps } from './lesson.ts';
 import { playback } from './playback.ts';
+import { playbackControls } from './controls.ts';
 import { showBubble } from './bubble.ts';
 import { row, rowText } from './view.ts';
 
@@ -49,7 +50,6 @@ const FIRST_EXAMPLE = 'flashlight';
 
 const exampleSelect = $('example') as HTMLSelectElement;
 const scenarioSelect = $('scenario') as HTMLSelectElement;
-const paceSelect = $('pace') as HTMLSelectElement;
 const linkSelect = $('link') as HTMLSelectElement;
 const landedSelect = $('landed') as HTMLSelectElement;
 exampleSelect.append(el('option', { value: '', textContent: 'None: your own Project' }));
@@ -71,10 +71,13 @@ let blockers: Blocker[] = [];
 let checks: ReturnType<typeof check> = [];
 let playhead = 0; // virtual ms of the newest message on show
 let selected = -1;
-let playing = false;
 /** The run as steps, one message (or MAVLink FTP transfer) each, with rule-text Bubbles: the same playback as Learn. */
 let runSteps: Step[] = [];
 let player = playback([], () => {});
+player.paused = true; // Build waits for Play
+/** Back, Pause or Play, Next, the step count and the pace, as in Learn; in the top bar. */
+const controls = playbackControls(() => player);
+$('run-controls').replaceWith(controls.node);
 /** How many messages of the log are on show. */
 let upto = 0;
 /** An item other than a message shown in the detail area; `live` ones are rebuilt as the run plays. */
@@ -142,6 +145,7 @@ function load() {
     setPlaying(false);
     runSteps = [];
     player = playback([], () => {});
+    setPlaying(false);
     upto = 0;
     checks = [];
     playhead = 0;
@@ -162,7 +166,7 @@ function load() {
   linkedScenario = undefined;
   const kept = linked >= 0 ? linked : Math.max(0, options.findIndex((s) => s.name === scenario?.name));
   scenarioSelect.value = String(kept);
-  const was = playing;
+  const was = !player.paused;
   start(options[kept]);
   setPlaying(was); // an edit while the run plays: the new run plays from its start
   address();
@@ -180,6 +184,7 @@ function start(s: Scenario, at = 0) {
   setPlaying(false);
   runSteps = [];
   player = playback([], () => {});
+  setPlaying(false);
   upto = 0;
   try {
     result = run(project, scenario);
@@ -194,8 +199,8 @@ function start(s: Scenario, at = 0) {
   steps.setProblems(blockers);
   showRouter();
   runSteps = lessonSteps({ title: '', scenario: '', messages: [] }, result).steps;
-  // Slow holds each step twice as long; read at each step, so a change of pace applies at once.
-  player = playback(runSteps.map((s) => ({ get holdMs() { return s.holdMs * +paceSelect.value; } })), show);
+  player = playback(runSteps, show);
+  setPlaying(false);
   upto = 0;
   playhead = at;
   selected = -1; // the detail area starts on the Scenario, not on a message
@@ -203,27 +208,22 @@ function start(s: Scenario, at = 0) {
   shownDetail = '';
   queued = null;
   renderRequirements();
-  // A replay from `at`: show the last step before it, as it was on show.
+  // The first step, paused; a replay from `at` shows the last step before it, as it was on show.
   const back = runSteps.filter((s) => result.log[s.entries.at(-1)!].receivedMs <= at).length - 1; // steps are in time order
-  if (at > 0 && back >= 0) goTo(back);
+  if (runSteps.length) player.go(Math.max(0, back));
   else render();
 }
 
 /** Shows step `i` of the run: its messages, its row selected, its Bubble. */
 function show(i: number) {
   const s = runSteps[i];
+  if (!s) return;
   upto = s.entries.at(-1)! + 1;
   playhead = result.log[upto - 1].receivedMs;
   selected = s.entries[0];
   pinned = null;
-  if (i === runSteps.length - 1) setPlaying(false);
+  controls.update();
   render();
-}
-
-/** Goes to step `i`; it plays on from there only while the run plays. */
-function goTo(i: number) {
-  player.go(Math.max(0, Math.min(runSteps.length - 1, i)));
-  if (!playing) player.stop();
 }
 
 /** The step that shows log entry `i`. */
@@ -286,7 +286,7 @@ function exportCatalogue(id: string, json: string) {
 function replay(change: (s: Scenario, atMs: number) => Partial<Scenario>, what: string) {
   if (!scenario) return;
   const atMs = Math.round(playhead);
-  const wasPlaying = playing;
+  const wasPlaying = !player.paused;
   const keep = pinned;
   const shownBefore = visible();
   start({
@@ -384,13 +384,10 @@ const linkAt = (ms: number) =>
 
 const visible = () => upto;
 
-/** Plays the run step by step from the step after the one on show, or from the start at the end; or pauses it. */
+/** Plays the run on from the step on show, or pauses it with the Bubble open. */
 function setPlaying(on: boolean) {
-  playing = on && runSteps.length > 0;
-  $('play').textContent = playing ? 'Pause' : 'Play';
-  if (!playing) return player.stop(); // the Bubble on show stays open
-  const i = player.index;
-  player.go(i < 0 || i >= runSteps.length - 1 ? 0 : i + 1);
+  player.paused = !on;
+  controls.update();
 }
 
 const beliefs = beliefsView({
@@ -398,7 +395,7 @@ const beliefs = beliefsView({
   result: () => result,
   operate,
   item,
-  queued: () => (queued && !playing && visible() === queued[0] ? queued[1] : null),
+  queued: () => (queued && player.paused && visible() === queued[0] ? queued[1] : null),
 });
 
 /** Before any message is selected: what this run shows and what to do first. */
@@ -425,8 +422,6 @@ function emptyDiagram(): (string | Node)[] {
 /** The parts of the page that follow the playhead between messages. */
 function renderClock() {
   if (scenario) linkSelect.value = String(linkAt(playhead));
-  $('time').textContent = `${player.index + 1}/${runSteps.length} · ${(playhead / 1000).toFixed(3)} s`;
-  $('time').title = `Step ${player.index + 1} of ${runSteps.length}, at ${(playhead / 1000).toFixed(3)} s of simulated time`;
   if (scenario) landedSelect.value = landedStateAt(project, scenario, playhead) ?? 'MAV_LANDED_STATE_UNDEFINED';
   const down = linkDown(playhead);
   $('link-state').textContent = down;
@@ -435,7 +430,7 @@ function renderClock() {
 
 function render() {
   const blocked = blockers.length > 0;
-  for (const id of ['play', 'run-back', 'run-next', 'apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
+  for (const id of ['apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
   renderClock();
   const shown = result.log.slice(0, visible());
   const name = (id: string) => partyName(result, id);
@@ -443,7 +438,7 @@ function render() {
     shown, result, selected: pinned ? -1 : selected, expanded, empty: emptyDiagram(),
     choose(i, group) {
       if (group !== undefined) expanded.has(group) ? expanded.delete(group) : expanded.add(group);
-      goTo(stepOfEntry(i)); // an earlier arrow: its Bubble again, and on from there
+      player.go(stepOfEntry(i)); // an earlier arrow: its Bubble again, and on from there
       selected = i;
       render();
     },
@@ -460,7 +455,7 @@ function render() {
     const text = `${passed ? '✓ ' : c.met ? '… ' : '✗ '}${c.label}`;
     const li = el('li', { className: passed ? 'met' : c.met ? 'pending' : 'missed' });
     li.append(passed ? el('button', { type: 'button', className: 'link', textContent: text, onclick: () => {
-      goTo(stepOfEntry(c.at!));
+      player.go(stepOfEntry(c.at!));
       selected = c.at!;
       render();
       $('diagram').querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' });
@@ -553,9 +548,6 @@ try {
     if (mayReplace('An empty Project')) open({ version: 2, name: 'My Project', payloadManagers: [], clients: [], connector: { kind: 'direct' } });
   };
   steps.setStep(1);
-  $('play').onclick = () => setPlaying(!playing);
-  $('run-back').onclick = () => goTo(player.index - 1);
-  $('run-next').onclick = () => goTo(player.index + 1);
   scenarioSelect.title = 'Built-in Scenarios replay the sequences of the specification.';
   // A link's Project first, then the one kept from the last visit, then the first Example.
   await files.openLinked();

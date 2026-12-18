@@ -173,7 +173,7 @@
       .reading { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: var(--s2) var(--s3); border-radius: var(--radius); font-size: var(--small); }
 
       #checkpoints { list-style: none; padding: 0; margin: 0; font-size: var(--small); }
-      #checkpoints li { padding: 2px 0; }
+      #checkpoints li { padding: 2px 0; overflow-wrap: anywhere; }
       #checkpoints .met, #checkpoints .met button { color: var(--good); }
       #checkpoints .missed { color: var(--bad); }
       #checkpoints .pending { color: var(--muted); }
@@ -259,13 +259,7 @@
     <div class="toolbar">
       <label>Example <select id="example"></select></label>
       <label>Scenario <select id="scenario"></select></label>
-      <div id="run-controls" class="group" role="group" aria-label="Run">
-        <button id="play" class="primary" type="button">Play</button>
-        <button id="run-back" type="button">Back</button>
-        <button id="run-next" type="button">Next</button>
-        <label>Pace <select id="pace"><option value="1">Normal</option><option value="2">Slow</option></select></label>
-        <span id="time"></span>
-      </div>
+      <span id="run-controls"></span>
       <div class="menus">
         <details class="menu">
           <summary>Faults</summary>

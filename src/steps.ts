@@ -122,8 +122,7 @@ export function stepsEditor(ctx: StepsContext) {
   $('step-back').onclick = () => setStep(stepNo - 1, true);
   $('step-next').onclick = () => {
     if (stepNo < 4) return setStep(stepNo + 1, true);
-    $('play').scrollIntoView({ block: 'center' });
-    $('play').focus({ focusVisible: true } as FocusOptions); // a ring, though the visitor clicked
+    document.querySelector<HTMLElement>('#build .playback .toggle')!.focus({ focusVisible: true } as FocusOptions); // a ring, though the visitor clicked
   };
   ($('advanced') as HTMLDetailsElement).ontoggle = () => renderForm();
 
