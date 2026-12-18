@@ -2,7 +2,7 @@
 
 A browser simulator of the MAVLink-M generic payload protocol across a drone-to-payload connector. It shows each MAVLink message that goes between a Client and a Payload Manager, frame by frame, with the rule that causes it.
 
-Use it to see how the protocol works and what each side must implement. It is not a library to build on.
+Use it to see how the protocol works and the requirements for each side. It is not a software library.
 
 ## Use the simulator
 
@@ -12,7 +12,7 @@ The site opens on **Learn**, which plays Lesson 1. Each message stops for a shor
 2. Push **Play**, or push **Next** for one message at a time. As in Learn, a Bubble on each arrow tells what the message is, from its rule.
 3. Select a message to see its fields, its bytes and its rule.
 4. Change the Project with the blocks, in four steps: Payload Manager, Payloads, Clients, Run.
-5. Use the top bar to add Connector Faults during a run, set the Router, link speed and landed state, and share or export the Project. The **Requirements** tab beside the diagram lists what each side must implement.
+5. Use the top bar to add Connector Faults during a run, set the Router, link speed and landed state, and share or export the Project. The **Requirements** tab beside the diagram lists the requirements for each side.
 
 The **About** page gives the compatibility statement, the firmware presets and what is out of scope. [GLOSSARY.md](GLOSSARY.md) defines the terms.
 
