@@ -15,6 +15,7 @@ import { projectForm } from './editor.ts';
 import type { Selection } from './block-editor.ts';
 import { profileKey } from './profiles.ts';
 import { type Row, row, rowText } from './view.ts';
+import { ordered } from './example-order.ts';
 import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
 import schema from '../project.schema.json';
 
@@ -40,7 +41,7 @@ $('release').textContent =
 // Examples and built-in Scenarios are data files, listed at build time.
 const byName = <T>(files: Record<string, { default: T }>) =>
   new Map(Object.entries(files).map(([path, m]) => [path.split('/').pop()!.slice(0, -5), m.default]));
-const examples = byName(import.meta.glob<{ default: Project }>('../examples/*.json', { eager: true }));
+const examples = ordered(byName(import.meta.glob<{ default: Project }>('../examples/*.json', { eager: true })));
 const scenarios = [...byName(import.meta.glob<{ default: Scenario & { example: string } }>('../scenarios/*.json', { eager: true })).values()];
 const FREE_RUN: Scenario = { name: 'Free run (30 s)', untilMs: 30000 };
 

@@ -1,0 +1,18 @@
+{
+  "name": "Concurrent Grips",
+  "description": "The specification's Concurrent Grips: two Clients ask for different grip forces at once. The force travels in each request, so there is no shared setting to race on. A's accepted grip counts as ACTIVATING from its acceptance, so the Payload Manager refuses B's grip with WRONG_STATE, and B's force is never applied to A's grip. The request IDs are each Client's own, not the diagram's.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#concurrent-grips",
+  "example": "gripper-two-clients",
+  "untilMs": 9000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 5200, "client": "station-b", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 60 } } }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager passes A's grip at 80 N to the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":80}", "from": "manager" } },
+    { "label": "Client B asks for 60 N", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "station-b", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "input": "{\"grip_force_n\":60}" } } },
+    { "label": "Payload Manager refuses B's grip with WRONG_STATE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "station-b", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_WRONG_STATE" } } },
+    { "label": "B's force never reaches the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":60}", "from": "manager", "absent": true } },
+    { "label": "A's grip completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

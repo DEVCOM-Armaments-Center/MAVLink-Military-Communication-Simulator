@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Light Bar",
-  "description": "A Runtime-only Payload Manager presenting payload 10, a light bar with two lamps that are switched on and off independently. Its two functions show how stream rules over one payload overlap.",
+  "description": "A Runtime-only Payload Manager presenting payload 10, a light bar with two lamps that are switched on and off independently. Its two functions show how stream rules over one payload overlap. A real illuminator binds the MAVLink Illuminator Protocol; here each lamp is switched with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

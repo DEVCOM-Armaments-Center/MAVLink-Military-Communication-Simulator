@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Flashlight",
-  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off.",
+  "description": "A Runtime-only Payload Manager presenting one light that is switched on and off. A real illuminator binds the MAVLink Illuminator Protocol (MAV_CMD_DO_ILLUMINATOR_CONFIGURE, ILLUMINATOR_STATUS); here the light is switched with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager",

@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Two Payload Managers behind a Router",
-  "description": "The specification's Several Payload Managers and Several Payloads: two ground stations reach Payload Managers 1/1 and 1/191 through the drone, a Router that cannot decode the dialect and forwards what it cannot decode on every link. Each manager owns its own payload 10.",
+  "description": "The specification's Several Payload Managers and Several Payloads: two ground stations reach Payload Managers 1/1 and 1/191 through the drone, a Router that cannot decode the dialect and forwards what it cannot decode on every link. Each manager owns its own payload 10. A real illuminator binds the MAVLink Illuminator Protocol; here each light is switched with the generic ACTIVATE and DEACTIVATE.",
   "payloadManagers": [
     {
       "id": "manager-a",

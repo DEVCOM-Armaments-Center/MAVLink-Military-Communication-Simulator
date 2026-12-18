@@ -1,0 +1,19 @@
+{
+  "name": "Cancelling a Generic Self-Test",
+  "description": "The specification's Cancelling a Generic Self-Test: the recorder's catalogue entry declares its self-test cancellable in genericOperations, with a cancelResponseMsec of 500. The Client cancels the running self-test; the Device aborts it, and the Payload Manager reports CANCELLING, then CANCELLED, each with the cancel's time. The request ID is the Client's own.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancelling-a-generic-self-test",
+  "example": "survey-recorder",
+  "untilMs": 9000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 12, "functionId": 2 },
+    { "atMs": 5500, "client": "gcs", "cancel": 3 }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager reports the self-test EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "Client cancels it", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3 } } },
+    { "label": "Payload Manager asks the Device to stop", "message": { "name": "Device interface: stop", "from": "manager" } },
+    { "label": "Payload Manager reports CANCELLING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLING" } } },
+    { "label": "Payload Manager reports CANCELLED, CANCELLED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_CANCELLED" } } },
+    { "label": "Client applies both", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "CANCELLED", "result": "CANCELLED", "cancel": "CANCELLED" } } } } } }
+  ]
+}

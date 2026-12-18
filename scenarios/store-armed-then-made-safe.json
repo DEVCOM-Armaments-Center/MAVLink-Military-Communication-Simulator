@@ -1,0 +1,18 @@
+{
+  "name": "Store Armed, Then Made Safe",
+  "description": "The operator arms the store through its ESAD with the generic ARM, then makes it safe with the generic DISARM. The DISARM is a stop: the function is not PROTECTIVE, so it is never refused for the function's condition. A real ESAD takes both through ESAD_ARMING, which is out of scope here.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stops",
+  "example": "esad-store",
+  "untilMs": 8000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 50, "functionId": 1 },
+    { "atMs": 4000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 50, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "PAYLOAD_INFO announces the safe-and-arm function", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_type": "PAYLOAD_FUNCTION_TYPE_ELECTRONIC_SAFE_AND_ARM", "activation_pattern": "PAYLOAD_ACTIVATION_PATTERN_SINGLE" } } },
+    { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the store ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "ARMED" } } } } } } },
+    { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the store DISARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "50/1": { "state": { "activationState": "DISARMED" } } } } } } }
+  ]
+}

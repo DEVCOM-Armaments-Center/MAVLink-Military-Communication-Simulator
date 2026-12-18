@@ -1,0 +1,20 @@
+{
+  "name": "Cancel With No Reply",
+  "description": "The specification's Cancel With No Reply: the Client cancels a grip, and the cancel is lost on the uplink. No status answers it within the grip's cancelResponseMsec of 1000 ms plus the Client's allowance for the round trip, so the Client treats the cancel's outcome as unknown and does not assume the gripper stopped. Here the grip takes 20 s, so the run ends before the Device answers it.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancel-with-no-reply",
+  "example": "gripper",
+  "untilMs": 9000,
+  "deviceBehaviours": [
+    { "manager": "manager", "payloadId": 30, "functionId": 1, "actions": [{ "actionId": 1, "durationMs": 20000, "outcome": "succeeds", "progressPct": 40 }] }
+  ],
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 5500, "client": "gcs", "cancel": 3 }
+  ],
+  "faults": [{ "atMs": 5400, "fault": "drop", "direction": "uplink", "message": "PAYLOAD_OPERATION_CANCEL" }],
+  "checkpoints": [
+    { "label": "Payload Manager reports the grip EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "The cancel is lost on the uplink", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3 }, "lost": true } },
+    { "label": "After cancelResponseMsec plus the round trip, the Client holds the cancel's outcome unknown, and the grip still EXECUTING, not stopped", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "EXECUTING", "cancel": "UNKNOWN" } } } } } }
+  ]
+}

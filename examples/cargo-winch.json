@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Cargo winch",
-  "description": "A Catalogue Payload Manager presenting payload 10, a cargo winch. Its motor and its hook release advertise INHIBIT and MEASUREMENT, so the catalogue lists each one's inhibitions, with the operations they prevent, and its measurements. The hook release cannot be armed until a lockout after launch has passed.",
+  "description": "A Catalogue Payload Manager presenting payload 10, a cargo winch. Its motor and its hook release advertise INHIBIT and MEASUREMENT, so the catalogue lists each one's inhibitions, with the operations they prevent, and its measurements. The hook release cannot be armed until a lockout after launch has passed. A real winch binds MAV_CMD_DO_WINCH and reports WINCH_STATUS; a hook release that is an addressable gripper binds MAV_CMD_DO_GRIPPER. Here both are operated with the generic operations.",
   "payloadManagers": [
     {
       "id": "manager",

@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Survey recorder",
-  "description": "A Catalogue Payload Manager presenting payload 12, a survey recorder with the dialect's example recorder profile: start recording takes the channel and a duration of at most 3600 s, and returns the file it records to.",
+  "description": "A Catalogue Payload Manager presenting payload 12, a survey recorder with the dialect's example recorder profile: start recording takes the channel and a duration of at most 3600 s, and returns the file it records to. The recorder is CONTINUOUS, as the dialect advises for a recording session, and advertises DEACTIVATE. MAVLink defines no general recording-control service; Log Transfer or MAVLink FTP retrieves the recordings.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -19,8 +19,8 @@
               "functionId": 2,
               "label": "Recorder",
               "type": "PAYLOAD_FUNCTION_TYPE_DATA_RECORDING",
-              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_INDEFINITE",
-              "capabilityFlags": [],
+              "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS",
+              "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"],
               "profiles": [
                 {
                   "profileSchemaVersion": 1,
@@ -228,7 +228,8 @@
                 "functionId": 2,
                 "descriptorRevision": 1,
                 "label": "Recorder",
-                "description": "Recorder"
+                "description": "Recorder",
+                "genericOperations": { "self-test": { "cancellable": true, "cancelResponseMsec": 500 } }
               }
             ]
           }
@@ -252,6 +253,7 @@
       "manager": "manager",
       "payloadId": 12,
       "functionId": 2,
+      "operations": { "PAYLOAD_OPERATION_RUN_SELF_TEST": { "durationMs": 4000, "outcome": "succeeds", "cancel": [{ "decision": "stops", "decideMs": 200, "stopMs": 300 }] } },
       "actions": [
         {
           "actionId": 1,

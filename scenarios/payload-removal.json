@@ -1,0 +1,15 @@
+{
+  "name": "Payload Removal",
+  "description": "The metadata guide's Payload Removal: payload 13 is detached. The Payload Manager reports each of its functions NOT_PRESENT, then publishes a new catalogue revision without its entries and without the dual-actuator constraint that named them, and the Client fetches it. The revision and counts are the simulator's: payload 13 is this manager's only payload.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#payload-removal",
+  "example": "linear-actuator",
+  "untilMs": 9000,
+  "inventoryChanges": [{ "atMs": 5000, "manager": "manager", "remove": { "payloadId": 13 } }],
+  "checkpoints": [
+    { "label": "Function 1 reported NOT_PRESENT", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 13, "function_id": 1, "availability": "PAYLOAD_AVAILABILITY_NOT_PRESENT" } } },
+    { "label": "Function 2 reported NOT_PRESENT", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "payload_id": 13, "function_id": 2, "availability": "PAYLOAD_AVAILABILITY_NOT_PRESENT" } } },
+    { "label": "PAYLOAD_CATALOGUE_STATUS AVAILABLE, revision 2, no payloads or functions", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 2, "payload_count": 0, "function_count": 0 } } },
+    { "label": "Client fetches the new catalogue over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "gcs" } },
+    { "label": "Client holds revision 2, without payload 13 and the dual-actuator constraint", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 2 } } } } }
+  ]
+}
