@@ -25,6 +25,7 @@ export interface LogEntry {
   sentMs: number;
   receivedMs: number;
   from: string;
+  /** Every party the frame reached, the one it is addressed to first. */
   to: string[];
   name: string;
   /** Decoded as the receiver parsed them, with enum names. */
@@ -127,8 +128,9 @@ export function run(project: Project, scenario: Scenario): Result {
     },
     send(name, fields, rule) {
       const frame = encode(party.tx, name, fields);
-      // A direct Connector: every other party is on the far end.
-      const receivers = parties.filter((p) => p !== party);
+      // A direct Connector is one shared link: every other party receives the frame, whoever it is addressed to.
+      const addressed = (p: Party) => +(p.tx.srcSystem === fields.target_system && p.tx.srcComponent === fields.target_component);
+      const receivers = parties.filter((p) => p !== party).sort((a, b) => addressed(b) - addressed(a));
       const direction = party.role === 'Client' ? 'uplink' : 'downlink';
       const sent = display(parse(frame));
       const hit = armed.find(({ fault: f, left }) => left > 0 && directions(f.direction).includes(direction)
@@ -186,4 +188,3 @@ export function run(project: Project, scenario: Scenario): Result {
     endMs: scenario.untilMs,
   };
 }
-

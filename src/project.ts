@@ -68,6 +68,11 @@ export interface ClientDecl {
   name: string;
   systemId: number;
   componentId: number;
+  /**
+   * `none`: the Client does not support the Payload Manager's definition manifest. It still reads the
+   * frozen fields with its own definitions and may send generic stops (PM #versions). Default `full`.
+   */
+  dialectSupport?: 'full' | 'none';
   /** false: it runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic-only Payload Manager. */
   timesync?: boolean;
 }

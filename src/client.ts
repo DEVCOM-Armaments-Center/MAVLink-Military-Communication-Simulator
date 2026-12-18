@@ -25,19 +25,34 @@ export interface ManagerBelief {
   pendingEpochs?: Record<string, string>;
   /** Set while nothing comes back from the manager, with the stop the operator may choose for each function last reported not safe. */
   noReturnPath?: { silentForMs: number; offers: { function: string; operation: 'DISARM' | 'DEACTIVATE'; instanceEpoch: string; descriptorRevision: number }[] };
+  /** The operator's actions the Client did not send, because without a supported manifest it may send only a generic stop. */
+  withheld?: string[];
 }
 export interface FunctionBelief {
   instanceEpoch: string;
-  descriptorRevision: number;
+  // Without a supported manifest, descriptorRevision, type, category and activationPattern are not read and are
+  // absent, and capabilityFlags holds only the frozen flags.
+  descriptorRevision?: number;
   payloadLabel: string;
   functionLabel: string;
-  type: string;
-  category: string;
-  activationPattern: string;
+  type?: string;
+  category?: string;
+  activationPattern?: string;
   capabilityFlags: string;
   /** PAYLOAD_STATE as the Client shows it, with its freshness (beliefs.ts). */
-  state?: ReturnType<typeof view>;
+  state?: ReturnType<typeof view | typeof frozen>;
 }
+
+// What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
+// these never change between releases (PM #versions).
+const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
+/** The part of a PAYLOAD_STATE view that comes from the frozen fields: activation_state and what makes it current. */
+function frozen(v: ReturnType<typeof view>) {
+  if (!('activationState' in v)) return v;
+  const { activationState, freshness } = v;
+  return { activationState, freshness, ...('keptInView' in v && { keptInView: v.keptInView }) };
+}
+const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern ?? 'UNKNOWN');
 
 /** How long a request stays valid, from its stamp. */
 const VALID_FOR_MS = 5000;
@@ -61,7 +76,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
-  const SESSION = 7; // shortcut: one fixed session per run; restarts and multiple Clients (tickets 08, 11) need fresh ones
+  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
   const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean }>();
@@ -94,6 +109,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       s.heard = io.now;
       watch(io, id);
     });
+  /** The definition manifest digests in this Client's release configuration. */
+  const supported = decl.dialectSupport === 'none' ? [] : [MANIFEST_SHA256];
   /** What the Client knows of each manager's clock, keyed like `belief`. */
   const clocks: Record<string, { basis?: string; probes: number; sent?: { ts1: bigint; ms: number }; estimate?: Estimate }> = {};
   /** One TIMESYNC probe to a manager whose reports use the INSTANCE_MONOTONIC basis, repeated until a newer probe replaces it. */
@@ -112,9 +129,9 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const timeOn = (key: string, basis: unknown, nowMs: number, payloadId: unknown, epoch: unknown): Reading | undefined =>
     basis === 'UNIX_UTC' ? { usec: utcUsec(nowMs), uncertaintyUsec: 0 }
       : basis === 'INSTANCE_MONOTONIC' ? estimated(clocks[key]?.estimate, nowMs, payloadId, epoch) : undefined;
-  const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern);
   const forMe = (m: any) => m.target_system === decl.systemId && m.target_component === decl.componentId;
   const request = (io: Io, to: any, messageId: number, params: number[] = []) => {
+    if (!supported.length) return; // it could interpret no answer, so it only listens to the announcements (RULES.stopOnly's reading)
     const [param2 = 0, param3 = 0, param4 = 0, param5 = 0] = params;
     io.send('COMMAND_LONG', {
       target_system: to.srcSystem, target_component: to.srcComponent, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
@@ -155,7 +172,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const report = held.get(`${key}/${fk}`);
       held.delete(`${key}/${fk}`);
       // A report kept in view outlasts the change; the newest held report of the new instance starts the new view.
-      if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern));
+      if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traits(f));
       delete b.functions[fk];
     }
     request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO, [payloadId]);
@@ -165,7 +182,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const probeEpoch = (io: Io, key: string, from: any, payloadId: number, wait = ROUND_TRIP_MS) => {
     const k = `${key}/${payloadId}`;
     const fk = Object.keys(belief[key].functions).find((f) => f.startsWith(`${payloadId}/`));
-    if (probes.has(k) || !fk) return;
+    // Without a supported manifest it sends only generic stops, so no NONE probe: a current report adopts the epoch instead.
+    if (probes.has(k) || !fk || !supported.length) return;
     const f = belief[key].functions[fk];
     const id = ++requestId;
     const fields = operationFields(io, key, f, id, payloadId, Number(fk.split('/')[1]), 'NONE');
@@ -209,11 +227,12 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     if (silentForMs < SILENCE_MS) return {};
     const offers = Object.entries(b.functions).flatMap(([fk, f]) => {
       const last = states[`${key}/${fk}`]?.latest;
-      const traits = traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern);
+      const t = traits(f);
       // A disarm for a function that can be armed, else a deactivate; never either for a protective function, where it is no stop.
-      const stop = stopOf(canReportArmed(traits) ? 'DISARM' : 'DEACTIVATE', traits);
+      const stop = stopOf(canReportArmed(t) ? 'DISARM' : 'DEACTIVATE', t);
       if (!last || !NOT_SAFE.includes(last.activation_state) || !stop) return [];
-      return [{ function: fk, operation: stop, instanceEpoch: String(last.instance_epoch), descriptorRevision: f.descriptorRevision }];
+      if (b.manifest !== 'supported' && !t.flags.has(stop)) return []; // it may send only a stop that PAYLOAD_INFO advertises
+      return [{ function: fk, operation: stop, instanceEpoch: String(last.instance_epoch), descriptorRevision: f.descriptorRevision ?? 0 }];
     });
     return { noReturnPath: { silentForMs, offers } };
   };
@@ -228,6 +247,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const command = (io: Io, c: ReportCommand) => {
     const key = Object.keys(belief)[0];
     if (!key) return;
+    // Without a supported manifest it could interpret no answer, so it sends no query (RULES.stopOnly's reading).
+    if (belief[key].manifest !== 'supported') return void (belief[key].withheld ??= []).push(`${c.name} for ${c.message}`);
     const [system, component] = key.split('/').map(Number);
     const id = mavlink20[`MAVLINK_MSG_ID_${c.message}`];
     const selectors = [c.payloadId ?? 0, c.functionId ?? 0, c.recordId ?? 0];
@@ -254,8 +275,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
         const state = view(states[`${key}/${fk}`] ?? {}, (r) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch));
-        const flags = f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | ');
-        return [fk, { ...f, state: { ...state, ...shownWith(state, traitsOf(flags, f.activationPattern), landedState(nowMs)) } }];
+        if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
+        return [fk, { ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) } }];
       })),
       ...noReturnPath(key, b, nowMs),
       ...pendingOf(key),
@@ -269,17 +290,23 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (earlier) earlier.heard = io.now;
         return;
       }
-      // shortcut: the operator addresses the first manager the Client discovered; tickets 11 and 12 bring several.
+      // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
       const [key, b] = Object.entries(belief)[0] ?? [];
       if (!b) return;
       const fk = `${action.payloadId}/${action.functionId}`;
+      const f = b.functions[fk];
       const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
+      // Without a supported manifest: only a generic stop that the PAYLOAD_INFO of a function without PROTECTIVE advertises.
+      if (b.manifest !== 'supported' && !(f && stopOf(operation, traits(f)) && traits(f).flags.has(operation))) {
+        (b.withheld ??= []).push(`${operation} of function ${fk}`);
+        return;
+      }
       const id = ++requestId;
-      const fields = operationFields(io, key, b.functions[fk], id, action.payloadId, action.functionId, operation);
+      const fields = operationFields(io, key, f, id, action.payloadId, action.functionId, operation);
       sent.set(id, { to: key, fields, heard: io.now, first: io.now });
       b.requests[id] = { operation, function: fk, stage: 'SENT', result: 'UNKNOWN' };
-      const f = b.functions[fk];
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, fields.request_time_usec ? RULES.request : stopOf(operation, f && traits(f)) ? RULES.stopWithoutBasis : RULES.requestWithoutBasis);
+      const stop = stopOf(operation, f && traits(f));
+      io.send('PAYLOAD_OPERATION_REQUEST', fields, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
       watch(io, id);
       io.after(TIMEOUT_MS, () => {
         if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
@@ -312,8 +339,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         // No general metadata: catalogue support is unknown, but the status still names the release.
         request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
       } else if (m._name === 'PAYLOAD_CATALOGUE_STATUS' && (forMe(m) || m.target_system === 0)) {
-        known.manifest = f.definition_manifest_sha256 === MANIFEST_SHA256 ? 'supported' : 'unsupported';
-        known.catalogue = f.catalogue_state as string;
+        known.manifest = supported.includes(f.definition_manifest_sha256 as string) ? 'supported' : 'unsupported';
+        if (known.manifest === 'supported') known.catalogue = f.catalogue_state as string;
         if (known.managerEpoch !== undefined && known.managerEpoch !== f.manager_epoch) {
           // The manager restarted: it holds no records, so no outstanding request will be answered, and the epoch order is forgotten.
           for (const [id, s] of sent) if (s.to === key && waiting(id)) restartedSince.add(id);
@@ -324,13 +351,18 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
           && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId);
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
-      } else if (known.manifest !== 'supported') {
-        // Without a supported manifest digest the payload reports cannot be interpreted.
+      } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
+        // Without a supported manifest digest no other payload message is interpreted.
       } else if (m._name === 'PAYLOAD_INFO') {
         if (epoch(io, key, from, m, false) !== 'use') return;
         const fk = `${m.payload_id}/${m.function_id}`;
-        const isNew = !known.functions[fk];
-        known.functions[fk] = {
+        const limited = known.manifest !== 'supported';
+        const isNew = !limited && known.functions[fk]?.descriptorRevision === undefined; // not yet read in full
+        // Without a supported manifest it is read for its frozen fields only: identity, labels, and the stop flags.
+        known.functions[fk] = limited ? {
+          instanceEpoch: f.instance_epoch as string, payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
+          capabilityFlags: (f.capability_flags as string).split(' | ').filter((flag) => FROZEN_FLAGS.includes(flag)).join(' | ') || '0',
+        } : {
           instanceEpoch: f.instance_epoch as string, descriptorRevision: m.descriptor_revision,
           payloadLabel: f.payload_label as string, functionLabel: f.function_label as string,
           type: f.function_type as string, category: f.payload_category as string, activationPattern: f.activation_pattern as string,
@@ -363,7 +395,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const r = known.requests[m.request_id];
         if (FINAL.includes(r.stage)) return;
         Object.assign(r, { stage: s.stage, result: s.result });
-        if (s.result === 'PREEMPTED') {
+        if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
         }
       }

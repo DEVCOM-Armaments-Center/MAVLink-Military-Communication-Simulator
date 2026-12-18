@@ -20,10 +20,16 @@ export const VALIDATION_RULES = {
     text: 'A function’s inhibition and measurement records are listed in its catalogue entry.', href: `${PM}#binding-entries-to-functions`,
     reading: 'The simulator’s reading: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. Here a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
   },
+  clientIdentity: { text: 'A status is matched to its request by the requester’s system and component ID, so Clients that share one identity cannot tell their requests apart and must use distinct MAVLink component identities.', href: 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_OPERATION_STATUS' },
 } satisfies Record<string, Rule>;
 
 export function refusals(project: Project): { text: string; rule: Rule }[] {
   const out: { text: string; rule: Rule }[] = [];
+  project.clients.forEach((c, i) => {
+    for (const earlier of project.clients.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
+      out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each Client its own system or component ID.`, rule: VALIDATION_RULES.clientIdentity });
+    }
+  });
   for (const m of project.payloadManagers) for (const p of m.payloads) for (const f of p.functions) {
     const t = traitsOf(f.capabilityFlags, f.activationPattern);
     const name = `${m.name}, ${p.label}: ${f.label}`;

@@ -270,6 +270,8 @@ function render() {
         ...(e.lost ? {} : { 'marker-end': 'url(#arrow)' }),
       })]),
       svg('text', { x: (x1 + x2) / 2, y: y + 1, 'text-anchor': 'middle' }, label),
+      // The arrow points at the first receiver; every other party on the shared Connector receives the frame too.
+      ...(e.lost ? [] : e.to.slice(1)).map((id) => svg('circle', { cx: x.get(id)!, cy: y + 6, r: 3.5, class: 'heard' })),
     );
     row.addEventListener('click', () => { selected = i; render(); });
     row.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter') { selected = i; render(); } });
@@ -340,6 +342,8 @@ function renderBeliefs(beliefs: Record<string, any>) {
       for (const [payloadId, epoch] of Object.entries(m.pendingEpochs ?? {})) {
         body.push(el('p', { className: 'kept', textContent: `Payload ${payloadId}: an instance change (epoch ${epoch}) is being confirmed.` }));
       }
+      const limited = m.manifest === 'unsupported';
+      if (limited) body.push(el('p', { className: 'kept' }, `It does not support the definition manifest of manager ${key}: it reads only each function’s identity, labels, stop flags and activation state, and can send only a generic stop of a function without PROTECTIVE. `, el('a', { href: 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html#versions', textContent: 'Read the rule' })));
       for (const [fk, f] of Object.entries(m.functions)) {
         const s = f.state as any;
         const state = s.freshness === 'missing' ? 'No report' : `${s.activationState}`;
@@ -347,12 +351,14 @@ function renderBeliefs(beliefs: Record<string, any>) {
         const [payloadId, functionId] = fk.split('/').map(Number);
         // A disarm or deactivate of a protective function removes a protection: it is not a stop.
         const removes = (op: string) => f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE') && /_(DISARM|DEACTIVATE)$/.test(op);
-        const buttons = f.capabilityFlags.split(' | ').map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
+        // Without a supported manifest a Client sends only stops, so never the disarm or deactivate of a protective function, and no query.
+        const offered = limited && f.capabilityFlags.includes('PROTECTIVE') ? [] : f.capabilityFlags.split(' | ');
+        const buttons = offered.map((flag) => VERBS[flag.replace('PAYLOAD_CAPABILITY_FLAGS_', '')]).filter(Boolean)
           .map(([op, verb]) => el('button', { type: 'button', textContent: removes(op) ? `${verb} (removes a protection, not a stop)` : verb, onclick: () => operate({ client: c.id, operation: op, payloadId, functionId }) }));
         const stream = (intervalUs?: number) => () => operate({ client: c.id, command: intervalUs === undefined
           ? { name: 'MAV_CMD_REQUEST_MESSAGE', message: 'PAYLOAD_STATE', payloadId, functionId }
           : { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: 'PAYLOAD_STATE', intervalUs, payloadId, functionId } });
-        buttons.push(
+        if (!limited) buttons.push(
           el('button', { type: 'button', textContent: 'Query state', onclick: stream() }),
           el('button', { type: 'button', textContent: 'Stream state every 1 s', onclick: stream(1000000) }),
           el('button', { type: 'button', textContent: 'Stream state every 100 ms', onclick: stream(100000) }),
@@ -368,14 +374,15 @@ function renderBeliefs(beliefs: Record<string, any>) {
         body.push(el('div', { className: 'function' },
           el('h4', { textContent: `${f.payloadLabel}: ${f.functionLabel} (manager ${key}, function ${fk})` }),
           el('p', {}, el('strong', { textContent: state }), ' ', el('span', { className: `fresh ${s.freshness.replace(' ', '-')}` }, s.freshness),
-            ...(s.freshness === 'missing' ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
+            ...(!s.availability ? [] : [` · ${s.availability}, ${s.health} · changed by ${s.changeSource}${s.changeRequester === 'none' ? '' : ` ${s.changeRequester}`}`])),
           kept, ...flagged,
           el('div', { className: 'controls' }, ...buttons),
         ));
       }
       const requests = Object.entries(m.requests);
-      if (requests.length) {
+      if (requests.length || m.withheld) {
         const list = el('ul', { className: 'requests' });
+        for (const w of m.withheld ?? []) list.append(el('li', { textContent: `Not sent: ${w}. Without a supported manifest it sends only a generic stop.` }));
         for (const [id, r] of requests) list.append(el('li', { textContent: `Request ${id}: ${r.operation} function ${r.function}: ${r.stage}${r.result === 'UNKNOWN' ? '' : `, ${r.result}`}${r.preempting ? ` (preempted by ${r.preempting})` : ''}` }));
         body.push(el('h4', { textContent: 'Its requests' }), list);
       }

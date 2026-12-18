@@ -1,0 +1,29 @@
+{
+  "name": "Two Clients With the Same Request ID",
+  "description": "The ground station and UASTool on ATAK each ask for a self-test under the same session_id and request_id. Their requester IDs make them two requests, so the self-test runs twice. Both Clients share the Connector and receive both statuses, and each accepts only the one that carries its own requester IDs. The specification draws both requests arriving before the first self-test runs; a function is busy while an operation is outstanding, so here UASTool asks once the first self-test has ended. Both then disarm the beam at the same moment, again under one request ID, so each status arrives while the other Client waits for a status with the same session and request.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#two-clients-with-the-same-request-id",
+  "example": "laser-pointer-two-clients",
+  "untilMs": 4000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 1, "functionId": 1 },
+    { "atMs": 2000, "client": "atak", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 1, "functionId": 1 },
+    { "atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 3000, "client": "atak", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The ground station (255/190) requests RUN_SELF_TEST as session 7, request 2", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "requester_system_id": 255, "requester_component_id": 190, "session_id": 7, "request_id": 2 } } },
+    { "label": "Its status is addressed to 255/190 and names requester 255/190: COMPLETED with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "target_system": 255, "target_component": 190, "requester_system_id": 255, "requester_component_id": 190, "session_id": 7, "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The ground station holds its request 2 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "operation": "RUN_SELF_TEST", "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "UASTool (254/190) requests RUN_SELF_TEST with the same session 7 and request 2", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "atak", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "requester_system_id": 254, "requester_component_id": 190, "session_id": 7, "request_id": 2 } } },
+    { "label": "The requester IDs make it a new request: it is ACCEPTED, not answered from the ground station's record", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "target_system": 254, "requester_system_id": 254, "session_id": 7, "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_ACCEPTED" } } },
+    { "label": "The self-test runs a second time; the ground station also receives UASTool's EXECUTING status on the shared Connector", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "target_system": 254, "requester_system_id": 254, "session_id": 7, "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "The ground station discards it: its own request 2 stays COMPLETED", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "2": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "UASTool's status is addressed to 254/190 and names requester 254/190: COMPLETED with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "atak", "fields": { "target_system": 254, "target_component": 190, "requester_system_id": 254, "requester_component_id": 190, "session_id": 7, "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "UASTool holds its request 2 COMPLETED with SUCCESS", "belief": { "client": "atak", "expect": { "1/25": { "requests": { "2": { "operation": "RUN_SELF_TEST", "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "Both request DISARM as session 7, request 3", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "atak", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "requester_system_id": 254, "session_id": 7, "request_id": 3 } } },
+    { "label": "The ground station's status reaches both Clients, and the ground station accepts it: its request 3 is COMPLETED", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } },
+    { "label": "UASTool discards that status, which names requester 255/190: its own request 3 is still unanswered", "belief": { "client": "atak", "expect": { "1/25": { "requests": { "3": { "stage": "SENT" } } } } } },
+    { "label": "UASTool's own status follows, naming requester 254/190", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "atak", "fields": { "target_system": 254, "requester_system_id": 254, "session_id": 7, "request_id": 3, "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" } } },
+    { "label": "UASTool accepts it: its request 3 is COMPLETED with SUCCESS", "belief": { "client": "atak", "expect": { "1/25": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+  ]
+}

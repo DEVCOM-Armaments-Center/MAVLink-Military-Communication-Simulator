@@ -23,6 +23,11 @@ export const RULES = {
   heartbeat: { text: 'HEARTBEAT describes the Payload Manager component, not the functions behind it.', href: `${GP}#payload-manager-payloads-and-functions` },
   announce: { text: 'The Payload Manager sends PAYLOAD_CATALOGUE_STATUS and each function’s PAYLOAD_INFO after startup and whenever they change.', href: `${GP}#discovery`, reading: RUNTIME_ONLY },
   discover: { text: 'A Client requests COMPONENT_METADATA from each component, then PAYLOAD_CATALOGUE_STATUS and PAYLOAD_INFO for all functions.', href: `${GP}#discovery` },
+  stopOnly: {
+    text: 'A Client that does not support the Payload Manager’s definition manifest interprets no payload values and sends no payload requests, but may send a generic DISARM or DEACTIVATE that the PAYLOAD_INFO of a function without PROTECTIVE advertises.',
+    href: `${PM}#versions`,
+    reading: 'The simulator’s reading of a point the specification does not settle: whether such a Client may still query PAYLOAD_INFO or PAYLOAD_STATE with MAV_CMD_REQUEST_MESSAGE. Here it sends no queries, and learns of functions and their activation state from the Payload Manager’s announcements and the reports it sends on a change or for another Client.',
+  },
   unsupported: { text: 'A command, message, or command mode that is not supported is answered UNSUPPORTED.', href: `${GP}#command-results`, reading: RUNTIME_ONLY },
   accepted: { text: 'A valid command that was carried out is answered ACCEPTED; one COMMAND_ACK for each command.', href: `${GP}#command-results` },
   catalogueStatus: { text: 'A solicited PAYLOAD_CATALOGUE_STATUS is answered within 1000 ms, addressed to the requester.', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY },
