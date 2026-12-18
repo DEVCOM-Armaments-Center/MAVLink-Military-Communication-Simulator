@@ -42,7 +42,7 @@ CI runs these checks before it builds the site:
 | `index.html`, `about.html` | The pages. |
 | `src/` | The engine (parties, request processing, streams, faults) and the page (diagram, detail, blocks). |
 | `examples/` | Example Projects, one JSON file each. |
-| `scenarios/` | Built-in Scenarios with their checkpoints. |
+| `scenarios/` | Built-in Scenarios with their checkpoints. A Scenario can have a Situation, which changes its Example for that run only. |
 | `presets.json` | Router and firmware presets. |
 | `project.schema.json` | The schema of a Project. |
 | `mavlink/` | The generated MAVLink library. See [mavlink/README.md](mavlink/README.md). |

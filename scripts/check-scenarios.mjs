@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import Ajv from 'ajv/dist/2020.js';
 import { check } from '../src/checkpoints.ts';
 import { run } from '../src/engine.ts';
+import { situated } from '../src/project.ts';
 import { MANIFEST_FILE, MANIFEST_SHA256 } from '../src/release.ts';
 
 const read = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -47,6 +48,8 @@ for (const { file, doc } of folder('scenarios')) {
     errors.push(`${file}: no valid Example named ${doc.example}`);
     continue;
   }
+  // A Situation must leave a valid Project, as an Example file is.
+  if (!validate(`${file}/situation`, situated(project, doc), 'project')) continue;
   const results = check(run(project, doc), doc.checkpoints);
   for (const r of results.filter((r) => !r.met)) errors.push(`${file}: missed checkpoint: ${r.label}`);
   console.log(`${results.every((r) => r.met) ? 'ok' : 'FAILED'}: ${file} on ${doc.example}, ${results.filter((r) => r.met).length}/${results.length} checkpoints`);

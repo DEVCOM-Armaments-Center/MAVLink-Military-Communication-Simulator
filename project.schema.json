@@ -703,8 +703,21 @@
       "type": "object",
       "$ref": "#/$defs/scenario",
       "required": ["example"],
-      "properties": { "example": { "type": "string", "description": "File name of the Example in the examples folder, without .json." } },
+      "properties": {
+        "example": { "type": "string", "description": "File name of the Example in the examples folder, without .json." },
+        "situation": { "$ref": "#/$defs/situation" }
+      },
       "unevaluatedProperties": false
+    },
+    "situation": {
+      "type": "object",
+      "description": "A Situation changes the Project of the Example for this run only. An entry with the id of a Client or of a Payload Manager of the Example changes that party: each key of the entry replaces the same key of the party. In a Payload Manager entry, payloads are found by payloadId and their functions by functionId, and are changed in the same way. An entry with a new id is added, and must be complete. The Project with the Situation applied must be a valid Project. A Router, operator control and Device Behaviours for one run are the router, operatorControl and deviceBehaviours of the Scenario.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "clients": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id"] } },
+        "payloadManagers": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id"] } }
+      }
     },
     "checkpoint": {
       "type": "object",

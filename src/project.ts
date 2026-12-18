@@ -190,6 +190,8 @@ export interface Scenario {
   untilMs: number;
   /** What each Client's operator does, at virtual times. */
   actions?: ClientAction[];
+  /** A Situation: changes to the Project for this run only (situated, below). The schema has it on built-in Scenarios. */
+  situation?: Situation;
   /** The Router for this Scenario, in place of the Project's. */
   router?: RouterDecl;
   /** The operator control for this Scenario, in place of the Project's. */
@@ -208,6 +210,30 @@ export interface Scenario {
   /** Capability profiles a Payload Manager serves with bytes that do not match the catalogue's digest (a stale file on its server), by profileId/profileVersion. */
   staleProfiles?: { manager: string; profile: string }[];
 }
+
+/**
+ * An entry with the id of a party the Project has changes it: its keys replace the party's, and its payloads
+ * (by payloadId) and their functions (by functionId) change in the same way. An entry with a new id is added whole.
+ */
+export interface Situation {
+  clients?: (Partial<ClientDecl> & { id: string })[];
+  payloadManagers?: (Partial<Omit<PayloadManagerDecl, 'payloads'>> & {
+    id: string;
+    payloads?: (Partial<Omit<PayloadDecl, 'functions'>> & { payloadId: number; functions?: (Partial<FunctionDecl> & { functionId: number })[] })[];
+  })[];
+}
+
+/** The key that identifies an entry of each list a Situation changes. */
+const SITUATION_KEYS: Record<string, string> = { clients: 'id', payloadManagers: 'id', payloads: 'payloadId', functions: 'functionId' };
+const changed = (base: any, change: any): any => ({ ...base, ...Object.fromEntries(Object.entries(change).map(([k, v]: [string, any]) => {
+  const key = SITUATION_KEYS[k];
+  if (!key) return [k, v];
+  const had: any[] = base[k] ?? [];
+  // An entry the list has is changed in its place; a new one goes last.
+  return [k, [...had.map((b) => changed(b, v.find((c: any) => c[key] === b[key]) ?? {})), ...v.filter((c: any) => !had.some((b) => b[key] === c[key]))]];
+})) });
+/** The Project a Scenario runs on: the Project with the Scenario's Situation applied. Applying it again changes nothing. */
+export const situated = (project: Project, scenario: Scenario): Project => (scenario.situation ? changed(project, scenario.situation) : project);
 
 /** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
 export type InventoryChange = { atMs: number; manager: string } & (
