@@ -1,0 +1,17 @@
+/* Design tokens, shared by every page: one palette, a 4px spacing scale, two text sizes. */
+:root {
+  --text: #0f172a; --muted: #475569; --line: #cbd5e1; --line-strong: #94a3b8; --soft: #f1f5f9; --page: #fff;
+  --accent: #1d4ed8; --accent-strong: #1e40af; --accent-soft: #dbeafe; --bad: #b91c1c; --bad-soft: #fee2e2;
+  --warn: #92400e; --warn-soft: #fef3c7; --good: #166534; --good-soft: #dcfce7;
+  --shadow: 0 4px 12px rgb(15 23 42 / 0.12);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px;
+  --small: 14px; --radius: 6px; --control: 36px;
+  --mono: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--page); margin: 0 auto; padding: var(--s4); }
+h1 { font-size: 20px; }
+h2 { font-size: 16px; }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre { font: var(--mono); }
