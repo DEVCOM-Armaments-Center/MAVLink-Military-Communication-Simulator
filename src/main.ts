@@ -154,10 +154,11 @@ function load() {
   address();
 }
 
-/** In Build, an Example and its built-in Scenario have a stable address to cite; an edited Project, and Learn, have none. */
+/** In Build, an Example and its built-in Scenario have a stable address to cite; an edited Project has none. */
 function address() {
+  if ($('build').hidden) return; // Learn keeps its own address (learn.ts)
   const s = scenario && 'key' in scenario ? `&scenario=${scenario.key}` : '';
-  history.replaceState(null, '', location.pathname + location.search + (example && !$('build').hidden ? `#example=${example}${s}` : ''));
+  history.replaceState(null, '', location.pathname + location.search + (example ? `#example=${example}${s}` : ''));
 }
 
 function start(s: Scenario, at = 0) {
