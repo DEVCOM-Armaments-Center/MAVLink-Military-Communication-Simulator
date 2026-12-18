@@ -22,7 +22,7 @@ const prefix = (values: string[]) => {
  * Renders the form for `value` (edited in place). `changed(true)` means items were added or
  * removed and the caller should render the form again; `changed(false)` means a value changed.
  */
-export function projectForm(root: Schema, value: Record<string, unknown>, changed: (structural: boolean) => void) {
+export function projectForm(root: Schema, value: Record<string, unknown>, changed: (structural: boolean) => void, label = 'Project') {
   const resolve = (s: Schema): Schema => {
     if (!s.$ref) return s;
     const { $ref, ...rest } = s;
@@ -175,7 +175,7 @@ export function projectForm(root: Schema, value: Record<string, unknown>, change
 
   const form = el('div', { className: 'project-form' });
   const holder = { project: value };
-  form.append(node({ ...root, description: undefined }, holder, 'project', '', 'Project', true)!);
+  form.append(node({ ...root, description: undefined }, holder, 'project', '', label, true)!);
 
   /** Shows each schema error at its field; the ones with no field are returned. */
   const showErrors = (errors: { path: string; message: string }[]) => {

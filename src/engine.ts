@@ -15,7 +15,7 @@ import { type Requirement, type Tier, refusals, requirements, tiers } from './va
 
 export interface Result {
   /** Why the Project cannot be simulated, each with its rule. Empty when it can. */
-  refusals: { text: string; rule: Rule }[];
+  refusals: { text: string; rule: Rule; at?: string }[];
   /** What the configured payload must implement, each with its rule and cost. Empty when refused. */
   requirements: Requirement[];
   /** Each Payload Manager's tier, by its id. */

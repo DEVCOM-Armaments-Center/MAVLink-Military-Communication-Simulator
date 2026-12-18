@@ -28,28 +28,31 @@ export const VALIDATION_RULES = {
   componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID, and a router delivers a message to the component its target names, so no two components may share an identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
 } satisfies Record<string, Rule>;
 
-export function refusals(project: Project): { text: string; rule: Rule }[] {
-  const out: { text: string; rule: Rule }[] = [];
+/** `at`: the JSON Pointer of the object a refusal concerns, so that an editor can show it there. */
+export function refusals(project: Project): { text: string; rule: Rule; at?: string }[] {
+  const out: { text: string; rule: Rule; at?: string }[] = [];
   // Payload Managers first, so that a pair of Clients keeps the rule about telling their requests apart.
-  const components = [...project.payloadManagers.map((m) => ({ ...m, noun: 'component', rule: VALIDATION_RULES.componentIdentity })),
-    ...(project.operatorControl ? [{ ...project.operatorControl.systemManager, noun: 'component', rule: VALIDATION_RULES.componentIdentity }] : []), ...project.clients.map((c) => ({ ...c, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
+  const components = [...project.payloadManagers.map((m, i) => ({ ...m, at: `/payloadManagers/${i}`, noun: 'component', rule: VALIDATION_RULES.componentIdentity })),
+    ...(project.operatorControl ? [{ ...project.operatorControl.systemManager, at: '/operatorControl', noun: 'component', rule: VALIDATION_RULES.componentIdentity }] : []), ...project.clients.map((c, i) => ({ ...c, at: `/clients/${i}`, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
   components.forEach((c, i) => {
     for (const earlier of components.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
-      out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each ${earlier.noun} its own system or component ID.`, rule: earlier.rule });
+      out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each ${earlier.noun} its own system or component ID.`, rule: earlier.rule, at: c.at });
     }
   });
-  for (const m of project.payloadManagers) for (const p of m.payloads) for (const f of p.functions) {
+  project.payloadManagers.forEach((m, i) => m.payloads.forEach((p, j) => p.functions.forEach((f, k) => {
     const t = traitsOf(f.capabilityFlags, f.activationPattern);
     const name = `${m.name}, ${p.label}: ${f.label}`;
-    if (canReportArmed(t) && !t.flags.has('DISARM')) out.push({ text: `${name} can report ARMED but does not advertise DISARM.`, rule: VALIDATION_RULES.disarm });
-    if (canReportActive(t) && !t.flags.has('DEACTIVATE')) out.push({ text: `${name} can report ACTIVE but does not advertise DEACTIVATE.`, rule: VALIDATION_RULES.deactivate });
-    if (t.pattern === 'MULTIPLE' && !t.flags.has('RESOURCE')) out.push({ text: `${name} is MULTIPLE but does not advertise RESOURCE.`, rule: VALIDATION_RULES.resource });
+    const at = `/payloadManagers/${i}/payloads/${j}/functions/${k}`;
+    if (canReportArmed(t) && !t.flags.has('DISARM')) out.push({ text: `${name} can report ARMED but does not advertise DISARM.`, rule: VALIDATION_RULES.disarm, at });
+    if (canReportActive(t) && !t.flags.has('DEACTIVATE')) out.push({ text: `${name} can report ACTIVE but does not advertise DEACTIVATE.`, rule: VALIDATION_RULES.deactivate, at });
+    if (t.pattern === 'MULTIPLE' && !t.flags.has('RESOURCE')) out.push({ text: `${name} is MULTIPLE but does not advertise RESOURCE.`, rule: VALIDATION_RULES.resource, at });
     // engine.ts adds a catalogue for INHIBIT and MEASUREMENT first, so a Runtime-only Payload Manager never advertises them.
     for (const flag of ['INHIBIT', 'MEASUREMENT']) {
-      if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue });
+      if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue, at });
     }
-  }
-  return [...out, ...project.payloadManagers.flatMap(catalogueRefusals), ...project.payloadManagers.flatMap(eventRefusals)];
+  })));
+  const of = (refuse: typeof catalogueRefusals) => project.payloadManagers.flatMap((m, i) => refuse(m).map((r) => ({ ...r, at: `/payloadManagers/${i}` })));
+  return [...out, ...of(catalogueRefusals), ...of(eventRefusals)];
 }
 
 export type Tier = 'Runtime-only Payload Manager' | 'Catalogue Payload Manager';

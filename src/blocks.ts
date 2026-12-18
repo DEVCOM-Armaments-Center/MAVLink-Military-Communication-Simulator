@@ -1,10 +1,14 @@
 // The block vocabulary, and the conversion between a Blockly workspace and the Project JSON.
-// Blocks are another view of the same Project fields the forms edit: Device Behaviours and the
-// Project's Scenarios. No block names a Payload Manager's or Client's declarations or rules, and
-// fromBlocks writes only those two fields, so blocks cannot change the protocol the parties follow.
-import type { ClientAction, ConnectorFault, DeviceBehaviour, Direction, Project, Scenario } from './project.ts';
+// Blocks nest the way the protocol's objects do: the Project holds Payload Managers, which hold
+// Payloads, which hold Functions, which hold the Device Behaviour behind them. Clients and the
+// Connector are their own top-level blocks, and each Scenario is a sequence of steps. A key a block
+// does not show is kept on it (its data) and edited in its settings panel, so the blocks carry
+// the whole Project: fromBlocks needs nothing else.
+import { catalogueDocument } from './catalogue.ts';
+import schema from '../project.schema.json' with { type: 'json' };
+import type { ClientAction, ClientDecl, ConnectorFault, DeviceBehaviour, Direction, FunctionDecl, PayloadDecl, PayloadManagerDecl, Project, Scenario } from './project.ts';
 
-type Block = { type: string; fields?: Record<string, unknown>; inputs?: Record<string, { block: Block }>; next?: { block: Block }; data?: string; x?: number; y?: number; [k: string]: unknown };
+type Block = { type: string; id?: string; fields?: Record<string, unknown>; inputs?: Record<string, { block: Block }>; next?: { block: Block }; data?: string; x?: number; y?: number; [k: string]: unknown };
 export type WorkspaceState = { blocks?: { languageVersion: number; blocks: Block[] } };
 
 const OPERATIONS = ['ARM', 'DISARM', 'ACTIVATE', 'DEACTIVATE', 'RESET', 'RUN_SELF_TEST'].map((o) => [o.replace(/_/g, ' '), `PAYLOAD_OPERATION_${o}`]);
@@ -21,12 +25,82 @@ const count = { type: 'field_number', name: 'COUNT', value: 1, min: 1, precision
 const direction = dropdown('DIRECTION', [['both ways', 'default'], ['uplink', 'uplink'], ['downlink', 'downlink']]);
 const selector = (name: string) => ({ type: 'field_number', name, value: 0, min: 0, max: 65534, precision: 1 });
 const selectors = [selector('PAYLOAD'), selector('FUNCTION'), selector('RECORD')];
+const DEFS = schema.$defs as Record<string, any>;
+/** A dropdown of a schema enum, each entry shown without the prefix all of them share. */
+const enumOf = (name: string, values: string[]) => {
+  const prefix = values.reduce((p, v) => { while (!v.startsWith(p)) p = p.slice(0, -1); return p; }, values[0]);
+  const cut = prefix.slice(0, prefix.lastIndexOf('_') + 1).length;
+  return dropdown(name, values.map((v) => [v.slice(cut).replace(/_/g, ' '), v]));
+};
+const text = (name: string, value = '') => ({ type: 'field_input', name, text: value });
+const integer = (name: string, value: number, min: number, max: number) => ({ type: 'field_number', name, value, min, max, precision: 1 });
+const identity = [integer('SYSTEM', 1, 1, 255), integer('COMPONENT', 1, 1, 255)];
+const FLAGS: string[] = DEFS.function.properties.capabilityFlags.items.enum;
+const flag = (f: string) => `FLAG_${f.slice('PAYLOAD_CAPABILITY_FLAGS_'.length)}`;
+const checks = (names: string[]) => names.flatMap((n) => [n.replace(/_/g, ' '), { type: 'field_checkbox', name: flag(`PAYLOAD_CAPABILITY_FLAGS_${n}`), checked: false }]);
+/** A message of %1 %2 … for a mixed list of words and fields. */
+const line = (parts: (string | object)[]) => {
+  let n = 0;
+  return { message: parts.map((p) => (typeof p === 'string' ? p.replace(/%/g, '%%') : `%${++n}`)).join(' '), args: parts.filter((p) => typeof p !== 'string') };
+};
+// The capability flags, a row of checkboxes per kind.
+const flagRows = [['generic operations', 'ARM', 'ACTIVATE', 'RESET', 'SELF_TEST'], ['stops', 'DISARM', 'DEACTIVATE'], ['reports', 'RESOURCE', 'INHIBIT', 'MEASUREMENT'], ['also', 'SELF_ACTIVATING', 'PROTECTIVE']]
+  .map(([words, ...names]) => line([words, ...checks(names)]));
+const PROJECT = 30;
+const MANAGER = 160;
+const PAYLOAD = 120;
+const FUNCTION = 190;
+const PARTY = 330;
 const DEVICE = 260;
 const OPERATOR = 210;
 const FAULT = 10;
 const SCENARIO = 60;
 /** Blockly block definitions (JSON), registered by the page and the dev test. */
 export const BLOCKS = [
+  {
+    type: 'project', colour: PROJECT, tooltip: 'The Project. Put its Payload Managers inside; its description is in this block\'s settings.',
+    message0: 'Project %1', args0: [text('NAME', 'My Project')],
+    message1: 'Payload Managers %1', args1: [{ type: 'input_statement', name: 'MANAGERS', check: 'manager' }],
+  },
+  {
+    type: 'manager', colour: MANAGER, tooltip: 'A Payload Manager: the MAVLink component that presents payloads. A Catalogue Payload Manager publishes a catalogue; a Runtime-only one does not.',
+    message0: 'Payload Manager %1 id %2', args0: [text('NAME', 'Payload Manager'), text('ID', 'manager')],
+    message1: 'MAVLink system %1 component %2', args1: identity,
+    message2: '%1 clock %2', args2: [dropdown('TIER', [['Runtime-only', 'runtime'], ['Catalogue', 'catalogue']]), dropdown('CLOCK', [['monotonic (default)', 'default'], ['monotonic', 'monotonic'], ['trusted UTC', 'trusted-utc']])],
+    message3: 'Payloads %1', args3: [{ type: 'input_statement', name: 'PAYLOADS', check: 'payload' }],
+    previousStatement: 'manager', nextStatement: 'manager',
+  },
+  {
+    type: 'payload', colour: PAYLOAD, tooltip: 'One item of equipment the Payload Manager presents.',
+    message0: 'Payload %1 %2', args0: [integer('ID', 1, 1, 65534), text('LABEL', 'Payload')],
+    message1: 'category %1', args1: [enumOf('CATEGORY', DEFS.payload.properties.category.enum)],
+    message2: 'Functions %1', args2: [{ type: 'input_statement', name: 'FUNCTIONS', check: 'function' }],
+    previousStatement: 'payload', nextStatement: 'payload',
+  },
+  {
+    type: 'function', colour: FUNCTION, tooltip: 'One capability of the Payload: what is discovered, reported on and operated. Its capability profiles are in this block\'s settings.',
+    message0: 'Function %1 %2', args0: [integer('ID', 1, 1, 65534), text('LABEL', 'Function')],
+    message1: 'type %1', args1: [enumOf('TYPE', DEFS.function.properties.type.enum)],
+    message2: 'activation pattern %1', args2: [enumOf('PATTERN', DEFS.function.properties.activationPattern.enum)],
+    ...Object.fromEntries(flagRows.flatMap((r, i) => [[`message${i + 3}`, r.message], [`args${i + 3}`, r.args]])),
+    message7: 'Device %1', args7: [{ type: 'input_statement', name: 'DEVICE', check: 'function_device' }],
+    previousStatement: 'function', nextStatement: 'function',
+  },
+  {
+    type: 'function_device', colour: DEVICE, tooltip: 'How the Device behind this function answers, and what it does by itself. Profile actions, properties, measurements and a lost link are in this block\'s settings.',
+    message0: 'its Device %1', args0: [{ type: 'input_statement', name: 'DO', check: 'device' }],
+    previousStatement: 'function_device',
+  },
+  {
+    type: 'client', colour: PARTY, tooltip: 'A Client: a ground station, or the drone\'s own software. Its dialect support and TIMESYNC are in this block\'s settings.',
+    message0: 'Client %1 id %2', args0: [text('NAME', 'Ground station'), text('ID', 'gcs')],
+    message1: 'MAVLink system %1 component %2', args1: [integer('SYSTEM', 255, 1, 255), integer('COMPONENT', 190, 1, 255)],
+    previousStatement: 'client', nextStatement: 'client',
+  },
+  {
+    type: 'connector', colour: PARTY, tooltip: 'The Connector between the drone and the payload. A Router, the vehicle\'s landed state and operator control are in this block\'s settings.',
+    message0: 'Connector at %1 bit/s (0: 57600)', args0: [integer('BPS', 0, 0, 100000000)],
+  },
   {
     type: 'device', colour: DEVICE, tooltip: 'How the Device behind one function answers, and what it does by itself.',
     message0: 'Device behind manager %1 payload %2 function %3', args0: [{ type: 'field_input', name: 'MANAGER', text: 'manager' }, id('PAYLOAD', 1), id('FUNCTION', 1)],
@@ -103,7 +177,7 @@ export const BLOCKS = [
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
-    type: 'operator_profile', colour: OPERATOR, tooltip: 'A request under the function\'s capability profile. Its input, if any, is edited in the form.',
+    type: 'operator_profile', colour: OPERATOR, tooltip: 'A request under the function\'s capability profile. Its input, if any, is in this block\'s settings.',
     message0: 'at %1 s, %2 %3 %4 of payload %5 function %6',
     args0: [seconds('SECONDS'), client, dropdown('KIND', [['invokes action', 'action'], ['reads property', 'read'], ['writes property', 'write']]), id('ID', 1), id('PAYLOAD', 1), id('FUNCTION', 1)],
     previousStatement: 'operator', nextStatement: 'operator',
@@ -164,37 +238,84 @@ const rest = (o: object, shown: string[]) => {
 };
 const restOf = (b: Block) => (b.data ? JSON.parse(b.data) : {});
 
-const deviceBlock = (d: DeviceBehaviour): Block => ({
-  type: 'device', ...rest(d, ['manager', 'payloadId', 'functionId', 'operations', 'events', 'resource', 'inhibitions']),
-  fields: { MANAGER: d.manager, PAYLOAD: d.payloadId, FUNCTION: d.functionId },
-  ...inputs({
-    DO: chain([
-      ...Object.entries(d.operations ?? {}).flatMap(([op, o]) => [
-        { type: 'device_operation', fields: { OPERATION: op, SECONDS: o.durationMs / 1000, OUTCOME: o.outcome } },
-        ...(o.unit ? [{ type: 'device_unit_fate', fields: { UNIT: o.unit } }] : []),
-      ]),
-      ...(d.events ?? []).map((e) => (e.activationState
-        ? { type: 'device_event', ...rest(e, ['atMs', 'activationState', 'changeSource']), fields: { SECONDS: e.atMs / 1000, STATE: e.activationState, SOURCE: e.changeSource } }
-        : e.health ? { type: 'device_health', ...rest(e, ['atMs', 'health']), fields: { SECONDS: e.atMs / 1000, HEALTH: e.health } }
-          : { type: 'device_profile_event', ...rest({ ...e, profileEvent: { ...e.profileEvent, eventId: undefined } }, ['atMs']), fields: { SECONDS: e.atMs / 1000, EVENT: e.profileEvent!.eventId } })),
-      ...(d.inhibitions ?? []).map((i) => ({ type: 'device_inhibition', ...rest(i, ['atMs', 'inhibitId', 'inhibitState']), fields: { SECONDS: i.atMs / 1000, INHIBIT: i.inhibitId, STATE: i.inhibitState } })),
-      ...(d.resource ? [{
-        type: 'device_units', fields: { CAPACITY: d.resource.capacity }, ...rest(d.resource, ['capacity', 'events']),
-        ...inputs({ EVENTS: chain((d.resource.events ?? []).map((e) => ({ type: 'device_unit_event', fields: { SECONDS: e.atMs / 1000, CHANGE: e.change, SOURCE: e.changeSource } }))) }),
-      }] : []),
-    ]),
-  }),
-});
+/** The keys each block shows itself, or through the blocks inside it; every other key is kept on the block and edited in its settings. */
+const DEVICE_SHOWN = ['manager', 'payloadId', 'functionId', 'operations', 'events', 'resource', 'inhibitions'];
+export const SHOWN: Record<string, string[]> = {
+  project: ['name', 'payloadManagers', 'clients', 'connector', 'router', 'deviceBehaviours', 'scenarios', 'landedState', 'operatorControl'],
+  manager: ['id', 'name', 'systemId', 'componentId', 'clock', 'payloads'],
+  payload: ['payloadId', 'label', 'category', 'functions'],
+  function: ['functionId', 'label', 'type', 'activationPattern', 'capabilityFlags'],
+  function_device: DEVICE_SHOWN,
+  device: DEVICE_SHOWN,
+  device_operation: ['durationMs', 'outcome', 'unit'],
+  device_event: ['atMs', 'activationState', 'changeSource'],
+  device_health: ['atMs', 'health'],
+  device_inhibition: ['atMs', 'inhibitId', 'inhibitState'],
+  device_units: ['capacity', 'events'],
+  client: ['id', 'name', 'systemId', 'componentId'],
+  scenario: ['name', 'untilMs', 'actions', 'faults', 'deviceBehaviours'],
+};
+const FAULT_SHOWN = ['atMs', 'fault', 'direction', 'message', 'count', 'delayMs', 'manager', 'payloadId'];
+const ACTION_SHOWN = ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command', 'control'];
+for (const b of BLOCKS) {
+  if (b.type.startsWith('fault_')) SHOWN[b.type] = FAULT_SHOWN;
+  if (b.type.startsWith('operator_')) SHOWN[b.type] = ACTION_SHOWN;
+}
+/**
+ * The settings of each kind of block: the schema it is edited with (a JSON Pointer into project.schema.json),
+ * less the keys in SHOWN. The Connector's settings are three of the Project's own keys.
+ */
+export const SETTINGS: Record<string, string> = {
+  project: '#', manager: '#/$defs/payloadManager', function: '#/$defs/function', function_device: '#/$defs/deviceBehaviour', device: '#/$defs/deviceBehaviour',
+  device_operation: '#/$defs/deviceBehaviour/properties/operations/additionalProperties', device_event: '#/$defs/deviceBehaviour/properties/events/items',
+  device_health: '#/$defs/deviceBehaviour/properties/events/items', device_inhibition: '#/$defs/deviceBehaviour/properties/inhibitions/items',
+  device_units: '#/$defs/deviceBehaviour/properties/resource', client: '#/$defs/client', connector: '#', scenario: '#/$defs/scenario',
+  ...Object.fromEntries(BLOCKS.filter((b) => b.type.startsWith('fault_')).map((b) => [b.type, '#/$defs/connectorFault'])),
+  ...Object.fromEntries(BLOCKS.filter((b) => b.type.startsWith('operator_')).map((b) => [b.type, '#/$defs/clientAction'])),
+};
+export const CONNECTOR_SETTINGS = ['router', 'landedState', 'operatorControl'];
+/** The schema a block's settings are edited with: its kind's schema, less the keys the block shows. None when it shows them all. */
+export function settingsSchema(type: string): Record<string, any> | undefined {
+  const pointer = SETTINGS[type];
+  if (!pointer) return undefined;
+  let sub: any = schema;
+  for (const k of pointer.split('/').slice(1)) sub = sub[k];
+  if (sub.$ref) sub = DEFS[sub.$ref.split('/').pop()];
+  const keys = type === 'connector' ? CONNECTOR_SETTINGS : Object.keys(sub.properties).filter((k) => k !== '$schema' && !SHOWN[type]?.includes(k));
+  if (!keys.length) return undefined;
+  return { ...sub, $defs: DEFS, description: undefined, anyOf: undefined, oneOf: undefined,
+    properties: Object.fromEntries(keys.map((k) => [k, sub.properties[k]])), required: (sub.required ?? []).filter((k: string) => keys.includes(k)) };
+}
 
-function deviceOf(b: Block): DeviceBehaviour {
-  const f = b.fields!;
-  const d: DeviceBehaviour = { manager: String(f.MANAGER), payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
+const deviceSteps = (d: DeviceBehaviour) => inputs({
+  DO: chain([
+    ...Object.entries(d.operations ?? {}).flatMap(([op, o]) => [
+      { type: 'device_operation', ...rest(o, SHOWN.device_operation), fields: { OPERATION: op, SECONDS: o.durationMs / 1000, OUTCOME: o.outcome } },
+      ...(o.unit ? [{ type: 'device_unit_fate', fields: { UNIT: o.unit } }] : []),
+    ]),
+    ...(d.events ?? []).map((e) => (e.activationState
+      ? { type: 'device_event', ...rest(e, SHOWN.device_event), fields: { SECONDS: e.atMs / 1000, STATE: e.activationState, SOURCE: e.changeSource } }
+      : e.health ? { type: 'device_health', ...rest(e, SHOWN.device_health), fields: { SECONDS: e.atMs / 1000, HEALTH: e.health } }
+        : { type: 'device_profile_event', ...rest({ ...e, profileEvent: { ...e.profileEvent, eventId: undefined } }, ['atMs']), fields: { SECONDS: e.atMs / 1000, EVENT: e.profileEvent!.eventId } })),
+    ...(d.inhibitions ?? []).map((i) => ({ type: 'device_inhibition', ...rest(i, SHOWN.device_inhibition), fields: { SECONDS: i.atMs / 1000, INHIBIT: i.inhibitId, STATE: i.inhibitState } })),
+    ...(d.resource ? [{
+      type: 'device_units', fields: { CAPACITY: d.resource.capacity }, ...rest(d.resource, SHOWN.device_units),
+      ...inputs({ EVENTS: chain((d.resource.events ?? []).map((e) => ({ type: 'device_unit_event', fields: { SECONDS: e.atMs / 1000, CHANGE: e.change, SOURCE: e.changeSource } }))) }),
+    }] : []),
+  ]),
+});
+const deviceBlock = (d: DeviceBehaviour): Block => ({ type: 'device', ...rest(d, DEVICE_SHOWN), fields: { MANAGER: d.manager, PAYLOAD: d.payloadId, FUNCTION: d.functionId }, ...deviceSteps(d) });
+
+/** The Device Behaviour of a device block, or of a function's: `owner` names the function it is nested in. */
+function deviceOf(b: Block, owner?: Pick<DeviceBehaviour, 'manager' | 'payloadId' | 'functionId'>): DeviceBehaviour {
+  const f = b.fields ?? {};
+  const d: DeviceBehaviour = owner ? { ...owner } : { manager: String(f.MANAGER), payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   const operations: NonNullable<DeviceBehaviour['operations']> = {};
   const events: NonNullable<DeviceBehaviour['events']> = [];
   const inhibitions: NonNullable<DeviceBehaviour['inhibitions']> = [];
   for (const s of unchain(b.inputs?.DO)) {
     const g = s.fields!;
-    if (s.type === 'device_operation') operations[String(g.OPERATION)] = { durationMs: ms(g.SECONDS), outcome: g.OUTCOME as any };
+    if (s.type === 'device_operation') operations[String(g.OPERATION)] = { durationMs: ms(g.SECONDS), outcome: g.OUTCOME as any, ...restOf(s) };
     const activate = operations.PAYLOAD_OPERATION_ACTIVATE;
     if (s.type === 'device_unit_fate' && activate) activate.unit = g.UNIT as any; // shortcut: ignored without an ACTIVATE block; warn on the block if visitors trip on it
     if (s.type === 'device_event') events.push({ atMs: ms(g.SECONDS), activationState: String(g.STATE), changeSource: g.SOURCE as any, ...restOf(s) });
@@ -290,23 +411,102 @@ function scenarioOf(b: Block): Scenario {
   return Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined)) as unknown as Scenario;
 }
 
-/** The workspace showing a Project's Device Behaviours and Scenarios. */
-export function toBlocks(project: Project): WorkspaceState {
-  const top: Block[] = [];
-  const behaviours = chain((project.deviceBehaviours ?? []).map(deviceBlock));
-  if (behaviours) top.push(behaviours.block);
-  top.push(...(project.scenarios ?? []).map(scenarioBlock));
+const FLAGGED = (f: FunctionDecl) => Object.fromEntries(FLAGS.map((x) => [flag(x), f.capabilityFlags.includes(x)]));
+
+/** The workspace showing a Project: its Project block holding the Payload Managers, then the Clients, the Connector and the Scenarios. */
+export function toBlocks(p: Project): WorkspaceState {
+  const behaviours = new Map((p.deviceBehaviours ?? []).map((d) => [`${d.manager}/${d.payloadId}/${d.functionId}`, d]));
+  const functionBlock = (m: PayloadManagerDecl, pl: PayloadDecl, f: FunctionDecl): Block => {
+    const key = `${m.id}/${pl.payloadId}/${f.functionId}`;
+    const d = behaviours.get(key);
+    behaviours.delete(key);
+    return {
+      type: 'function', ...rest(f, SHOWN.function),
+      fields: { ID: f.functionId, LABEL: f.label, TYPE: f.type, PATTERN: f.activationPattern, ...FLAGGED(f) },
+      ...inputs({ DEVICE: d && { block: { type: 'function_device', ...rest(d, DEVICE_SHOWN), ...deviceSteps(d) } } }),
+    };
+  };
+  const managers = chain(p.payloadManagers.map((m) => ({
+    type: 'manager', ...rest(m, SHOWN.manager),
+    fields: { NAME: m.name, ID: m.id, SYSTEM: m.systemId, COMPONENT: m.componentId, TIER: m.catalogue ? 'catalogue' : 'runtime', CLOCK: m.clock ?? 'default' },
+    ...inputs({ PAYLOADS: chain(m.payloads.map((pl) => ({
+      type: 'payload', fields: { ID: pl.payloadId, LABEL: pl.label, CATEGORY: pl.category },
+      ...inputs({ FUNCTIONS: chain(pl.functions.map((f) => functionBlock(m, pl, f))) }),
+    }))) }),
+  })));
+  const top: Block[] = [{ type: 'project', deletable: false, ...rest(p, SHOWN.project), fields: { NAME: p.name }, ...inputs({ MANAGERS: managers }) }];
+  const clients = chain(p.clients.map((c) => ({ type: 'client', ...rest(c, SHOWN.client), fields: { NAME: c.name, ID: c.id, SYSTEM: c.systemId, COMPONENT: c.componentId } })));
+  if (clients) top.push(clients.block);
+  const settings = Object.fromEntries(CONNECTOR_SETTINGS.filter((k) => k in p).map((k) => [k, (p as any)[k]]));
+  top.push({ type: 'connector', deletable: false, ...(Object.keys(settings).length ? { data: JSON.stringify(settings) } : {}), fields: { BPS: p.connector.bitsPerSecond ?? 0 } });
+  const orphans = chain([...behaviours.values()].map(deviceBlock)); // behaviours for no function in the Project
+  if (orphans) top.push(orphans.block);
+  top.push(...(p.scenarios ?? []).map(scenarioBlock));
   return { blocks: { languageVersion: 0, blocks: top } };
 }
 
-/** The Project with its block-scripted fields taken from the workspace; every other field is kept as it was. */
-export function fromBlocks(state: WorkspaceState, project: Project): Project {
-  const next = { ...project };
-  const behaviours = (state.blocks?.blocks ?? []).flatMap((b) => unchain({ block: b })).filter((b) => b.type === 'device').map(deviceOf);
-  if (behaviours.length) next.deviceBehaviours = behaviours;
-  else delete next.deviceBehaviours;
-  const scenarios = (state.blocks?.blocks ?? []).filter((b) => b.type === 'scenario').map(scenarioOf);
-  if (scenarios.length) next.scenarios = scenarios;
-  else delete next.scenarios;
-  return next;
+/**
+ * The Project the workspace holds. `where`, when given, gets the id of the block behind each
+ * object, by its JSON Pointer in the Project, so that a problem at a path can be shown on its block.
+ */
+export function fromBlocks(state: WorkspaceState, where: Record<string, string> = {}): Project {
+  const top = (state.blocks?.blocks ?? []).flatMap((b) => unchain({ block: b }));
+  const of = (type: string) => top.filter((b) => b.type === type);
+  const mark = (path: string, b: Block) => { if (b.id) where[path] = b.id; };
+  const behaviours: DeviceBehaviour[] = [];
+  const projectBlock = of('project')[0];
+  if (projectBlock) mark('', projectBlock);
+  const payloadManagers = unchain(projectBlock?.inputs?.MANAGERS).filter((b) => b.type === 'manager').map((b, i): PayloadManagerDecl => {
+    const f = b.fields!;
+    mark(`/payloadManagers/${i}`, b);
+    const m: PayloadManagerDecl = {
+      id: String(f.ID), name: String(f.NAME), systemId: Number(f.SYSTEM), componentId: Number(f.COMPONENT),
+      ...(f.CLOCK === 'default' ? {} : { clock: f.CLOCK as PayloadManagerDecl['clock'] }), payloads: [], ...restOf(b),
+    };
+    m.payloads = unchain(b.inputs?.PAYLOADS).map((pb, j): PayloadDecl => {
+      const path = `/payloadManagers/${i}/payloads/${j}`;
+      mark(path, pb);
+      const payloadId = Number(pb.fields!.ID);
+      return {
+        payloadId, label: String(pb.fields!.LABEL), category: String(pb.fields!.CATEGORY),
+        functions: unchain(pb.inputs?.FUNCTIONS).map((fb, k): FunctionDecl => {
+          const g = fb.fields!;
+          mark(`${path}/functions/${k}`, fb);
+          const functionId = Number(g.ID);
+          const device = fb.inputs?.DEVICE?.block;
+          if (device) {
+            mark(`/deviceBehaviours/${behaviours.length}`, device);
+            behaviours.push(deviceOf(device, { manager: m.id, payloadId, functionId }));
+          }
+          return { functionId, label: String(g.LABEL), type: String(g.TYPE), activationPattern: String(g.PATTERN), capabilityFlags: FLAGS.filter((x) => g[flag(x)] === true), ...restOf(fb) };
+        }),
+      };
+    });
+    // A Catalogue Payload Manager keeps the catalogue it had; one made a Catalogue Payload Manager here gets one for its payloads.
+    if (f.TIER === 'runtime') delete m.catalogue;
+    else m.catalogue ??= catalogueDocument(m, m.payloads, 1);
+    return m;
+  });
+  for (const b of of('device')) {
+    mark(`/deviceBehaviours/${behaviours.length}`, b);
+    behaviours.push(deviceOf(b));
+  }
+  const clients = of('client').map((b, i): ClientDecl => {
+    mark(`/clients/${i}`, b);
+    const f = b.fields!;
+    return { id: String(f.ID), name: String(f.NAME), systemId: Number(f.SYSTEM), componentId: Number(f.COMPONENT), ...restOf(b) };
+  });
+  const connectorBlock = of('connector')[0];
+  if (connectorBlock) for (const k of ['/connector', ...CONNECTOR_SETTINGS.map((s) => `/${s}`)]) mark(k, connectorBlock);
+  const bps = Number(connectorBlock?.fields?.BPS ?? 0);
+  const scenarios = of('scenario').map((b, i) => (mark(`/scenarios/${i}`, b), scenarioOf(b)));
+  return {
+    version: 2, ...restOf(projectBlock ?? { type: 'project' }),
+    name: String(projectBlock?.fields?.NAME ?? ''),
+    payloadManagers, clients,
+    connector: { kind: 'direct', ...(bps ? { bitsPerSecond: bps } : {}) },
+    ...(behaviours.length ? { deviceBehaviours: behaviours } : {}),
+    ...(scenarios.length ? { scenarios } : {}),
+    ...(connectorBlock ? restOf(connectorBlock) : {}),
+  };
 }

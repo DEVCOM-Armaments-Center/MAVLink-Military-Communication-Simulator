@@ -17,6 +17,7 @@
       }
       @media (pointer: coarse) { :root { --control: 44px; } }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       body { font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--page); max-width: 90rem; margin: 0 auto; padding: var(--s4); }
       h1 { font-size: 20px; margin: 0; }
       h2 { font-size: 16px; margin: 0 0 var(--s2); }
@@ -142,12 +143,24 @@
       .file:hover { background: var(--soft); }
       .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
       .file input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-      .switch { display: flex; }
-      .switch button { border-radius: 0; }
-      .switch button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
-      .switch button:last-child { border-radius: 0 var(--radius) var(--radius) 0; margin-left: -1px; }
-      .switch button[aria-pressed='true'] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; position: relative; }
-      #blocks { height: min(75vh, 40rem); margin-top: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--muted); }
+      /* Steps: one path through the editor; the current step is marked. */
+      .project > section:first-child { container-type: inline-size; }
+      .steps { list-style: none; padding: 0; margin: var(--s3) 0 var(--s2); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); }
+      @container (min-width: 52rem) { .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+      .steps button { width: 100%; height: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 var(--s2); text-align: left; padding: var(--s1) var(--s2); }
+      .steps .chip { grid-column: 2; justify-self: start; }
+      .steps .n { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+      .steps .chip:empty { display: none; }
+      .steps button[aria-current='step'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+      .steps button[aria-current='step'] .n { background: var(--accent); border-color: var(--accent); color: var(--page); }
+      .step-nav { justify-content: space-between; }
+      .step-nav #step-next { margin-left: auto; }
+      .settings { margin-top: var(--s2); }
+      #blocks .blocklyToolboxCategoryLabel, #blocks .blocklyTreeLabel { font: 600 var(--small) system-ui, sans-serif; }
+      .settings > .project-form > fieldset { margin-top: 0; }
+      .files { margin-top: var(--s3); }
+      .files > summary { cursor: pointer; padding: var(--s2) 0; }
+      #blocks { height: min(70vh, 36rem); margin-top: var(--s2); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; color: var(--muted); }
       #open-url { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: end; }
       #open-url label { display: flex; flex-direction: column; flex: 1 1 16rem; font-size: var(--small); }
       #open-url input, #share-link { min-height: var(--control); padding: 0 var(--s2); border: 1px solid var(--line); border-radius: var(--radius); width: 100%; }
@@ -228,31 +241,43 @@
 
     <div class="project">
       <section class="pane" aria-labelledby="project-heading">
-        <h2 id="project-heading">Project</h2>
-        <p class="small muted">Describe your Payload Managers, Payloads and Functions, and script the Device and your Scenarios; the run and the requirements update as you type. Your Project is kept in this browser.</p>
-        <div class="actions">
-          <button id="export" type="button">Export Project file</button>
-          <label class="file">Import Project file <input id="import" type="file" accept=".json,application/json" /></label>
-          <button id="share" type="button">Copy share link</button>
+        <div class="pane-head">
+          <h2 id="project-heading">Project</h2>
+          <details class="info"><summary>About</summary><p>Build your Project in four steps, with blocks that nest the way the protocol's objects do: a Payload Manager holds its Payloads, a Payload its Functions, a Function its Device. A block accepts only what belongs inside it; select a block to edit its other settings below the blocks. The run and the requirements update as you edit. Your Project is kept in this browser.</p></details>
         </div>
-        <details>
-          <summary class="small">Open a Project file from a URL</summary>
+        <ol class="steps" id="steps" aria-label="Steps">
+          <li><button type="button" data-step="1"><span class="n">1</span><span>Payload Manager</span><span class="chip bad"></span></button></li>
+          <li><button type="button" data-step="2"><span class="n">2</span><span>Payloads and Functions</span><span class="chip bad"></span></button></li>
+          <li><button type="button" data-step="3"><span class="n">3</span><span>Clients and Connector</span><span class="chip bad"></span></button></li>
+          <li><button type="button" data-step="4"><span class="n">4</span><span>Run and watch</span><span class="chip bad"></span></button></li>
+        </ol>
+        <p id="step-lead" class="small"></p>
+        <div id="step-start" class="actions"><button id="new-project" type="button">Start a new Project</button></div>
+        <div id="blocks">Loading blocks…</div>
+        <ul id="step-problems" class="items"></ul>
+        <div id="block-settings" class="settings"></div>
+        <div class="actions step-nav">
+          <button id="step-back" type="button">Back</button>
+          <button id="step-next" type="button"></button>
+        </div>
+        <details class="files">
+          <summary class="small">Export, import and share</summary>
+          <div class="actions">
+            <button id="export" type="button">Export Project file</button>
+            <label class="file">Import Project file <input id="import" type="file" accept=".json,application/json" /></label>
+            <button id="share" type="button">Copy share link</button>
+          </div>
           <form id="open-url">
-            <label>URL <input id="url" type="url" required placeholder="https://raw.githubusercontent.com/…/project.json" /></label>
+            <label>Open a Project file from a URL <input id="url" type="url" required placeholder="https://raw.githubusercontent.com/…/project.json" /></label>
             <button type="submit">Open from URL</button>
           </form>
+          <input id="share-link" readonly hidden aria-label="Share link" />
         </details>
-        <input id="share-link" readonly hidden aria-label="Share link" />
         <div id="io-status" role="status" class="small"></div>
-        <div class="pane-head">
-          <div class="switch" role="group" aria-label="Edit the Project with">
-            <button id="view-forms" type="button" aria-pressed="true">Edit with forms</button>
-            <button id="view-blocks" type="button" aria-pressed="false">Edit with blocks</button>
-          </div>
-          <details class="info"><summary>About blocks</summary><p>Blocks script the Device behind each function, and your own Scenarios: operator decisions, Connector Faults and timed Device events. They edit the same Project as the forms and are saved, exported and shared with it. No block can change how the Payload Manager or the Clients follow the protocol. A Scenario you script appears first under Run.</p></details>
-        </div>
-        <div id="editor"></div>
-        <div id="blocks" hidden></div>
+        <details id="advanced" class="files">
+          <summary class="small">Full form (advanced): every field on one page</summary>
+          <div id="editor"></div>
+        </details>
       </section>
       <section class="pane" aria-labelledby="requirements-heading">
         <h2 id="requirements-heading">What the payload must implement</h2>

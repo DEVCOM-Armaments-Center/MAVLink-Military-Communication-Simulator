@@ -12,6 +12,7 @@ import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogu
 import { defined, eventsMetadata, unpackArgs } from './events.ts';
 import { describe } from './ftp.ts';
 import { projectForm } from './editor.ts';
+import type { Selection } from './block-editor.ts';
 import { profileKey } from './profiles.ts';
 import { type Row, row, rowText } from './view.ts';
 import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
@@ -57,7 +58,7 @@ exampleSelect.append(el('option', { value: '', textContent: 'None: your own Proj
 for (const [key, p] of examples) exampleSelect.append(el('option', { value: key, textContent: p.name }));
 
 let project: Project;
-let showErrors: ReturnType<typeof projectForm>['showErrors'];
+let showErrors: ReturnType<typeof projectForm>['showErrors'] = () => [];
 let scenario: Scenario;
 let result: Result;
 let checks: ReturnType<typeof check> = [];
@@ -75,35 +76,98 @@ const STORE = 'payload-connector-sim:project';
 /** Opens a Project in the editor and the simulator. */
 function open(p: Project) {
   project = p;
-  editProject();
+  refresh();
+}
+
+/** The Project changed other than through the blocks: show it in them and the form, and replay it. */
+function refresh() {
+  renderForm();
   blocks?.show(project);
+  load();
 }
 
-// Blocks: another view of the Project, loaded on first use. While it is shown the form is hidden, so only one edits at a time.
-let blocks: { show(p: Project): void; resize(): void } | undefined;
-async function showBlocks(on: boolean) {
-  $('view-forms').setAttribute('aria-pressed', String(!on));
-  $('view-blocks').setAttribute('aria-pressed', String(on));
-  $('editor').hidden = on;
-  $('blocks').hidden = !on;
-  if (!on) return editProject(); // the form shows what the blocks wrote
-  if (!blocks) {
-    $('blocks').textContent = 'Loading blocks…';
-    const loaded = await import('./block-editor.ts').catch(() => null);
-    if (!loaded) return void ($('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the forms still edit everything.');
-    const { blockEditor } = loaded;
-    $('blocks').textContent = '';
-    blocks = blockEditor($('blocks'), (p) => { project = p; editProject(); });
+// The editor: four steps along one path, each editing its part of the Project with blocks. The
+// full form is an advanced view, folded, and rendered only while it is open.
+const STEPS = [
+  { name: 'Payload Manager', lead: 'Start from an Example under Run, or start a new Project. Put a Payload Manager in the Project block, and set its MAVLink identity, tier and clock.' },
+  { name: 'Payloads and Functions', lead: 'Inside a Payload Manager, add its Payloads; inside a Payload, its Functions with their type, pattern and flags. Give a Function its Device to script how it answers.' },
+  { name: 'Clients and Connector', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed; its settings hold a Router, the vehicle\u2019s landed state and operator control.' },
+  { name: 'Run and watch', lead: 'Choose a Scenario under Run and press Play: the messages appear under Messages on the Connector. Script your own Scenarios here, if you like; yours come first under Run.' },
+];
+let stepNo = 1;
+let problems: { path: string; message: string }[] = [];
+/** The step whose blocks hold the object at a JSON Pointer. */
+const stepOf = (path: string) =>
+  /^\/(payloadManagers\/\d+\/payloads|deviceBehaviours)/.test(path) ? 2 : /^\/(clients|connector|router|landedState|operatorControl)/.test(path) ? 3 : /^\/scenarios/.test(path) ? 4 : 1;
+const NOUNS: Record<string, string> = { project: 'Project', manager: 'Payload Manager', function: 'Function', function_device: 'Device', device: 'Device', client: 'Client', connector: 'Connector and vehicle', scenario: 'Scenario' };
+
+function setStep(n: number) {
+  stepNo = n;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#steps button')) {
+    if (+b.dataset.step! === n) b.setAttribute('aria-current', 'step');
+    else b.removeAttribute('aria-current');
   }
-  blocks.show(project);
+  $('step-lead').textContent = STEPS[n - 1].lead;
+  $('step-start').hidden = n !== 1;
+  $('step-back').hidden = n === 1;
+  $('step-next').textContent = n < 4 ? `Next: ${STEPS[n].name}` : 'Go to Play';
+  blocks?.step(n);
+  showProblems();
 }
 
-/** Renders the form for the Project; adding or removing items renders it again. */
-function editProject() {
-  const f = projectForm(schema, project as any, (structural) => (structural ? editProject() : load()));
+/** Each problem on its block; the ones in another step listed with a way there, and counted on that step. */
+function showProblems() {
+  const off = blocks ? blocks.mark(problems) : problems;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#steps button')) {
+    const count = problems.filter((p) => stepOf(p.path) === +b.dataset.step!).length;
+    b.querySelector('.chip')!.textContent = count ? `${count} to fix` : '';
+  }
+  $('step-problems').replaceChildren(...off.map((p) => {
+    const n = stepOf(p.path);
+    const go = el('button', { type: 'button', className: 'item' }, el('span', { className: 'label', textContent: `${p.path || 'Project'}: ${p.message}` }), el('span', { className: 'chip bad', textContent: n === stepNo ? 'Here' : `Step ${n}` }));
+    go.onclick = () => setStep(n);
+    return el('li', {}, go);
+  }));
+}
+
+/** A block's settings: the keys of its schema it does not show itself. */
+function blockSettings(s: Selection | null) {
+  const host = $('block-settings');
+  const say = (text: string) => host.replaceChildren(el('p', { className: 'muted small', textContent: text }));
+  if (!s) return say('Select a block to edit its settings here.');
+  const only = s.schema;
+  if (!only) return say('Everything about this block is on the block.');
+  const render = () => host.replaceChildren(projectForm(only, s.data, (structural) => { s.save(s.data); if (structural) render(); }, `${NOUNS[s.type] ?? 'Step'} settings`).form);
+  render();
+}
+
+// Blocks: loaded on first use, so that Blockly stays out of the main bundle; the page asks for them at once.
+let blocks: { show(p: Project): void; step(n: number): void; mark(p: { path: string; message: string }[]): { path: string; message: string }[] } | undefined;
+async function loadBlocks() {
+  const loaded = await import('./block-editor.ts').catch(() => null);
+  if (!loaded) {
+    $('blocks').textContent = 'The blocks could not be loaded. Check your connection and reload the page; the full form below still edits everything.';
+    return;
+  }
+  $('blocks').textContent = '';
+  blocks = loaded.blockEditor($('blocks'), (p) => { project = p; renderForm(); load(); }, blockSettings);
+  blocks.step(stepNo);
+  blocks.show(project);
+  showProblems();
+}
+
+/** Renders the full form for the Project, while it is open; adding or removing items renders it again. */
+let formTimer = 0;
+function renderForm() {
+  if (!($('advanced') as HTMLDetailsElement).open) return void (showErrors = () => []);
+  const f = projectForm(schema, project as any, (structural) => {
+    if (structural) renderForm();
+    load();
+    clearTimeout(formTimer);
+    formTimer = window.setTimeout(() => blocks?.show(project), 300); // the blocks show what the form wrote
+  });
   showErrors = f.showErrors;
   $('editor').replaceChildren(f.form);
-  load();
 }
 
 /** After every change: keep the Project, check it, and replay it. */
@@ -113,18 +177,17 @@ function load() {
   const example = [...examples].find(([, p]) => JSON.stringify(p) === json)?.[0] ?? '';
   exampleSelect.value = example;
   const errors = schemaErrors(project);
-  const unplaced = showErrors(errors);
+  showErrors(errors);
+  problems = errors;
+  showProblems();
   if (errors.length) {
     setPlaying(false);
-    return $('requirements').replaceChildren(
-      el('p', { textContent: 'The Project is incomplete or does not match the Project schema; the form marks each problem.' }),
-      ...(unplaced.length ? [el('ul', { id: 'refusals' }, ...unplaced.map((e) => el('li', { textContent: `${e.path || 'Project'}: ${e.message}` })))] : []),
-    );
+    return $('requirements').replaceChildren(el('p', { textContent: 'The Project is incomplete or does not match the Project schema. Each problem is marked on its block, and counted on its step above.' }));
   }
   // A feature that needs a catalogue adds one to the Project itself, so that it is kept, exported and editable.
   const needing = project.payloadManagers.filter((m) => !m.catalogue && catalogueReasons(m).length);
   for (const m of needing) m.catalogue = catalogueDocument(m, m.payloads, 1);
-  if (needing.length) return editProject();
+  if (needing.length) return refresh();
   // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
   // The Project's own Scenarios come first; the one running stays chosen while the Project is edited.
   const options = [...(project.scenarios ?? []), ...scenarios.filter((s) => s.example === example), FREE_RUN];
@@ -144,6 +207,8 @@ function start(s: Scenario, at = 0) {
     return $('requirements').replaceChildren(el('p', { textContent: `The simulator failed on this Project: ${e}` }));
   }
   checks = check(result, scenario.checkpoints);
+  problems = result.refusals.filter((r) => r.at !== undefined).map((r) => ({ path: r.at!, message: r.text }));
+  showProblems();
   showRouter();
   playhead = at;
   selected = visible() - 1;
@@ -278,7 +343,7 @@ routerSelect.onchange = () => {
   const preset = ROUTERS.find((p) => p.id === routerSelect.value);
   if (preset) project.router = { ...preset.router, preset: preset.id };
   else delete project.router;
-  editProject();
+  refresh();
 };
 /** Shows the run's Router: none, a preset, or settings that are no preset's. */
 function showRouter() {
@@ -752,13 +817,24 @@ try {
   linkSelect.onchange = () => operate({ bitsPerSecond: +linkSelect.value });
   landedSelect.onchange = () => operate({ landedState: landedSelect.value });
   wireFiles();
-  $('view-forms').onclick = () => showBlocks(false);
-  $('view-blocks').onclick = () => showBlocks(true);
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#steps button')) b.onclick = () => setStep(+b.dataset.step!);
+  $('step-back').onclick = () => setStep(stepNo - 1);
+  $('step-next').onclick = () => {
+    if (stepNo < 4) return setStep(stepNo + 1);
+    $('play').scrollIntoView({ block: 'center' });
+    $('play').focus();
+  };
+  $('new-project').onclick = () => {
+    if (confirm('Replace the Project in the editor with a new, empty one? Export it first to keep it.')) open({ version: 2, name: 'My Project', payloadManagers: [], clients: [], connector: { kind: 'direct' } });
+  };
+  ($('advanced') as HTMLDetailsElement).ontoggle = () => renderForm();
+  setStep(1);
   $('play').onclick = () => setPlaying(!playing);
   $('step').onclick = () => { setPlaying(false); step(); };
   $('restart').onclick = () => { playhead = 0; selected = -1; setPlaying(false); render(); };
   scenarioSelect.title = 'Built-in Scenarios replay the specification’s sequences';
   await openFirst();
+  loadBlocks();
 } catch (e) {
   $('detail').textContent = `The simulator failed: ${e}`;
 }
