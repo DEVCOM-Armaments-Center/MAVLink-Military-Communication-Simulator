@@ -1,17 +1,17 @@
 {
   "name": "Concurrent Grips",
-  "description": "The Gripper has a second Client, Client B. This is the specification's Concurrent Grips. Two Clients request different grip forces at the same time. Each request contains its force, so there is no shared setting to race on. A's accepted grip counts as ACTIVATING from its acceptance. Thus the Payload Manager rejects B's grip with WRONG_STATE, and never applies B's force to A's grip. The request IDs are each Client's own, not the diagram's.",
+  "description": "The Gripper has a second Client, B. This is the specification's Concurrent Grips. Two Clients request different grip forces at the same time. Each request contains its force, so there is no shared setting to race on. A's accepted grip counts as ACTIVATING from its acceptance. Thus the Payload Manager rejects B's grip with WRONG_STATE, and never applies B's force to A's grip. The request IDs are each Client's own, not the diagram's.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#concurrent-grips",
   "example": "gripper",
   "situation": {
     "clients": [
       {
         "id": "gcs",
-        "name": "Client A"
+        "name": "Station with the first grip (A)"
       },
       {
         "id": "station-b",
-        "name": "Client B",
+        "name": "Station with the later grip (B)",
         "systemId": 254,
         "componentId": 190
       }
@@ -24,7 +24,7 @@
   ],
   "checkpoints": [
     { "label": "Payload Manager passes A's grip at 80 N to the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":80}", "from": "manager" } },
-    { "label": "Client B requests 60 N", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "station-b", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "input": "{\"grip_force_n\":60}" } } },
+    { "label": "B requests 60 N", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "station-b", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE", "input": "{\"grip_force_n\":60}" } } },
     { "label": "Payload Manager refuses B's grip with WRONG_STATE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "station-b", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_WRONG_STATE" } } },
     { "label": "B's force never reaches the Device", "message": { "name": "Device interface: Grip {\"grip_force_n\":60}", "from": "manager", "absent": true } },
     { "label": "A's grip completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "gcs", "fields": { "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }

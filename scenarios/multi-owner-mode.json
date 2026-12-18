@@ -1,12 +1,12 @@
 {
   "name": "Multi-Owner Mode",
-  "description": "This is the simulator's own Scenario for the multi-owner mode of the operator control protocol. The autopilot names the ground station (255) in gcs_main and the second station (254) in gcs_secondary. Both can send requests that change state, so the second station's self-test runs. Only gcs_main can arm or activate, because the protocol counts these as special controlled operations. Thus the Payload Manager rejects the second station's ARM with NOT_IN_CONTROL, and the ground station's ARM completes. The second station's DISARM is a stop, so the Payload Manager accepts it.",
+  "description": "This is the simulator's own Scenario for the multi-owner mode of the operator control protocol. The autopilot names the main station (255) in gcs_main and the secondary station (254) in gcs_secondary. Both can send requests that change state, so the self-test of the secondary station runs. Only gcs_main can arm or activate, because the protocol counts these as special controlled operations. Thus the Payload Manager rejects the ARM of the secondary station with NOT_IN_CONTROL, and the ARM of the main station completes. The DISARM of the secondary station is a stop, so the Payload Manager accepts it.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control",
   "example": "flashlight",
   "situation": {
     "clients": [
-      { "id": "gcs", "name": "Ground station" },
-      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+      { "id": "gcs", "name": "Main station" },
+      { "id": "second", "name": "Secondary station", "systemId": 254, "componentId": 190 }
     ],
     "payloadManagers": [
       { "id": "manager", "payloads": [
@@ -27,9 +27,9 @@
   ],
   "checkpoints": [
     { "label": "The system manager publishes gcs_main 255 and 254 in gcs_secondary", "message": { "name": "CONTROL_STATUS", "from": "router", "to": "manager", "fields": { "gcs_main": 255 } } },
-    { "label": "The second station's self-test, a request that changes the state but is not a special request, completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "The second station's ARM, a special controlled operation, is REJECTED NOT_IN_CONTROL", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_NOT_IN_CONTROL" } } },
-    { "label": "The ground station, gcs_main, arms the light", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "The second station's DISARM is a stop and completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+    { "label": "The secondary station's self-test, a request that changes the state but is not a special request, completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The secondary station's ARM, a special controlled operation, is REJECTED NOT_IN_CONTROL", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_NOT_IN_CONTROL" } } },
+    { "label": "The main station, gcs_main, arms the light", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The secondary station's DISARM is a stop and completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "second", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
   ]
 }

@@ -1,11 +1,11 @@
 {
   "name": "CONTROL_STATUS Dropped by a Router",
-  "description": "This is the simulator's own Scenario, not a specification sequence. CONTROL_STATUS comes from development.xml, not from the upstream common definitions. Thus a Router that cannot decode it treats it as it treats all dialect messages. The Router drops the message, as ArduPilot does with its default link options, or broadcasts the message. Here the drone drops it. Thus the Payload Manager never knows who is in control and never applies operator control. The Clients cannot show it either. The drone also drops the payload messages. See Payload Messages Dropped by a Router.",
+  "description": "This is the simulator's own Scenario, not a specification sequence. CONTROL_STATUS comes from development.xml, not from the upstream common definitions. Thus a Router that cannot decode it treats it as it treats all dialect messages. The Router drops the message, as ArduPilot does with its default link options, or broadcasts the message. Here the drone drops it. Thus the Payload Manager never knows who is in control and never applies operator control. The ground station and the other station cannot show it either. The drone also drops the payload messages. See Payload Messages Dropped by a Router.",
   "example": "flashlight",
   "situation": {
     "clients": [
       { "id": "gcs", "name": "Ground station" },
-      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+      { "id": "second", "name": "Other station", "systemId": 254, "componentId": 190 }
     ]
   },
   "operatorControl": { "systemManager": { "id": "autopilot", "name": "Autopilot", "systemId": 1, "componentId": 1 }, "gcsMain": 255, "takeoverAllowed": true },

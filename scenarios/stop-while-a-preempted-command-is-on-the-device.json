@@ -1,12 +1,12 @@
 {
   "name": "Stop While a Preempted Command Is on the Device",
-  "description": "The ARM of the ground station is on the Device when the DISARM of the second station preempts it. A link-loss policy then disarms the light. But the DISARM of the second station stays outstanding, because the ARM is still on the Device. The late ARM shows ARMED from the request of the ground station. Then the DISARM of the second station completes from the answer of the Device.",
+  "description": "The ARM of the ground station is on the Device when the DISARM of the station that disarms, a second ground station, preempts it. A link-loss policy then disarms the light. But the DISARM of the second station stays outstanding, because the ARM is still on the Device. The late ARM shows ARMED from the request of the ground station. Then the DISARM of the second station completes from the answer of the Device.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stop-while-a-preempted-command-is-on-the-device",
   "example": "flashlight",
   "situation": {
     "clients": [
       { "id": "gcs", "name": "Ground station" },
-      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+      { "id": "second", "name": "Station that disarms", "systemId": 254, "componentId": 190 }
     ],
     "payloadManagers": [
       { "id": "manager", "payloads": [

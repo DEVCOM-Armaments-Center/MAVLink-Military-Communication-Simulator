@@ -1,12 +1,12 @@
 {
   "name": "Second Station Through the Router",
-  "description": "This is the simulator's own Scenario for Lesson 9. Two ground stations reach the Flashlight through the drone. The drone is a Router built with the dialect, so it forwards each PAYLOAD_* message to its target. The autopilot, the system manager of the vehicle, names the ground station (system 255) in control. The second ground station (system 254) tries to switch on the light, and the Payload Manager rejects the request with NOT_IN_CONTROL. The operator of the second station requests control of the Payload Manager. Takeover is allowed, so the Payload Manager grants control and publishes its own CONTROL_STATUS. Then the operator sends a new ACTIVATE, and the light switches on. The ground station sees each state through the Router.",
+  "description": "This is the simulator's own Scenario for Lesson 9. Two ground stations reach the Flashlight through the drone. The drone is a Router built with the dialect, so it forwards each PAYLOAD_* message to its target. The autopilot, the system manager of the vehicle, names the ground station (system 255) in control. The station not in control, a second ground station (system 254), tries to switch on the light, and the Payload Manager rejects the request with NOT_IN_CONTROL. The operator of the second station requests control of the Payload Manager. Takeover is allowed, so the Payload Manager grants control and publishes its own CONTROL_STATUS. Then the operator sends a new ACTIVATE, and the light switches on. The ground station sees each state through the Router.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#request-from-a-station-not-in-control",
   "example": "flashlight",
   "situation": {
     "clients": [
       { "id": "gcs", "name": "Ground station" },
-      { "id": "second", "name": "Second ground station", "systemId": 254, "componentId": 190 }
+      { "id": "second", "name": "Station not in control", "systemId": 254, "componentId": 190 }
     ]
   },
   "router": { "behaviour": "route-by-target", "preset": "dialect" },

@@ -1,17 +1,17 @@
 {
   "name": "Requests Routed by Target",
-  "description": "The Payload Manager of the Flashlight is Manager 1/1. A second Payload Manager, 1/191, has a marker light. Each manager has its own payload 1. This is the simulator's own Scenario, not a specification sequence. It uses the same request as Requests Through a Router, but through a Router that is built with the dialect. This Router reads the target of all PAYLOAD_* messages. For this reason, the request reaches only Payload Manager 1/1, and its status reaches only ground station A. A report names no target, and the Router still sends it to all other links.",
+  "description": "The flashlight manager (1/1) is the Payload Manager of the Flashlight. A second Payload Manager, the marker light manager (1/191), has a marker light. Each manager has its own payload 1. This is the simulator's own Scenario, not a specification sequence. It uses the same request as Requests Through a Router, but through a Router that is built with the dialect. This Router reads the target of all PAYLOAD_* messages. For this reason, the request reaches only Payload Manager 1/1, and its status reaches only station A. A report names no target, and the Router still sends it to all other links.",
   "example": "flashlight",
   "situation": {
     "clients": [
-      { "id": "gcs", "name": "Ground station A" },
-      { "id": "gcs-b", "name": "Ground station B", "systemId": 254, "componentId": 190 }
+      { "id": "gcs", "name": "Requester (A)" },
+      { "id": "gcs-b", "name": "Other station (B)", "systemId": 254, "componentId": 190 }
     ],
     "payloadManagers": [
-      { "id": "manager", "name": "Manager 1/1", "componentId": 1, "payloads": [
+      { "id": "manager", "name": "Flashlight manager", "componentId": 1, "payloads": [
         { "payloadId": 1, "functions": [{ "functionId": 1, "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }] }
       ] },
-      { "id": "manager-b", "name": "Manager 1/191", "systemId": 1, "componentId": 191, "payloads": [
+      { "id": "manager-b", "name": "Marker light manager", "systemId": 1, "componentId": 191, "payloads": [
         { "payloadId": 1, "label": "Marker light", "category": "PAYLOAD_CATEGORY_EFFECTOR", "functions": [
           { "functionId": 1, "label": "Strobe", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }
         ] }
@@ -27,12 +27,12 @@
     { "atMs": 1500, "client": "gcs", "manager": "manager", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 1, "functionId": 1 }
   ],
   "checkpoints": [
-    { "label": "Ground station A sends PAYLOAD_OPERATION_REQUEST(target=1/1, RUN_SELF_TEST) to the Router", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "to": "router", "fields": { "target_system": 1, "target_component": 1, "request_id": 3 } } },
+    { "label": "Station A sends PAYLOAD_OPERATION_REQUEST(target=1/1, RUN_SELF_TEST) to the Router", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "to": "router", "fields": { "target_system": 1, "target_component": 1, "request_id": 3 } } },
     { "label": "The Router reads the target: manager 1/191 never receives a request", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "to": "manager-b", "absent": true } },
     { "label": "It forwards the request to manager 1/1 only", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "router", "to": "manager", "fields": { "request_id": 3 } } },
-    { "label": "Ground station B never receives a status: each is addressed to A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "to": "gcs-b", "absent": true } },
-    { "label": "PAYLOAD_STATE names no target, so it still reaches ground station B", "message": { "name": "PAYLOAD_STATE", "from": "router", "to": "gcs-b", "fields": { "payload_id": 1, "function_id": 1, "original_component_id": 1, "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
-    { "label": "The Router forwards the COMPLETED status to ground station A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "target_system": 255, "target_component": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "Ground station A shows its request 3 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/1": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
+    { "label": "Station B never receives a status: each is addressed to A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "to": "gcs-b", "absent": true } },
+    { "label": "PAYLOAD_STATE names no target, so it still reaches station B", "message": { "name": "PAYLOAD_STATE", "from": "router", "to": "gcs-b", "fields": { "payload_id": 1, "function_id": 1, "original_component_id": 1, "change_source": "PAYLOAD_CHANGE_SOURCE_REQUEST" } } },
+    { "label": "The Router forwards the COMPLETED status to station A", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "target_system": 255, "target_component": 190, "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Station A shows its request 3 COMPLETED with SUCCESS", "belief": { "client": "gcs", "expect": { "1/1": { "requests": { "3": { "stage": "COMPLETED", "result": "SUCCESS" } } } } } }
   ]
 }
