@@ -80,7 +80,7 @@
         <code>COMMAND_LONG</code> and <code>COMMAND_ACK</code>. The Client finds the Payload Manager and receives
         <code>COMMAND_ACK</code> for its commands. But no <code>PAYLOAD_*</code> message arrives. The service does not
         operate across this router, and the link does not show the cause. The specification has no rule for this
-        condition. This data comes from the firmware source code.
+        condition. This data is from the firmware source code.
       </li>
     </ul>
     <p>
@@ -99,7 +99,7 @@
     <p>
       The Router select puts the drone between the Clients and the Payload Managers. Each preset uses one of the three
       behaviours above. Each preset also gives the source of its data: the firmware release and commit, the source
-      lines, and the exact parameter on each link. Each firmware preset comes from the source code, not from a test in
+      lines, and the exact parameter on each link. Each firmware preset is from the source code, not from a test in
       SITL. Do not rely on a preset on a signed link. Its behaviour on a signed link is unknown. ArduPilot Copter 4.7.3
       and PX4 v1.18.0 do not send <code>CONTROL_STATUS</code> as the system manager. Thus, on these autopilots, no
       Payload Manager receives operator control from the vehicle. Nobody checked the defaults for specific boards.
@@ -108,13 +108,13 @@
 
     <h2 id="who-implements">Requirements for each party</h2>
     <p>
-      The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. The
+      The parent connector specification puts the Payload Manager on the payload side of the Connector. The
       Payload Manager moves with the payload. When you demate the payload, the Payload Manager and its link stop. When
       you mate a payload, a Payload Manager starts with a new <code>manager_epoch</code>. The Router and the autopilot are
       on the aircraft side. The Clients are behind them.
     </p>
     <p>
-      Each row comes from one bullet of the "How to Implement" lists in the specification, or from the router rule
+      Each row is from one bullet of the "How to Implement" lists in the specification, or from the router rule
       above. The "Requirements for the payload" panel shows the items of the Payload Manager for the Project that you
       run, with sizes and rates.
     </p>
