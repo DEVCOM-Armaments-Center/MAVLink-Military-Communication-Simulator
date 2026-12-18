@@ -173,7 +173,20 @@
       .info > summary { cursor: pointer; color: var(--accent); list-style: none; }
       .info > summary::-webkit-details-marker { display: none; }
       .info > summary::before { content: 'ⓘ '; }
-      .info[open] > :not(summary) { position: absolute; z-index: 10; right: 0; width: min(22rem, 80vw); margin-top: var(--s1); padding: var(--s3); background: var(--page); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--text); }
+      .info[open] > :not(summary) { position: absolute; z-index: 10; right: 0; width: min(27rem, 80vw); margin-top: var(--s1); padding: var(--s3) var(--s4); background: var(--page); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow); color: var(--text); line-height: 1.45; }
+      .info h3 { margin: 0 0 var(--s2); font-size: var(--small); }
+      .info p { margin: var(--s2) 0; }
+      .info ul { margin: var(--s2) 0 0; padding-left: var(--s4); }
+      .info li { margin-bottom: var(--s1); }
+      .info li::marker { color: var(--muted); }
+      /* A key: each mark on the left, what it means on the right. */
+      .info .key { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s3); margin: 0; }
+      .info .key dt { font-weight: 600; display: flex; align-items: center; align-self: start; gap: var(--s1); white-space: nowrap; }
+      .info .key dt svg { width: 28px; height: 8px; }
+      .info .key dd { margin: 0; }
+      /* The blocks that go into each other, in order, as a chain. */
+      .info .nest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); color: var(--muted); }
+      .info .nest span { padding: 1px var(--s2); border: 1px solid var(--line); border-radius: 999px; background: var(--soft); color: var(--text); font-size: 13px; font-weight: 600; }
 
       /* Diagram: the visual centre. Lanes fill the pane; it scrolls only down. */
       .diagram { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overflow-x: hidden; margin-top: var(--s2); }
@@ -271,6 +284,10 @@
       .steps button[aria-current='step'] .n { background: var(--accent); border-color: var(--accent); color: var(--page); }
       .step-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
       .step-head #step-lead { flex: 1 1 20rem; margin: 0; }
+      #step-lead ol { margin: 0; padding-left: var(--s6); }
+      #step-lead li { padding-left: var(--s1); }
+      #step-lead li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+      #step-lead p { margin: var(--s1) 0 0; }
       .step-nav { display: flex; gap: var(--s2); margin-left: auto; }
       #cannot-run h3 { margin-top: 0; font-size: var(--small); }
       #cannot-run .item { padding-left: 0; background: none; }
@@ -400,7 +417,17 @@
         <div class="pane-head">
           <h2 id="project-heading">Project</h2>
           <button id="show-tour" type="button" class="link">Show the tour</button>
-          <details class="info"><summary>About Projects</summary><p>Make your Project in four steps. Put each block into the block that contains it: a Payload Manager contains Payloads, a Payload contains Functions, and a Function contains its Device. A block accepts only the blocks that can go into it. To change the other settings of a block, select the block. The run and the requirements change when you edit the Project. This browser keeps your Project.</p></details>
+          <details class="info"><summary>About Projects</summary><div>
+            <h3>Make your Project in four steps</h3>
+            <p>Put each block into the block that contains it:</p>
+            <p class="nest"><span>Payload Manager</span>›<span>Payload</span>›<span>Function</span>›<span>Device</span></p>
+            <ul>
+              <li>A block accepts only the blocks that can go into it.</li>
+              <li>To change the other settings of a block, select the block.</li>
+              <li>The run and the requirements change when you edit the Project.</li>
+              <li>This browser keeps your Project.</li>
+            </ul>
+          </div></details>
         </div>
         <ol class="steps" id="steps" aria-label="Steps">
           <li><button type="button" data-step="1"><span class="n">1</span><span>Payload Manager</span><span class="chip bad"></span></button></li>
@@ -409,7 +436,7 @@
           <li><button type="button" data-step="4"><span class="n">4</span><span>Run</span><span class="chip bad"></span></button></li>
         </ol>
         <div class="step-head">
-          <p id="step-lead" class="small"></p>
+          <div id="step-lead" class="small"></div>
           <div class="step-nav">
             <span id="step-start"><button id="new-project" type="button">Start a new Project</button></span>
             <button id="step-back" type="button">Back</button>
@@ -436,7 +463,17 @@
           </nav>
           <span id="link-state" class="chip bad" role="status" hidden></span>
           <details class="menu" id="checkpoints-section"><summary>Checkpoints <span id="checkpoints-count" class="chip"></span></summary><div class="menu-body"><ul id="checkpoints"></ul></div></details>
-          <details class="info"><summary>How to read</summary><p>Each column shows one party, and each row shows one message at its time of receipt. On a direct Connector, all parties receive all messages. With a Router, the Router receives each message and forwards it. An arrowhead points to each party that receives the message. The labels above the columns show the sides: the Clients, the vehicle, and each Payload Manager with its Device. The number under a name is the MAVLink address of the party (system/component). Compare it with target_system and target_component in the fields. A dotted arrow shows an event outside the Connector, with no MAVLink frame.</p></details>
+          <details class="info"><summary>How to read</summary><div>
+            <h3>How to read the diagram</h3>
+            <dl class="key">
+              <dt>Column</dt><dd>One party. The labels above the columns show the sides: the Clients, the vehicle, and each Payload Manager with its Device.</dd>
+              <dt><code>1/25</code></dt><dd>The MAVLink address of the party (system/component). Compare it with <code>target_system</code> and <code>target_component</code> in the fields.</dd>
+              <dt>Row</dt><dd>One message, at the time that it is received.</dd>
+              <dt><svg viewBox="0 0 40 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="currentColor" /><path d="M31 1 39 5 31 9z" fill="currentColor" /></svg> Arrow</dt><dd>The arrowhead points to each party that receives the message.</dd>
+              <dt><svg viewBox="0 0 40 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="currentColor" stroke-dasharray="2 3" /><path d="M31 1 39 5 31 9z" fill="currentColor" /></svg> Dotted</dt><dd>An event outside the Connector, with no MAVLink frame.</dd>
+            </dl>
+            <p class="muted">On a direct Connector, all parties receive all messages. With a Router, the Router receives each message and forwards it.</p>
+          </div></details>
         </div>
         <section id="diagram-panel" class="pane messages" role="tabpanel" aria-labelledby="tab-diagram">
           <div id="diagram" class="diagram"></div>

@@ -9,11 +9,12 @@ import { $, el } from './dom.ts';
 import { projectForm } from './editor.ts';
 import { type Problem, byStep, plain, stepOf } from './problems.ts';
 
+/** Each step: what to do, one short action a line, then one note on what the simulator does. */
 const STEPS = [
-  { name: 'Payload Manager', lead: 'Select an Example in the top bar, or start a new Project. Put a Payload Manager in the Project block. Set the MAVLink identity and the clock of the Payload Manager. The simulator adds a catalogue only when a feature uses one.' },
-  { name: 'Payloads', lead: 'Add the Payloads in a Payload Manager. Add the Functions in each Payload. Set the type, the activation pattern and the flags of each Function. Add a Device to a Function to set how the Device answers.' },
-  { name: 'Clients', lead: 'Add the Clients that operate the payloads. The Connector block sets the link speed. The settings of the Connector block contain the Router, the landed state of the vehicle and operator control.' },
-  { name: 'Run', lead: 'Select a Scenario in the top bar. Push Play. The messages show in the Diagram, beside the blocks. You can also make your own Scenarios here. Your Scenarios are first in the Scenario list.' },
+  { name: 'Payload Manager', todo: ['Select an Example in the top bar, or start a new Project.', 'Put a Payload Manager in the Project block.', 'Set its MAVLink identity and its clock.'], note: 'The simulator adds a catalogue only when a feature uses one.' },
+  { name: 'Payloads', todo: ['Add Payloads to a Payload Manager.', 'Add Functions to each Payload.', 'Set the type, the activation pattern and the flags of each Function.', 'To set how a Device answers, add a Device to its Function.'] },
+  { name: 'Clients', todo: ['Add the Clients that operate the payloads.', 'Set the link speed in the Connector block.'], note: 'The settings of the Connector block contain the Router, the landed state of the vehicle and operator control.' },
+  { name: 'Run', todo: ['Select a Scenario in the top bar.', 'Push Play. The messages show in the Diagram.'], note: 'You can also make your own Scenarios here. They are first in the Scenario list.' },
 ];
 const NOUNS: Record<string, string> = { project: 'Project', manager: 'Payload Manager', function: 'Function', function_device: 'Device', device: 'Device', client: 'Client', connector: 'Connector and vehicle', scenario: 'Scenario' };
 
@@ -46,7 +47,8 @@ export function stepsEditor(ctx: StepsContext) {
       if (+b.dataset.step! === n) b.setAttribute('aria-current', 'step');
       else b.removeAttribute('aria-current');
     }
-    $('step-lead').textContent = STEPS[n - 1].lead;
+    const { todo, note } = STEPS[n - 1];
+    $('step-lead').replaceChildren(el('ol', {}, ...todo.map((t) => el('li', { textContent: t }))), ...(note ? [el('p', { className: 'muted', textContent: note })] : []));
     $('step-start').hidden = n !== 1;
     $('step-back').hidden = n === 1;
     $('step-next').textContent = n < 4 ? `Next: ${STEPS[n].name}` : 'Go to the Play button';
