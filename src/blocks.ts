@@ -208,8 +208,8 @@ export const BLOCKS = [
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
-    type: 'fault_restart', colour: FAULT, tooltip: 'The Payload Manager restarts with a new manager epoch.',
-    message0: 'at %1 s, manager %2 restarts', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }],
+    type: 'fault_manager', colour: FAULT, tooltip: 'The Payload Manager restarts with a new manager epoch. Or it is demated with its payload and sends nothing, or mated again and switches on with a new manager epoch.',
+    message0: 'at %1 s, manager %2 %3', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }, dropdown('FAULT', [['restarts', 'restart'], ['is demated', 'demate'], ['is mated', 'mate']])],
     previousStatement: 'fault', nextStatement: 'fault',
   },
   {
@@ -312,11 +312,11 @@ function deviceOf(b: Block, owner?: Pick<DeviceBehaviour, 'manager' | 'payloadId
   const operations: NonNullable<DeviceBehaviour['operations']> = {};
   const events: NonNullable<DeviceBehaviour['events']> = [];
   const inhibitions: NonNullable<DeviceBehaviour['inhibitions']> = [];
+  let unit: unknown;
   for (const s of unchain(b.inputs?.DO)) {
     const g = s.fields!;
     if (s.type === 'device_operation') operations[String(g.OPERATION)] = { durationMs: ms(g.SECONDS), outcome: g.OUTCOME as any, ...restOf(s) };
-    const activate = operations.PAYLOAD_OPERATION_ACTIVATE;
-    if (s.type === 'device_unit_fate' && activate) activate.unit = g.UNIT as any; // shortcut: ignored without an ACTIVATE block; warn on the block if visitors trip on it
+    if (s.type === 'device_unit_fate') unit = g.UNIT;
     if (s.type === 'device_event') events.push({ atMs: ms(g.SECONDS), activationState: String(g.STATE), changeSource: g.SOURCE as any, ...restOf(s) });
     if (s.type === 'device_health') events.push({ atMs: ms(g.SECONDS), health: String(g.HEALTH), ...restOf(s) });
     if (s.type === 'device_profile_event') {
@@ -329,6 +329,8 @@ function deviceOf(b: Block, owner?: Pick<DeviceBehaviour, 'manager' | 'payloadId
       d.resource = { capacity: Number(g.CAPACITY), ...(unitEvents.length ? { events: unitEvents } : {}), ...restOf(s) };
     }
   }
+  const activate = operations.PAYLOAD_OPERATION_ACTIVATE;
+  if (unit && activate) activate.unit = unit as any; // shortcut: ignored without an ACTIVATE block; warn on the block if visitors trip on it
   const resource = d.resource;
   delete d.resource; // keep the schema's key order
   return { ...d, ...(Object.keys(operations).length ? { operations } : {}), ...(events.length ? { events } : {}), ...(resource ? { resource } : {}), ...(inhibitions.length ? { inhibitions } : {}), ...restOf(b) };
@@ -337,7 +339,12 @@ function deviceOf(b: Block, owner?: Pick<DeviceBehaviour, 'manager' | 'payloadId
 const at = (o: { atMs: number }) => ({ SECONDS: o.atMs / 1000 });
 const omit = (o: Record<string, unknown>, defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && v !== defaults[k]));
 
-const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command', 'control']) });
+const actionBlock = (a: ClientAction): Block => {
+  const b = actionFields(a);
+  // A profile's input and the action's other kept keys share the one data string.
+  const data = { ...restOf(b), ...restOf({ type: '', ...rest(a, ACTION_SHOWN) }) };
+  return { ...b, ...(Object.keys(data).length ? { data: JSON.stringify(data) } : {}) };
+};
 function actionFields(a: ClientAction): Block {
   const base = { ...at(a), CLIENT: a.client };
   if ('operation' in a) return { type: 'operator_request', fields: { ...base, OPERATION: a.operation, PAYLOAD: a.payloadId, FUNCTION: a.functionId } };
@@ -374,11 +381,12 @@ function actionFrom(b: Block): ClientAction | undefined {
 function faultBlock(c: ConnectorFault): Block {
   const f = c as any;
   const match = { COUNT: f.count ?? 1, MESSAGE: f.message ?? '', DIRECTION: f.direction === 'both' ? 'default' : (f.direction ?? 'default') };
-  const kept = rest(c, ['atMs', 'fault', 'direction', 'message', 'count', 'delayMs', 'manager', 'payloadId']); // a fields match is kept as it is
+  // A fields match is kept as it is, and so is a default written out (direction both, a 1 s delay): the log shows the fault's keys.
+  const kept = rest(c, FAULT_SHOWN.filter((k) => !(k === 'direction' && f.direction === 'both') && !(k === 'delayMs' && f.delayMs === 1000)));
   if (c.fault === 'drop' || c.fault === 'duplicate') return { type: 'fault_message', ...kept, fields: { ...at(c), FAULT: c.fault, ...match } };
   if (c.fault === 'delay') return { type: 'fault_delay', ...kept, fields: { ...at(c), ...match, HOLD: (f.delayMs ?? 1000) / 1000 } };
   if (c.fault === 'link-down' || c.fault === 'link-up') return { type: 'fault_link', ...kept, fields: { ...at(c), FAULT: c.fault, DIRECTION: match.DIRECTION } };
-  if (c.fault === 'restart') return { type: 'fault_restart', ...kept, fields: { ...at(c), MANAGER: c.manager } };
+  if (c.fault === 'restart' || c.fault === 'demate' || c.fault === 'mate') return { type: 'fault_manager', ...kept, fields: { ...at(c), MANAGER: c.manager, FAULT: c.fault } };
   return { type: 'fault_hot_swap', ...kept, fields: { ...at(c), MANAGER: f.manager, PAYLOAD: f.payloadId } };
 }
 function faultOf(b: Block): ConnectorFault | undefined {
@@ -390,14 +398,18 @@ function faultOf(b: Block): ConnectorFault | undefined {
     if (b.type === 'fault_message') return { atMs, fault: f.FAULT, ...match };
     if (b.type === 'fault_delay') return { atMs, fault: 'delay', ...match, ...omit({ delayMs: ms(f.HOLD) }, { delayMs: 1000 }) };
     if (b.type === 'fault_link') return { atMs, fault: f.FAULT, ...dir };
-    if (b.type === 'fault_restart') return { atMs, fault: 'restart', manager: String(f.MANAGER) };
+    if (b.type === 'fault_manager') return { atMs, fault: f.FAULT, manager: String(f.MANAGER) };
     if (b.type === 'fault_hot_swap') return { atMs, fault: 'hot-swap', manager: String(f.MANAGER), payloadId: Number(f.PAYLOAD) };
   })();
-  return fault && ({ ...fault, ...restOf(b) } as ConnectorFault);
+  const kept = restOf(b);
+  // A default written out stays only while the block still shows that default.
+  if (f.DIRECTION !== 'default') delete kept.direction;
+  if (ms(f.HOLD) !== 1000) delete kept.delayMs;
+  return fault && ({ ...fault, ...kept } as ConnectorFault);
 }
 
 const scenarioBlock = (s: Scenario): Block => ({
-  type: 'scenario', ...rest(s, ['name', 'untilMs', 'actions', 'faults', 'deviceBehaviours']),
+  type: 'scenario', ...rest(s, SHOWN.scenario),
   fields: { NAME: s.name, SECONDS: s.untilMs / 1000 },
   ...inputs({ OPERATORS: chain((s.actions ?? []).map(actionBlock)), CONNECTOR: chain((s.faults ?? []).map(faultBlock)), DEVICE: chain((s.deviceBehaviours ?? []).map(deviceBlock)) }),
 });
