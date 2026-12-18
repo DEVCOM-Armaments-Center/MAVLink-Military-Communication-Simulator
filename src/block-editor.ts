@@ -12,6 +12,20 @@ Blockly.common.defineBlocksWithJsonArray(BLOCKS);
 
 export type Part = 'objects' | 'parties' | 'scenarios';
 const PART: Record<string, Part> = { project: 'objects', device: 'objects', client: 'parties', connector: 'parties', scenario: 'scenarios' };
+/** Where a block that is not a top-level one belongs, for the warning on a loose one. */
+export function home(type: string): string {
+  if (type === 'manager') return 'A Payload Manager goes inside the Project block.';
+  if (type === 'payload') return 'A Payload goes inside a Payload Manager.';
+  if (type === 'function') return 'A Function goes inside a Payload.';
+  if (type === 'function_device') return 'A Device goes inside a Function.';
+  if (type === 'device_unit_event') return 'This goes inside an “it holds … units” block.';
+  if (type.startsWith('device_')) return 'This goes inside a Device block.';
+  if (type.startsWith('operator_')) return 'This goes under a Scenario’s operators.';
+  if (type.startsWith('fault_')) return 'This goes under a Scenario’s Connector.';
+  return 'Put it inside the block it belongs to.';
+}
+const START_SCALE = 0.9;
+const MIN_SCALE = 0.7;
 type Blocks = NonNullable<WorkspaceState['blocks']>['blocks'];
 
 const types = (prefix: string) => BLOCKS.map((b) => b.type).filter((t) => t.startsWith(prefix));
@@ -36,7 +50,7 @@ export interface Selection { type: string; schema?: Record<string, any>; data: R
  * `selected` gets the settings of the block the visitor selects.
  */
 export function blockEditor(host: HTMLElement, edited: (project: Project) => void, selected: (s: Selection | null) => void) {
-  const ws = Blockly.inject(host, { toolbox: { kind: 'categoryToolbox', contents: TOOLBOXES[1].contents }, renderer: 'zelos', trashcan: true, sounds: false, move: { scrollbars: true, drag: true, wheel: false }, zoom: { controls: true, wheel: true, startScale: host.clientWidth < 600 ? 0.45 : 0.6 } });
+  const ws = Blockly.inject(host, { toolbox: { kind: 'categoryToolbox', contents: TOOLBOXES[1].contents }, renderer: 'zelos', trashcan: true, sounds: false, move: { scrollbars: true, drag: true, wheel: false }, zoom: { controls: true, wheel: false, startScale: START_SCALE } });
   const parts: Record<Part, Blocks> = { objects: [], parties: [], scenarios: [] };
   let part: Part = 'objects';
   let where: Record<string, string> = {}; // the block behind each JSON Pointer
@@ -62,10 +76,51 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
         },
       } : null);
     }
+    // A block clicked in the flyout lands loose: attach it to the first free place that takes it.
+    if (e.type === Blockly.Events.BLOCK_CREATE && !loading) {
+      const id = (e as Blockly.Events.BlockCreate).blockId;
+      setTimeout(() => { const b = ws.getBlockById(id ?? ''); if (b && !ws.isDragging()) attach(b); });
+    }
     if (loading || e.isUiEvent || ws.isDragging()) return;
     clearTimeout(timer);
     timer = window.setTimeout(report, 150);
   });
+  /** Connects a loose block at the end of the first statement input that accepts it. */
+  const attach = (b: Blockly.BlockSvg) => {
+    if (b.getParent() || PART[b.type] || !b.previousConnection) return;
+    for (const host of ws.getAllBlocks(true)) {
+      if (host === b || host.isInFlyout) continue;
+      for (const input of host.inputList) {
+        const c = input.connection;
+        if (input.type !== Blockly.inputs.inputTypes.STATEMENT || !c || !c.getConnectionChecker().canConnect(c, b.previousConnection, false)) continue;
+        let last = c.targetBlock();
+        while (last?.getNextBlock()) last = last.getNextBlock();
+        const to = last ? last.nextConnection : c;
+        if (!to || !to.getConnectionChecker().canConnect(to, b.previousConnection, false)) continue;
+        to.connect(b.previousConnection);
+        b.select();
+        return;
+      }
+    }
+    // Nowhere takes it yet: put it beside the other blocks, not over them, where its warning shows.
+    const right = Math.max(0, ...ws.getTopBlocks(false).filter((t) => t !== b).map((t) => t.getBoundingRectangle().right));
+    b.moveTo(new Blockly.utils.Coordinate(right + 40, 0));
+  };
+  /** The blocks on show that belong inside another and are not: the run leaves them out. */
+  const loose = () => ws.getTopBlocks(false).filter((b) => !PART[b.type]);
+  /** Readable blocks: the start scale, smaller only as far as needed to show them all. */
+  const fitView = () => {
+    ws.setScale(START_SCALE);
+    const content = ws.getBlocksBoundingBox();
+    const view = ws.getMetricsManager().getViewMetrics(false);
+    if (content.right - content.left > view.width || content.bottom - content.top > view.height) {
+      ws.zoomToFit();
+      if (ws.scale < MIN_SCALE) ws.setScale(MIN_SCALE);
+    }
+    ws.scrollCenter();
+    const box = ws.getBlocksBoundingBox();
+    ws.scroll(-box.left * ws.scale + 24, -box.top * ws.scale + 16); // the blocks from the top left, not the middle
+  };
   let stepNo = 1;
   // Step 1 is about the Payload Managers: their Payloads fold to one line each until step 2.
   const fold = () => {
@@ -86,7 +141,7 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
     fromBlocks(all(), where);
     loading = false;
     Blockly.svgResize(ws);
-    ws.scroll(0, 0);
+    fitView();
     selected(null);
   };
   return {
@@ -123,9 +178,12 @@ export function blockEditor(host: HTMLElement, edited: (project: Project) => voi
         texts.set(b, [...(texts.get(b) ?? []), `${path.slice(at.length).replace(/^\//, '') || 'This block'}: ${message}`]);
         return false;
       });
+      for (const b of loose()) texts.set(b, [`Not connected: the run leaves it out. ${home(b.type)}`]);
       for (const [b, t] of texts) b.setWarningText(t.join('\n'));
       return off;
     },
+    /** Where each block on show that is not connected to anything that runs belongs. */
+    loose: () => loose().map((b) => home(b.type)),
     resize: () => Blockly.svgResize(ws),
   };
 }
