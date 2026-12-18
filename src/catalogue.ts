@@ -53,11 +53,25 @@ function payloadEntry(p: PayloadDecl): any {
   };
 }
 
+/**
+ * The catalogue entries of `current` payloads: the catalogue section's entry of each payload and function, else one
+ * made from its declarations, so that a Payload or Function added after the section was written still has one.
+ * Functions the payload no longer presents are left out.
+ */
+function entriesOf(m: PayloadManagerDecl, current: PayloadDecl[]): any[] {
+  return current.map((p) => {
+    const made = payloadEntry(p);
+    const entry = m.catalogue?.payloads?.find((e: any) => e.payloadId === p.payloadId) ?? made;
+    const ids = new Set(p.functions.map((f) => f.functionId));
+    const stored = entry.functions.filter((f: any) => ids.has(f.functionId));
+    return { ...entry, functions: [...stored, ...made.functions.filter((f: any) => !stored.some((s: any) => s.functionId === f.functionId))] };
+  });
+}
+
 /** A function's catalogue entry, from the catalogue section or made from its declarations; undefined for a Runtime-only manager. */
 export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId: number): any {
   if (!m.catalogue) return undefined;
-  const entry = m.catalogue.payloads?.find((e: any) => e.payloadId === p.payloadId) ?? payloadEntry(p);
-  return entry.functions.find((f: any) => f.functionId === functionId);
+  return entriesOf(m, [p])[0].functions.find((f: any) => f.functionId === functionId);
 }
 
 /**
@@ -66,7 +80,6 @@ export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId:
  */
 export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n,
   descriptorRevision = (_payloadId: number, _functionId: number) => 1): any {
-  const section = m.catalogue?.payloads ?? [];
   const bound = new Set(current.flatMap((p) => p.functions.flatMap((f) => profileRefs(p.payloadId, f).map((r) => r.instanceKey))));
   // A constraint naming a binding that is gone is removed with it (PM #runtime-changes).
   const constraints = (m.catalogue?.constraints ?? []).filter((c: any) => c.members.every((x: any) => bound.has(x.instanceKey)));
@@ -76,12 +89,11 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
     definitionManifest: { uri: MANIFEST_URI, sha256: MANIFEST_SHA256 },
     managerEpoch: String(managerEpoch),
     catalogueRevision: revision,
-    payloads: current.map((p) => {
-      const entry = section.find((e: any) => e.payloadId === p.payloadId) ?? payloadEntry(p);
-      const ids = new Set(p.functions.map((f) => f.functionId));
+    payloads: entriesOf(m, current).map((entry, i) => {
+      const p = current[i];
       return {
         ...entry, instanceEpoch: String(instanceEpoch(p.payloadId)),
-        functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => {
+        functions: entry.functions.map((f: any) => {
           const refs = profileRefs(p.payloadId, p.functions.find((d) => d.functionId === f.functionId)!, events);
           // A function whose profiles bind an event lists the events service (PM #event-bindings).
           const needsEvents = refs.some((r) => r.eventScope) && !f.serviceBindings?.some((b: any) => b.service === 'events');
@@ -148,11 +160,12 @@ export function catalogueRefusals(m: PayloadManagerDecl): { text: string; rule: 
     const keys = d && (x.actionKey ? (d.actions ?? []).map((a: any) => a.actionKey) : (d.properties ?? []).map((q: any) => q.propertyKey));
     if (!keys?.includes(x.actionKey ?? x.propertyKey)) out.push({ text: `${m.name}: constraint ${c.constraintKey} names ${x.actionKey ?? x.propertyKey} on ${x.instanceKey}, which no bound profile declares.`, rule: CATALOGUE_RULES.constraint });
   }
-  const entries = (list: any[], key: string, id: number) => list.filter((e) => e[key] === id).length;
-  for (const p of m.payloads) {
-    const n = entries(doc.payloads, 'payloadId', p.payloadId);
-    if (n !== 1) { out.push({ text: `${m.name}: payload ${p.payloadId} has ${n} catalogue entries, not one.`, rule: CATALOGUE_RULES.binding }); continue; }
-    const entry = doc.payloads.find((e: any) => e.payloadId === p.payloadId);
+  // A Payload or Function with no entry gets a made one (entriesOf); only a repeated entry is refused.
+  const merged = entriesOf(m, m.payloads);
+  for (const [i, p] of m.payloads.entries()) {
+    const n = doc.payloads.filter((e: any) => e.payloadId === p.payloadId).length;
+    if (n > 1) { out.push({ text: `${m.name}: payload ${p.payloadId} has ${n} catalogue entries, not one.`, rule: CATALOGUE_RULES.binding }); continue; }
+    const entry = merged[i];
     for (const f of p.functions) {
       const fn = entry.functions.filter((e: any) => e.functionId === f.functionId);
       if (fn.length !== 1) { out.push({ text: `${m.name}, ${p.label}: function ${f.functionId} has ${fn.length} catalogue entries, not one.`, rule: CATALOGUE_RULES.binding }); continue; }
@@ -161,13 +174,6 @@ export function catalogueRefusals(m: PayloadManagerDecl): { text: string; rule: 
           out.push({ text: `${m.name}, ${p.label}: ${f.label} advertises ${flag} but its catalogue entry lists no ${list} or no ${service} binding.`, rule: CATALOGUE_RULES.needed });
         }
       }
-    }
-  }
-  for (const e of doc.payloads) {
-    const p = m.payloads.find((d) => d.payloadId === e.payloadId);
-    if (!p) out.push({ text: `${m.name}: the catalogue lists payload ${e.payloadId}, which the manager does not present.`, rule: CATALOGUE_RULES.binding });
-    else for (const f of e.functions) {
-      if (!p.functions.some((d) => d.functionId === f.functionId)) out.push({ text: `${m.name}, ${p.label}: the catalogue lists function ${f.functionId}, which the payload does not present.`, rule: CATALOGUE_RULES.binding });
     }
   }
   return out;
