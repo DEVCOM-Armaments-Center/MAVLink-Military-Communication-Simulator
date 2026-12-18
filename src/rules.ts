@@ -62,6 +62,11 @@ export const RULES = {
   resend: { text: 'A Client recovers a lost status by resending the identical request under the same key; it never takes a new request_id for an outcome it does not know.', href: `${GP}#lost-replies-and-one-way-links` },
   instanceChanges: { text: 'A replaced payload takes a greater instance_epoch; a restarted Payload Manager takes a new manager_epoch and new instance epochs, and holds no records.', href: `${GP}#instance-changes` },
   restart: { text: 'After a restart the Payload Manager takes a new manager_epoch, restarts report_sequence, and announces PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO; the instance epochs change, so each function’s PAYLOAD_STATE is reported again.', href: `${PM}#runtime-changes`, reading: DIGEST },
+  redescribed: { text: 'A function that moves to a new descriptor announces PAYLOAD_INFO with a greater descriptor_revision. A request already accepted runs on to its real outcome; a new request that names the old descriptor is rejected PROFILE_MISMATCH at step 10, a generic stop excepted.', href: `${GP}#descriptor-change-during-a-request` },
+  demate: {
+    text: 'The Payload Manager is on the payload side of the Connector, so pulling the payload off takes the manager and its link with it: its HEARTBEAT and reports stop, and nothing reaches it. Mated again, it powers on with a new manager_epoch and new instance epochs, holds no records or rules, and announces itself. A Client keeps the last report of an armed or active function in view, marked as not current, until a newer report replaces it.',
+    href: `${GP}#report-renewal-and-display`,
+  },
   replaced: { text: 'A request the replaced instance accepted, or that had passed steps 1 to 12, ends FAILED with STALE_INSTANCE and is never carried out on the replacement, which is announced with a greater instance_epoch.', href: `${GP}#instance-changes` },
   reinstall: { text: 'A restart may discard stream rules: a Client that detects one through manager_epoch reinstalls the rules it needs.', href: `${GP}#querying-and-streaming-reports` },
   probe: { text: 'A Client that sees a new instance_epoch it cannot show as current probes with operation NONE, which step 6 rejects without effect, so that the status names the current epoch.', href: `${GP}#instance-changes` },
@@ -81,6 +86,11 @@ export const RULES = {
     text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
     reading: 'The simulator’s reading: the specification lets a Client without a usable time basis stamp only a stop, and shows no other request from it. The simulated Client sends the operator’s request anyway, on the UNKNOWN basis, so that the rejection can be seen.',
   },
+  landedState: {
+    text: 'The autopilot reports the vehicle’s landed state in EXTENDED_SYS_STATE. A Client shows a protective function from it: needing attention while airborne or while the landed state is unknown, unless a current report shows it protecting, and as a caution on the ground while it is armed or COMPLETED.',
+    href: `${GP}#recovery-parachute-through-two-flights`,
+    reading: 'The simulator’s choice: the autopilot sends EXTENDED_SYS_STATE once a second and at once on each change.',
+  },
   systemControl: { text: 'The vehicle’s system manager publishes its controlling GCS in CONTROL_STATUS with GCS_CONTROL_STATUS_FLAGS_SYSTEM_MANAGER. A Payload Manager applies operator control once it arrives, and keeps the latest one until a newer one replaces it.', href: `${GP}#operator-control` },
   notInControl: { text: 'At step 5, a request from another system that the operator control protocol does not let control the Payload Manager is rejected NOT_IN_CONTROL. Components of its own system, stops, cancels and property reads are never rejected for control.', href: `${GP}#operator-control` },
   requestControl: {
@@ -89,9 +99,20 @@ export const RULES = {
     reading: 'The simulator’s choice of parameters: param2 1 (allow later takeover), param3 10 s, param4 the Client’s own system ID.',
   },
   controlGranted: {
-    text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or nobody holds control, acknowledges it, and publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag. Otherwise it uses the system manager’s.',
+    text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or nobody holds control, acknowledges it, and publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag, on each change and at about 1 Hz while that GCS holds control. Otherwise it uses the system manager’s.',
     href: `${GP}#operator-control`,
-    reading: 'The simulator’s reading: when takeover is not allowed the request is answered FAILED, and the GCS in control is not asked, as development.xml would have it.',
+    reading: 'The simulator’s choice of parameters: param2 1 (allow later takeover) unless the operator chooses otherwise, param3 10 s, param4 the Client’s own system ID; a single GCS, not a range.',
+  },
+  takeoverRefused: {
+    text: 'When takeover needs permission, the request for control is answered FAILED, and the same command goes to the GCS in control to tell it of the request. That GCS acknowledges it, and its operator may release control or request it again with takeover allowed.',
+    href: 'https://mavlink.io/en/messages/development.html#MAV_CMD_REQUEST_OPERATOR_CONTROL',
+    reading: 'The simulator’s reading: the notice goes to the gcs_main system, component 0, since the Payload Manager does not know the GCS component. The 10 s limit after the owner allows takeover is not simulated.',
+  },
+  ownControlUnsupported: { text: 'A Payload Manager need not support control of its own component. One that does not answers MAV_CMD_REQUEST_OPERATOR_CONTROL UNSUPPORTED and applies the system manager’s control only; a GCS then asks the system manager, which hands over the whole vehicle.', href: `${GP}#operator-control` },
+  denied: {
+    text: 'At step 5, a request from a requester the Payload Manager does not authorise is rejected DENIED, a stop too; a cancel from one is answered DENIED with the target’s current stage.',
+    href: `${GP}#processing-order`,
+    reading: 'The simulator’s reading: authorisation is a list of requester system IDs, set per Payload Manager; components of its own system are always authorised. The protocol leaves the policy to the application, and real authentication needs MAVLink 2 signing, which the simulator does not cover.',
   },
   routing: { text: 'A router forwards a message that names a target on the link where it has heard that component, and a message that names none on every other link. It forwards the frame unchanged, so the packet source stays the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
   routerBroadcast: { text: 'A router that cannot decode this dialect cannot read a PAYLOAD_* message’s target, so it forwards the message on every link. Every Payload Manager behind it ignores a request not addressed to it, and every Client receives every report and status.', href: `${GP}#several-payload-managers-and-several-payloads` },

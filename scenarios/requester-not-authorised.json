@@ -1,0 +1,22 @@
+{
+  "name": "Requester Not Authorised",
+  "description": "The simulator's own Scenario for step 5 of the processing order. The Payload Manager authorises only systems 255 and 254. The unlisted station (system 253) asks to arm the beam: REJECTED with DENIED. Its DISARM is refused DENIED too, because the stop exceptions do not cover authorisation. The ground station arms and disarms the beam as usual. The simulator's reading: the authorisation policy is a list of system IDs; the protocol leaves the policy to the application, and real authentication needs MAVLink 2 signing, which the simulator does not cover.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#processing-order",
+  "example": "laser-pointer-operator-control",
+  "untilMs": 10000,
+  "actions": [
+    { "atMs": 1000, "client": "unlisted", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 2000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 5000, "client": "unlisted", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 7000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The unlisted station (253/190) requests ARM", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "unlisted", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "requester_system_id": 253 } } },
+    { "label": "Step 5: REJECTED with DENIED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "unlisted", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_DENIED" } } },
+    { "label": "The unlisted station shows its ARM DENIED", "belief": { "client": "unlisted", "expect": { "1/25": { "requests": { "2": { "operation": "ARM", "stage": "REJECTED", "result": "DENIED" } } } } } },
+    { "label": "The ground station, authorised and in control, arms the beam", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The unlisted station's DISARM is a stop, but a stop gets no exception from authorisation: DENIED", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "unlisted", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_DENIED" } } },
+    { "label": "The beam stays ARMED", "belief": { "client": "unlisted", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED" } } } } } } },
+    { "label": "The ground station disarms it", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

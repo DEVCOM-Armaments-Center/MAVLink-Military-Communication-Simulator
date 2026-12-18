@@ -24,7 +24,7 @@
     "router": { "$ref": "#/$defs/router", "description": "Present: the drone stands between the Clients and the Payload Managers as a Router. Absent: the Clients are on the Connector themselves." },
     "deviceBehaviours": { "type": "array", "items": { "$ref": "#/$defs/deviceBehaviour" } },
     "scenarios": { "type": "array", "description": "Your own Scenarios, run against this Project: operator decisions, Connector Faults and Device Behaviours at virtual times. Scripted with blocks or here.", "items": { "$ref": "#/$defs/scenario" } },
-    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party." },
+    "landedState": { "$ref": "#/$defs/landedState", "description": "The vehicle's landed state when the run starts; not reported when absent. The autopilot (the system manager under operator control, else an autopilot at component 1 of the vehicle's system) reports it in EXTENDED_SYS_STATE, from which each Client reads it." },
     "operatorControl": { "$ref": "#/$defs/operatorControl" }
   },
   "$defs": {
@@ -110,6 +110,8 @@
           "description": "trusted-utc: it has UTC that it and its Clients trust, reports on UNIX_UTC and evaluates requests on it. monotonic: it has a monotonic clock only, reports on INSTANCE_MONOTONIC, and answers TIMESYNC so that Clients can estimate that clock."
         },
         "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+        "ownControl": { "type": "boolean", "default": true, "description": "Whether it supports control of its own component under the operator control protocol. false: it answers MAV_CMD_REQUEST_OPERATOR_CONTROL with UNSUPPORTED and applies only the system manager's CONTROL_STATUS." },
+        "authorisedSystems": { "type": "array", "items": { "$ref": "#/$defs/systemId" }, "uniqueItems": true, "description": "Its local authorisation policy: the requester system IDs it accepts requests and cancels from, besides its own system. A request from any other system is rejected DENIED at step 5, a stop too. Absent: every requester is authorised." },
         "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
@@ -597,6 +599,7 @@
         "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
         "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
         "control": { "enum": ["request", "release"], "description": "The operator's choice to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never sends it by itself." },
+        "allowTakeover": { "type": "boolean", "default": true, "description": "With control request: param2, whether a later request from another GCS is granted without asking this one." },
         "command": {
           "type": "object",
           "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",
@@ -624,6 +627,7 @@
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
         "router": { "$ref": "#/$defs/router", "description": "For this Scenario only: the Router, in place of the Project's." },
+        "operatorControl": { "$ref": "#/$defs/operatorControl", "description": "For this Scenario only: the operator control the system manager publishes, in place of the Project's." },
         "linkSpeeds": {
           "type": "array",
           "description": "The Connector's link speed changes at virtual times.",
@@ -634,9 +638,9 @@
         },
         "inventoryChanges": {
           "type": "array",
-          "description": "A payload attached to a Payload Manager, or a function removed from it (every function of the payload when functionId is absent), at virtual times.",
+          "description": "A payload attached to a Payload Manager, a function removed from it (every function of the payload when functionId is absent), or a function moved to a new descriptor, at virtual times.",
           "items": {
-            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }], "additionalProperties": false,
+            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }, { "required": ["redescribe"] }], "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0 },
               "manager": { "$ref": "#/$defs/id" },
@@ -644,6 +648,11 @@
               "remove": {
                 "type": "object", "required": ["payloadId"], "additionalProperties": false,
                 "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" } }
+              },
+              "redescribe": {
+                "type": "object", "required": ["payloadId", "functionId"], "additionalProperties": false,
+                "description": "The function moves to a new descriptor: its descriptor_revision rises, with a new label when one is given.",
+                "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" }, "label": { "type": "string", "minLength": 1 } }
               }
             }
           }
@@ -670,19 +679,19 @@
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
-        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap"] },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap", "demate", "mate"], "description": "restart, hot-swap, demate and mate are events of the payload side, not of the link. hot-swap replaces the payload behind a Payload Manager that stays up; demate pulls the payload off the Connector with its Payload Manager, which falls silent; mate puts it back, and it powers on with a new manager_epoch and its payload in its initial state." },
         "direction": { "$ref": "#/$defs/direction" },
         "message": { "type": "string", "description": "Message name to match; any message when absent." },
         "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
         "count": { "type": "integer", "minimum": 1, "description": "How many matching messages; default 1." },
         "delayMs": { "type": "integer", "minimum": 1, "description": "How long a delay holds the message; default 1000." },
-        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, or whose payload is replaced." },
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, whose payload is replaced, or that is demated or mated with its payload." },
         "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
       },
       "allOf": [
-        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap"] } } }, "then": { "required": ["manager"] } },
+        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap", "demate", "mate"] } } }, "then": { "required": ["manager"] } },
         { "if": { "properties": { "fault": { "const": "hot-swap" } } }, "then": { "required": ["payloadId"] } },
-        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
+        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap", "demate", "mate"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
       ]
     },
     "builtInScenario": {

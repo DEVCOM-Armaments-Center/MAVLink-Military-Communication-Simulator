@@ -1,0 +1,30 @@
+{
+  "name": "Stop Refused After a Restart",
+  "description": "The unfavourable case of Stop Without a Return Path. The beam is ARMED when the downlink fails, and the Payload Manager restarts. This manager does not keep its payloads on the same equipment across restarts, so after the restart it knows no earlier epoch. The operator's DISARM names instance 1, which the manager has not issued since its restart, so it treats the stop as naming a replaced payload and rejects it with STALE_INSTANCE, rather than apply it to equipment that may be different. The status is lost. When the downlink returns, the Client adopts instance 2 and resends the DISARM unchanged; the record answers STALE_INSTANCE. The beam is still ARMED. The operator sends a new DISARM, for instance 2, and it completes.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#stops",
+  "example": "laser-pointer-two-clients",
+  "untilMs": 20000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 9000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 },
+    { "atMs": 16000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "faults": [
+    { "atMs": 4000, "fault": "link-down", "direction": "downlink" },
+    { "atMs": 5000, "fault": "restart", "manager": "manager" },
+    { "atMs": 12000, "fault": "link-up", "direction": "downlink" }
+  ],
+  "checkpoints": [
+    { "label": "PAYLOAD_STATE shows the beam ARMED, instance 1", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "instance_epoch": "1", "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "The downlink fails", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
+    { "label": "The reporting process restarts; it does not keep the beam on the same equipment", "message": { "name": "Payload Manager restarts", "from": "manager" } },
+    { "label": "The operator chooses: Client requests DISARM, naming instance 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "instance_epoch": "1", "request_id": 3 } } },
+    { "label": "Step 8: instance 1 was not issued since the restart, so the stop is REJECTED with STALE_INSTANCE; the status is lost", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "lost": true, "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE", "current_instance_epoch": "2" } } },
+    { "label": "The downlink returns", "message": { "name": "Connector Fault: link-up" } },
+    { "label": "Instance 2 adopted: the beam is still ARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "instanceEpoch": "2", "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "The Client resends the DISARM unchanged, and the record answers REJECTED with STALE_INSTANCE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_STALE_INSTANCE" } } },
+    { "label": "The operator sends a new DISARM, naming instance 2", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "instance_epoch": "2", "request_id": 5 } } },
+    { "label": "It completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The beam is DISARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } }
+  ]
+}

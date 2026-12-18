@@ -12,7 +12,8 @@ const GP = 'https://mavlink-m.dronecode.org/en/services/generic_payload.html';
 const BUDGET_READING =
   'The simulator’s reading: the specification leaves the budget, reserve and reply window to each output path. ' +
   'Here the periodic budget is half the Connector’s capacity (link speed at 10 bits a byte), the reserve the other half, ' +
-  'the reply window 2 s, the maximum inventory the declared functions, and frames are counted at their full length with no signature.';
+  'the reply window 2 s, the maximum inventory the declared functions, and frames are counted at their full length with no signature. ' +
+  'A STATUSTEXT goes at most once a second; changes that come sooner are counted in the next one.';
 export const STREAM_RULES = {
   ruleChanged: { text: 'A rule is identified by its message ID and complete selector tuple, belongs to the output path, and is replaced by a command for the same tuple; -1 removes only the identical rule, even when its target is gone.', href: `${GP}#command-results` },
   scheduled: { text: 'A positive interval schedules every matching record; where rules overlap the shortest interval wins, with one schedule per record. Each scheduled report is a new observation.', href: `${GP}#querying-and-streaming-reports` },
@@ -28,6 +29,8 @@ const MAX_SELECTOR = 65534;
 const MAX_CORRELATION = 16777215;
 /** MAVLink 2 header and checksum; the simulator's links are unsigned. */
 const FRAME_OVERHEAD = 12;
+/** The least time between two STATUSTEXT reports of rule changes: the simulator's rate limit. */
+export const STATUSTEXT_MS = 1000;
 
 /** Reports a Payload Manager can query and stream, and what one record of each is. PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need a catalogue. */
 export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_RESOURCE' | 'PAYLOAD_INHIBIT' | 'PAYLOAD_MEASUREMENT' | 'PAYLOAD_CATALOGUE_STATUS';
@@ -49,7 +52,7 @@ export interface Rec { payloadId: number; functionId: number; recordId?: number 
 export interface StreamHost {
   now(): number;
   bitsPerSecond(): number;
-  /** The current functions. shortcut: also the maximum inventory, as a Runtime-only manager's inventory is fixed; ticket 08 brings changes. */
+  /** The current functions, which are also the maximum inventory: an attached payload raises it at once (GP #querying-and-streaming-reports). */
   functions(): Target[];
   /** Whether the manager publishes a catalogue, which PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need. */
   catalogue?: boolean;
@@ -82,6 +85,22 @@ export function streams(host: StreamHost) {
   let repliesUntil = 0;
   const timers = new Map<string, { intervalMs: number; generation: number }>();
   let generation = 0;
+  /** Rule changes not yet reported, and when the next STATUSTEXT may go. */
+  const unreported: string[] = [];
+  let textAt = -Infinity;
+  /** A rate-limited STATUSTEXT: the first change goes at once, later ones wait and go together. */
+  const statustext = (text: string) => {
+    unreported.push(text);
+    if (unreported.length > 1) return; // already waiting
+    const flush = () => {
+      const texts = unreported.splice(0);
+      if (!texts.length) return; // discarded by a restart meanwhile
+      textAt = host.now() + STATUSTEXT_MS;
+      host.statustext(texts.length === 1 ? texts[0] : `${texts.length} stream rules suspended or resumed`, STREAM_RULES.suspended);
+    };
+    if (host.now() >= textAt) flush();
+    else host.after(textAt - host.now(), flush);
+  };
 
   const budget = () => (host.bitsPerSecond() / BITS_PER_BYTE) * BUDGET_SHARE; // bytes/s
   const matches = ([p, f, r]: number[], t: Rec) => (!p || p === t.payloadId) && (!f || f === t.functionId) && (!r || r === t.recordId);
@@ -129,14 +148,13 @@ export function streams(host: StreamHost) {
       while (load(active()) > budget()) {
         const victim = active().sort((a, b) => breadth(b) - breadth(a) || b.installed - a.installed)[0];
         victim.suspended = true;
-        // shortcut: one STATUSTEXT per rule, not rate-limited; a burst of suspensions would need a limit.
-        host.statustext(`${describe(victim)} suspended`, STREAM_RULES.suspended);
+        statustext(`${describe(victim)} suspended`);
       }
     } else {
       for (const r of rules.filter((r) => r.suspended).sort((a, b) => breadth(a) - breadth(b) || a.installed - b.installed)) {
         if (load([...active(), r]) > budget()) continue;
         r.suspended = false;
-        host.statustext(`${describe(r)} resumed`, STREAM_RULES.suspended);
+        statustext(`${describe(r)} resumed`);
       }
     }
     reschedule();
@@ -208,10 +226,11 @@ export function streams(host: StreamHost) {
     },
     /** The link's capacity changed: suspend or resume rules. */
     capacityChanged: rebalance,
-    /** A restart discards every rule and its schedule (ticket 08). */
+    /** A restart discards every rule and its schedule. */
     discard() {
       rules.length = 0;
       timers.clear();
+      unreported.length = 0;
     },
   };
 }

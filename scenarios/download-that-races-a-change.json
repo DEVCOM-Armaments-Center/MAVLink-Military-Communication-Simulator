@@ -1,0 +1,23 @@
+{
+  "name": "Download That Races a Change",
+  "description": "The specification's Download That Races a Change. Payload 16 is attached and revision 2 is announced. The Client's request to open the file is held on the link for 1 s. Meanwhile payload 17 is attached, revision 3 is published, and its status is lost. The Client receives the bytes of revision 3, whose CRC is not the one it holds, so the check fails. It requests the status again, gets revision 3, fetches the file again, and validates it. The simulator's revisions are 2 and 3 where the diagram shows 5 and 6; the delay on the link is how the simulator makes the race happen.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#download-that-races-a-change",
+  "example": "searchlight",
+  "untilMs": 6000,
+  "inventoryChanges": [
+    { "atMs": 2000, "manager": "manager", "attach": { "payloadId": 16, "label": "Beacon", "category": "PAYLOAD_CATEGORY_EFFECTOR", "functions": [{ "functionId": 1, "label": "Beacon light", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }] } },
+    { "atMs": 2500, "manager": "manager", "attach": { "payloadId": 17, "label": "Strobe", "category": "PAYLOAD_CATEGORY_EFFECTOR", "functions": [{ "functionId": 1, "label": "Strobe light", "type": "PAYLOAD_FUNCTION_TYPE_ILLUMINATION", "activationPattern": "PAYLOAD_ACTIVATION_PATTERN_CONTINUOUS", "capabilityFlags": ["PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE"] }] } }
+  ],
+  "faults": [
+    { "atMs": 1990, "fault": "delay", "direction": "uplink", "message": "FILE_TRANSFER_PROTOCOL", "delayMs": 1000 },
+    { "atMs": 2490, "fault": "drop", "direction": "downlink", "message": "PAYLOAD_CATALOGUE_STATUS" }
+  ],
+  "checkpoints": [
+    { "label": "Revision 2 is announced", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_revision": 2, "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE" } } },
+    { "label": "Revision 3 is published, and its status is lost", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "lost": true, "fields": { "catalogue_revision": 3 } } },
+    { "label": "The bytes received are revision 3, not the CRC the Client holds: the check fails, and it requests the status again", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)" } } },
+    { "label": "The failed file is not used: the Client still holds revision 1", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 } } } } },
+    { "label": "The status names revision 3", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "to": "gcs", "fields": { "catalogue_revision": 3, "requester_system_id": 255 } } },
+    { "label": "The Client fetches revision 3 again, the CRC matches, and it validates", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 3 } } } } }
+  ]
+}

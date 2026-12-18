@@ -1,26 +1,35 @@
 {
   "name": "Non-Safe State Kept Current",
-  "description": "The beam is armed, switched on and off, and disarmed. While it is ARMED or ACTIVE the Payload Manager renews PAYLOAD_STATE every second with a 3 s validity, so the Client always holds a current report, and after DISARMED it renews for three validity periods. The specification's diagram goes on to suspend a stream and lose the link; the simulator has no Connector Faults yet.",
+  "description": "The specification's Non-Safe State Kept Current. The Client sets a 1 s PAYLOAD_STATE stream rule and arms the beam. While it is ARMED the Payload Manager also renews PAYLOAD_STATE from the reserve every second, with a 3 s validity. When the link falls to 1200 bit/s the stream rule no longer fits the budget and is suspended, with a STATUSTEXT, but the renewals go on. Then the link fails. After 3 s the Client still shows ARMED, marked as not current, and keeps it until a newer report replaces it. When the link returns, the operator disarms the beam; the Payload Manager renews DISARMED for three validity periods, after which it is stale.",
   "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#non-safe-state-kept-current",
   "example": "laser-pointer",
-  "untilMs": 24000,
+  "untilMs": 32000,
   "actions": [
+    { "atMs": 500, "client": "gcs", "command": { "name": "MAV_CMD_SET_MESSAGE_INTERVAL", "message": "PAYLOAD_STATE", "intervalUs": 1000000 } },
     { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 },
-    { "atMs": 6000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1 },
-    { "atMs": 8000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DEACTIVATE", "payloadId": 1, "functionId": 1 },
-    { "atMs": 10000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
+    { "atMs": 16000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DISARM", "payloadId": 1, "functionId": 1 }
   ],
   "checkpoints": [
-    { "label": "Client believes the beam DISARMED", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED" } } } } } } },
+    { "label": "The Client sets a 1 s PAYLOAD_STATE stream rule", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_SET_MESSAGE_INTERVAL", "result": "MAV_RESULT_ACCEPTED" } } },
     { "label": "ARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "PAYLOAD_STATE(ARMED, valid_for_msec=3000) is renewed", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
-    { "label": "and renewed again within half its validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
-    { "label": "Client believes the beam ARMED, and the report current, with no request outstanding", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
-    { "label": "ACTIVATE of an ARMED beam completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_ACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "DEACTIVATE completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DEACTIVATE", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
-    { "label": "The beam stays armed after it stops: Client believes ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "PAYLOAD_STATE(ARMED, valid_for_msec=3000) arrives from the rule and from the renewals", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
+    { "label": "The Client shows the beam ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } },
+    { "label": "The link's capacity falls: the rule is suspended, with a STATUSTEXT", "message": { "name": "STATUSTEXT", "from": "manager", "fields": { "text": "STATE */* 1000ms suspended" } } },
+    { "label": "PAYLOAD_STATE(ARMED) is still renewed from the reserve", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 } } },
+    { "label": "and once a second after that, within half its validity", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED", "valid_for_msec": 3000 }, "count": 1, "withinMs": 1000 } },
+    { "label": "The link fails", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "both" } } },
+    { "label": "Renewals are lost", "message": { "name": "PAYLOAD_STATE", "from": "manager", "lost": true, "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
+    { "label": "After 3 s ARMED is still shown, marked as not current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "freshness": "stale", "keptInView": { "activationState": "ARMED", "freshness": "stale" } } } } } } } },
+    { "label": "The link returns", "message": { "name": "Connector Fault: link-up" } },
     { "label": "DISARM completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_DISARM", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
     { "label": "A newer report showing DISARMED ends the armed view", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
     { "label": "Renewals end three validity periods after the beam left ARMED: DISARMED is then stale", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "stale" } } } } } } }
+  ],
+  "linkSpeeds": [
+    { "atMs": 5000, "bitsPerSecond": 1200 }
+  ],
+  "faults": [
+    { "atMs": 8000, "fault": "link-down", "direction": "both" },
+    { "atMs": 15000, "fault": "link-up", "direction": "both" }
   ]
 }

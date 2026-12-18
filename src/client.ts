@@ -53,7 +53,7 @@ export interface ManagerBelief {
    * Who controls the manager, from the latest CONTROL_STATUS: its own while a GCS holds control of it, else its system manager's.
    * `request`: the result of the operator's latest MAV_CMD_REQUEST_OPERATOR_CONTROL to it.
    */
-  control?: { gcsMain: number; from: 'Payload Manager' | 'system manager'; takeoverAllowed: boolean; request?: string };
+  control?: { gcsMain: number; from: 'Payload Manager' | 'system manager'; takeoverAllowed: boolean; request?: string; takeoverAskedBy?: number };
 }
 export interface EventsBelief {
   /** The events metadata file, read over MAVLink FTP once the catalogue's profiles are. */
@@ -114,14 +114,25 @@ const TIMEOUT_MS = 2 * VALID_FOR_MS;
 /** The round-trip allowance, and the bounded time that caps the probe backoff (GP #instance-changes gives 60 s as an example). */
 const ROUND_TRIP_MS = 1000;
 const BOUNDED_MS = 60000;
-/** Silence after which the Client tells its operator that nothing comes back: three missed HEARTBEATs. */
+/** Silence after which the Client tells its operator that nothing comes back. The simulator's reading: three missed HEARTBEATs; GP sets no threshold. */
 const SILENCE_MS = 3000;
 const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
+/** The stage and result pairs PAYLOAD_OPERATION_STAGE allows; a cancel's answer may also carry a refusal with a non-final stage. */
+const PAIRS: Record<string, string[]> = {
+  RECEIVED: ['UNKNOWN'], ACCEPTED: ['UNKNOWN'], EXECUTING: ['UNKNOWN'], CANCELLING: ['UNKNOWN'],
+  COMPLETED: ['SUCCESS', 'OUTPUT_TOO_LARGE', 'FAILED'],
+  FAILED: ['UNKNOWN', 'FAULT', 'FAILED', 'UNAVAILABLE', 'INHIBITED', 'STALE_INSTANCE'],
+  REJECTED: ['UNSUPPORTED', 'INVALID_TARGET', 'STALE_INSTANCE', 'EXPIRED', 'INHIBITED', 'UNAVAILABLE', 'FAULT', 'DENIED', 'INVALID_INPUT', 'UNKNOWN_ACTION', 'PROFILE_MISMATCH', 'WRONG_STATE', 'NOT_IN_CONTROL', 'TEMPORARILY_REJECTED'],
+  CANCELLED: ['CANCELLED', 'PREEMPTED'], UNKNOWN: ['UNKNOWN', 'DUPLICATE'],
+};
+const CANCEL_REFUSALS = ['DENIED', 'EXPIRED', 'UNSUPPORTED', 'CANCEL_REFUSED'];
+/** Whether a status carries a pair PAYLOAD_OPERATION_STAGE allows; any other is discarded and leaves the outcome unknown. */
+export const validPair = (stage: string, result: string, answersCancel: boolean) =>
+  !!PAIRS[stage]?.includes(result) || (answersCancel && ['RECEIVED', 'ACCEPTED', 'EXECUTING', 'CANCELLING'].includes(stage) && CANCEL_REFUSALS.includes(result));
 // The fields of the status key, besides the requester and responder.
 const STATUS_KEY = ['session_id', 'request_id', 'operation', 'payload_id', 'function_id', 'descriptor_revision', 'profile_version', 'action_id', 'property_id', 'binding_id'];
 
-/** `landedState` gives the vehicle's MAV_LANDED_STATE entry name at a virtual time, or undefined while none is reported. */
-export function client(decl: ClientDecl, landedState: (nowMs: number) => string | undefined = () => undefined): Party {
+export function client(decl: ClientDecl): Party {
   /** Keyed by the manager's `system/component`. */
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
@@ -132,7 +143,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   /** Each function's inventory, by `payload/function`, from the last catalogue validated from each manager. */
   const inventories: Record<string, Record<string, Inventory>> = {};
   const recordsOf = (prefix: string) => Object.fromEntries(Object.entries(records).filter(([k]) => k.startsWith(prefix)).map(([k, r]) => [k.slice(prefix.length), r]));
-  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
+  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); give each Client run a fresh one when a Scenario restarts a Client
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
   const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean; cancelMsec?: number; cancelTime?: bigint }>();
@@ -146,6 +157,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const probes = new Map<string, number>();
   /** Reports of a pending epoch, held aside by `manager/payload/function` until it is adopted. */
   const held = new Map<string, Report>();
+  /** Each vehicle's landed state, by system ID, from the latest EXTENDED_SYS_STATE of that system (MAV_LANDED_STATE entry name). */
+  const landed = new Map<number, string>();
   /** When each manager was last heard from, by `system/component`. */
   const heard = new Map<string, number>();
   /** Managers whose restart the Client has seen since each request was sent: no status will come. */
@@ -209,7 +222,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     if (a === undefined) return adopted.set(k, e), clockProbe(io, key), 'use';
     if (e === a) return 'use';
     if (e === 0n || (e < a && !forgotten.has(k))) return 'discard'; // the later instance is the one adopted most recently
-    // shortcut: observation times never order two epochs; ticket 06 brings clocks that can.
+    // shortcut: observation times never order two epochs; compare them when a Scenario has two epochs observed out of order.
     if (current) return adopt(io, key, from, m.payload_id, e), 'use';
     pending.set(k, e);
     probeEpoch(io, key, from, m.payload_id);
@@ -398,7 +411,14 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     c.downloading = fileKey(s);
     c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, b.catalogueUri!.slice('mftp://'.length), (bytes) => {
       c.ftp = undefined;
-      if (!bytes) return void (c.downloading = undefined); // shortcut: no next series after three failed attempts
+      if (!bytes) {
+        // Three failed attempts in a row: the next series starts after one verification period, unless a status names another file first.
+        c.downloading = undefined;
+        const failed = fileKey(s);
+        return void io.after(LEASE_PERIOD_MS, () => {
+          if (!c.downloading && !c.ftp && c.status && fileKey(c.status) === failed && b.catalogueFile?.crc !== s.catalogue_file_crc) download(io, to, b);
+        });
+      }
       // PM #validating-documents, checks 1, 3, 5 (without the per-entry match) and 6. shortcut: no schema check at the Client; the engine validates every published catalogue.
       let doc: any;
       try { doc = JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = undefined; }
@@ -567,12 +587,17 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const ownControl = new Map<string, Control>();
   /** The result of the operator's latest control request to each manager. */
   const controlRequests = new Map<string, string>();
+  /** The GCS whose request for control of each manager was refused and passed to this one, shown to the operator. */
+  const takeoverAsks = new Map<string, number>();
   const controlOf = (key: string): Pick<ManagerBelief, 'control'> => {
     const own = ownControl.get(key);
     const system = systemControl.get(Number(key.split('/')[0]));
     const c = own?.main || !system ? own : system;
     if (!c && !controlRequests.has(key)) return {};
-    return { control: { gcsMain: c?.main ?? 0, from: c === own ? 'Payload Manager' : 'system manager', takeoverAllowed: c?.takeover ?? false, ...(controlRequests.has(key) && { request: controlRequests.get(key) }) } };
+    return { control: {
+      gcsMain: c?.main ?? 0, from: c === own ? 'Payload Manager' : 'system manager', takeoverAllowed: c?.takeover ?? false,
+      ...(controlRequests.has(key) && { request: controlRequests.get(key) }), ...(takeoverAsks.has(key) && { takeoverAskedBy: takeoverAsks.get(key) }),
+    } };
   };
 
   return {
@@ -592,7 +617,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         const inventory = lease === 'held' ? inventories[key]?.[fk] : undefined;
         const measured = recordsOf(`${key}/${fk}/PAYLOAD_MEASUREMENT/`);
         return [fk, {
-          ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
+          ...f, state: { ...state, ...shownWith(state, traits(f), landed.get(Number(key.split('/')[0]))) },
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_INHIBIT') ? { inhibitions: inhibitionsView(recordsOf(`${key}/${fk}/PAYLOAD_INHIBIT/`), measured, inventory, lease === 'held', now) } : {}),
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT') ? { measurements: measurementsView(measured, inventory, now) } : {}),
@@ -616,7 +641,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         controlRequests.set(manager, 'SENT');
         return io.send('COMMAND_LONG', {
           target_system: system, target_component: component, command: mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL,
-          param1: action.control === 'request' ? 1 : 0, param2: 1, param3: 10, param4: decl.systemId,
+          param1: action.control === 'request' ? 1 : 0, param2: action.allowTakeover === false ? 0 : 1, param3: 10, param4: decl.systemId,
         }, RULES.requestControl);
       }
       if ('resend' in action) {
@@ -649,10 +674,20 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
       heard.set(key, io.now);
+      if (m._name === 'COMMAND_LONG' && m.command === mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL && m.target_system === decl.systemId && [0, decl.componentId].includes(m.target_component)) {
+        // A refused request for control of a component this GCS controls: acknowledged, and shown to the operator, who decides.
+        takeoverAsks.set(key, m.param4);
+        return io.send('COMMAND_ACK', { command: m.command, result: mavlink20.MAV_RESULT_ACCEPTED, target_system: from.srcSystem, target_component: from.srcComponent }, RULES.takeoverRefused);
+      }
+      if (m._name === 'EXTENDED_SYS_STATE') {
+        const state = Object.keys(mavlink20).find((k) => k.startsWith('MAV_LANDED_STATE_') && mavlink20[k] === m.landed_state);
+        return void (state ? landed.set(from.srcSystem, state) : landed.delete(from.srcSystem));
+      }
       if (m._name === 'CONTROL_STATUS') {
         const s = readStatus(m);
         if (s.systemManager) systemControl.set(from.srcSystem, s.control);
         else ownControl.set(key, s.control);
+        if (s.control.takeover || s.control.main !== decl.systemId) takeoverAsks.delete(key); // answered: takeover allowed, or control gone
         return;
       }
       if (m._name === 'HEARTBEAT' && !known) {
@@ -792,6 +827,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (!mine || mine.to !== key || s.requester_system_id !== decl.systemId || s.requester_component_id !== decl.componentId) return;
         if (s.responder_system_id !== from.srcSystem || s.responder_component_id !== from.srcComponent) return;
         if (STATUS_KEY.some((k) => s[k] !== mine.fields[k]) || s.requested_instance_epoch !== mine.fields.instance_epoch) return;
+        if (!validPair(s.stage as string, s.result as string, !!s.cancel_time_usec)) return; // discarded: the outcome stays unknown
         mine.heard = io.now;
         // A status of the Client's own request, within the round trip, names the live instance.
         const current = s.current_instance_epoch as bigint;
@@ -809,6 +845,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
           if (refusal) return;
         }
         Object.assign(r, { stage: s.stage, result: s.result });
+        // The simulator's reading: a PROFILE_MISMATCH means the description it holds is old, so it reads PAYLOAD_INFO again.
+        if (s.result === 'PROFILE_MISMATCH') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO, [m.payload_id, m.function_id]);
         if (s.output_len) r.output = f.output as string;
         if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;

@@ -7,6 +7,6 @@
   "checkpoints": [
     { "label": "The system manager's CONTROL_STATUS reaches the Router, which cannot decode it and drops it", "message": { "name": "CONTROL_STATUS", "from": "router", "lost": true, "fields": { "gcs_main": 255 } } },
     { "label": "It never reaches the Payload Manager", "message": { "name": "CONTROL_STATUS", "to": "manager", "absent": true } },
-    { "label": "The Payload Manager's HEARTBEAT, a common message, still passes", "message": { "name": "HEARTBEAT", "from": "router", "to": "atak" } }
+    { "label": "The Payload Manager's HEARTBEAT, a common message, still passes", "message": { "name": "HEARTBEAT", "from": "router", "to": "second" } }
   ]
 }

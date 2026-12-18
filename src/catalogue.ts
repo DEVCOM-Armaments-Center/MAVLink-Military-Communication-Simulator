@@ -65,7 +65,7 @@ function payloadEntry(p: PayloadDecl): any {
       ...((flagged(f, 'INHIBIT') || flagged(f, 'MEASUREMENT')) && {
         serviceBindings: [...(flagged(f, 'INHIBIT') ? [{ service: 'payload-inhibit' }] : []), ...(flagged(f, 'MEASUREMENT') ? [{ service: 'payload-measurement' }] : [])],
       }),
-      // shortcut: one placeholder record per inventory, for the visitor to edit in the catalogue's form.
+      // One placeholder record per inventory, for the visitor to edit in the catalogue's form.
       ...(flagged(f, 'INHIBIT') && { inhibitions: [{ inhibitId: 1, label: 'Inhibition 1', description: 'Placeholder added with the catalogue: describe the condition.', prevents: ['activate'] }] }),
       ...(flagged(f, 'MEASUREMENT') && { measurements: [{ measurementId: 1, measurementKind: 1, label: 'Temperature', description: 'Placeholder added with the catalogue: describe the part measured.' }] }),
     })),
@@ -83,7 +83,8 @@ export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId:
  * The document a manager publishes for its current payloads: its catalogue section's entries, or
  * ones made from the declarations for payloads it lacks, with the run's runtime values.
  */
-export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n): any {
+export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n,
+  descriptorRevision = (_payloadId: number, _functionId: number) => 1): any {
   const section = m.catalogue?.payloads ?? [];
   const bound = new Set(current.flatMap((p) => p.functions.flatMap((f) => profileRefs(p.payloadId, f).map((r) => r.instanceKey))));
   // A constraint naming a binding that is gone is removed with it (PM #runtime-changes).
@@ -99,13 +100,12 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
       const ids = new Set(p.functions.map((f) => f.functionId));
       return {
         ...entry, instanceEpoch: String(instanceEpoch(p.payloadId)),
-        // shortcut: every descriptor revision is 1, as in PAYLOAD_INFO; a descriptor change would raise it.
         functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => {
           const refs = profileRefs(p.payloadId, p.functions.find((d) => d.functionId === f.functionId)!, events);
           // A function whose profiles bind an event lists the events service (PM #event-bindings).
           const needsEvents = refs.some((r) => r.eventScope) && !f.serviceBindings?.some((b: any) => b.service === 'events');
           return {
-            ...f, descriptorRevision: 1, ...(refs.length && { capabilityProfiles: refs }),
+            ...f, descriptorRevision: descriptorRevision(p.payloadId, f.functionId), ...(refs.length && { capabilityProfiles: refs }),
             ...(needsEvents && { serviceBindings: [...(f.serviceBindings ?? []), { service: 'events' }] }),
           };
         }),

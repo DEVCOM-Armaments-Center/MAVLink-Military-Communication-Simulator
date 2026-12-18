@@ -16,7 +16,7 @@ export interface Project {
   scenarios?: Scenario[];
   /**
    * The vehicle's landed state when the run starts (MAV_LANDED_STATE entry name); not reported when absent.
-   * A setting each Client reads in place of EXTENDED_SYS_STATE, since the simulator has no autopilot party.
+   * The autopilot party reports it in EXTENDED_SYS_STATE, and each Client reads it from there.
    */
   landedState?: string;
   /** Present: the vehicle uses the operator control protocol of development.xml, and its system manager publishes CONTROL_STATUS. */
@@ -142,6 +142,10 @@ export interface PayloadManagerDecl {
   payloads: PayloadDecl[];
   /** A document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. */
   catalogue?: Record<string, any>;
+  /** false: it does not support control of its own component, and applies only the system manager's control. Default true. */
+  ownControl?: boolean;
+  /** Its local authorisation policy: requester system IDs accepted besides its own system; absent, every requester is authorised. */
+  authorisedSystems?: number[];
   /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
   sameEquipmentAcrossRestarts?: boolean;
 }
@@ -188,6 +192,8 @@ export interface Scenario {
   actions?: ClientAction[];
   /** The Router for this Scenario, in place of the Project's. */
   router?: RouterDecl;
+  /** The operator control for this Scenario, in place of the Project's. */
+  operatorControl?: OperatorControlDecl;
   /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
@@ -201,17 +207,24 @@ export interface Scenario {
   faults?: ConnectorFault[];
 }
 
-/** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
-export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
+/** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
+export type InventoryChange = { atMs: number; manager: string } & (
+  | { attach: PayloadDecl }
+  | { remove: { payloadId: number; functionId?: number } }
+  /** The function moves to a new descriptor (a new descriptor_revision), with a new label when one is given. */
+  | { redescribe: { payloadId: number; functionId: number; label?: string } }
+);
 /**
- * A Connector Fault. Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
+ * A Connector Fault, or an event of the payload side: a Payload Manager restart, a payload replaced behind it (hot-swap),
+ * or the payload pulled off the Connector with its Payload Manager (demate) and put back (mate).
+ * Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
  * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message
  * and everything its sender sends after it, so nothing is reordered (reordering is out of scope).
  */
 export type ConnectorFault = { atMs: number } & (
   | { fault: 'drop' | 'delay' | 'duplicate'; direction?: Direction; message?: string; fields?: Record<string, unknown>; count?: number; delayMs?: number }
   | { fault: 'link-down' | 'link-up'; direction?: Direction }
-  | { fault: 'restart'; manager: string }
+  | { fault: 'restart' | 'demate' | 'mate'; manager: string }
   | { fault: 'hot-swap'; manager: string; payloadId: number }
 );
 export type Direction = 'uplink' | 'downlink' | 'both';
@@ -226,7 +239,7 @@ export type ClientAction = { atMs: number; client: string; manager?: string } & 
   | { resend: number } // request_id
   | { cancel: number } // request_id
   | { command: ReportCommand }
-  | { control: 'request' | 'release' } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
+  | { control: 'request' | 'release'; allowTakeover?: boolean } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
 );
 
 /** An action invoked, or a property read or written, by ID; input is any JSON value. */

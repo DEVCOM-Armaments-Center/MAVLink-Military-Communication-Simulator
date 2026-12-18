@@ -49,7 +49,7 @@ export function records(clock: ManagerClock) {
     add(request: Fields, stop: boolean, nowMs: number): RequestRecord | undefined {
       const requester = `${request.requester_system_id}/${request.requester_component_id}`;
       const used = [...held.values()].filter((r) => r.key.startsWith(`${requester}/`) && counts(r, nowMs)).length;
-      // shortcut: records past their share time stay in one unbounded store per requester, never released early.
+      // shortcut: records past their share time stay in one unbounded store per requester, never released early; add GP's store limit when a Scenario fills a store.
       if (used >= SHARE) return undefined;
       const rec: RequestRecord = { key: keyOf(request), request, stop, receivedMs: nowMs };
       held.set(rec.key, rec);

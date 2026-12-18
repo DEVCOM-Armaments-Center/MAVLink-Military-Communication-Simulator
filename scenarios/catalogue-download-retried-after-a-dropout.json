@@ -1,0 +1,20 @@
+{
+  "name": "Catalogue Download Retried After a Dropout",
+  "description": "The specification's Catalogue Download Retried After a Dropout. The downlink drops out while the Client reads the catalogue over MAVLink FTP. Each request with no reply is sent again; after 10 s with no reply the attempt fails. The Client makes three attempts in a row, after a backoff of 1 s and then 2 s, and then waits one verification period, 10 s here. The catalogue does not change, so no status names another file. The link recovers, and the first attempt of the next series reads the catalogue, which validates. The simulator's choices: the resend interval and the backoff times.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-download-retried-after-a-dropout",
+  "example": "searchlight",
+  "untilMs": 48000,
+  "faults": [
+    { "atMs": 300, "fault": "link-down", "direction": "downlink" },
+    { "atMs": 40000, "fault": "link-up", "direction": "downlink" }
+  ],
+  "checkpoints": [
+    { "label": "The downlink drops out during the catalogue download", "message": { "name": "Connector Fault: link-down", "fields": { "direction": "downlink" } } },
+    { "label": "The manager's replies are lost", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "lost": true } },
+    { "label": "The Client sends its request again after about a second without a reply", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "gcs", "count": 2, "withinMs": 1200 } },
+    { "label": "After three failed attempts the Client waits a verification period: no FTP request for 10 s", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "gcs", "count": 1, "withinMs": 10000 } },
+    { "label": "The link recovers", "message": { "name": "Connector Fault: link-up" } },
+    { "label": "The first attempt of the next series reads the catalogue", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
+    { "label": "The catalogue validates and the lease is held", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1 }, "lease": "held" } } } }
+  ]
+}

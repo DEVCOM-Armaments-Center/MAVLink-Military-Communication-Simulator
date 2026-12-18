@@ -80,15 +80,18 @@ export interface Io {
   device(name: string, fields: Fields, rule: Rule, fromDevice?: boolean): void;
 }
 
+/** The log name of each event of the payload side: none of them is a fault of the link. */
+const MANAGER_EVENTS: Record<string, string> = {
+  restart: 'Payload Manager restarts', 'hot-swap': 'Payload replaced behind the Payload Manager',
+  demate: 'Payload and its Payload Manager demated', mate: 'Payload and its Payload Manager mated',
+};
+
 /** Link speed when the Project sets none: a common telemetry-radio and UART rate. The simulator's choice. */
 export const DEFAULT_BPS = 57600;
 /** Bits on the Connector per frame byte: 8N1 serial framing, as PM's 9600 bit/s ≈ 960 bytes/s. */
 export const BITS_PER_BYTE = 10;
 
-/**
- * The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), or undefined while none is reported.
- * A setting each Client reads, not a message: the simulator has no autopilot party to send EXTENDED_SYS_STATE.
- */
+/** The vehicle's landed state at a virtual time (MAV_LANDED_STATE entry name), as its autopilot reports it; undefined while none is set. */
 export const landedStateAt = (project: Project, scenario: Scenario, nowMs: number) =>
   (scenario.landedStates ?? []).filter((l) => l.atMs <= nowMs).sort((a, b) => a.atMs - b.atMs).at(-1)?.landedState ?? project.landedState;
 
@@ -96,7 +99,8 @@ export const landedStateAt = (project: Project, scenario: Scenario, nowMs: numbe
 export const routerOf = (project: Project, scenario: Scenario) => scenario.router ?? project.router;
 
 export function run(declared: Project, scenario: Scenario): Result {
-  const project = withCatalogues(declared); // a feature that needs a catalogue adds one (catalogue.ts)
+  // A feature that needs a catalogue adds one (catalogue.ts); the Scenario's operator control replaces the Project's.
+  const project = withCatalogues(scenario.operatorControl ? { ...declared, operatorControl: scenario.operatorControl } : declared);
   const catalogues = Object.fromEntries(project.payloadManagers.filter((m) => m.catalogue).map((m) => {
     const bytes = fileBytes(catalogueDocument(m, m.payloads, 1));
     return [m.id, { json: new TextDecoder().decode(bytes), bytes: bytes.length, reasons: catalogueReasons(m) }];
@@ -106,8 +110,10 @@ export function run(declared: Project, scenario: Scenario): Result {
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
   const parties: Party[] = [
     ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
-    ...project.clients.map((c) => client(c, (nowMs) => landedStateAt(project, scenario, nowMs))),
-    ...(project.operatorControl ? [systemManager(project.operatorControl)] : []),
+    ...project.clients.map((c) => client(c)),
+    // The autopilot reports the landed state when the run sets one, and is the system manager under operator control.
+    ...(project.operatorControl || landedStateAt(project, scenario, Infinity) ? [systemManager(project.operatorControl, project.payloadManagers[0]?.systemId ?? 1,
+      landedStateAt(project, scenario, Infinity) ? { at: (ms) => landedStateAt(project, scenario, ms), changesMs: (scenario.landedStates ?? []).map((l) => l.atMs) } : undefined)] : []),
   ];
   const log: LogEntry[] = [];
   const queue: { t: number; n: number; action: () => void }[] = [];
@@ -126,14 +132,22 @@ export function run(declared: Project, scenario: Scenario): Result {
 
   // Connector Faults: which directions are down, and the drops, delays and duplicates still to apply.
   const down = { uplink: false, downlink: false };
+  /** Payload Managers pulled off the Connector with their payload: nothing reaches them until they are mated again. */
+  const demated = new Set<string>();
   const armed: { fault: ConnectorFault & { fault: 'drop' | 'delay' | 'duplicate' }; left: number }[] = [];
   const directions = (d = 'both') => (d === 'both' ? ['uplink', 'downlink'] as const : [d as 'uplink' | 'downlink']);
   const apply = (f: ConnectorFault) => {
     const { atMs, fault, ...about } = f;
-    note('manager' in f ? f.manager : 'connector', [], `Connector Fault: ${fault}`, about as Fields, fault === 'restart' || fault === 'hot-swap' ? RULES.instanceChanges : RULES.lostReplies);
+    // A restart, a replacement, a demate and a mate happen to the payload side, not to the link: they are noted as its events.
+    if ('manager' in f) note(f.manager, [], MANAGER_EVENTS[f.fault], about as Fields, f.fault === 'demate' || f.fault === 'mate' ? RULES.demate : RULES.instanceChanges);
+    else note('connector', [], `Connector Fault: ${fault}`, about as Fields, RULES.lostReplies);
     if (f.fault === 'drop' || f.fault === 'delay' || f.fault === 'duplicate') armed.push({ fault: f, left: f.count ?? 1 });
     else if (f.fault === 'link-down' || f.fault === 'link-up') for (const d of directions(f.direction)) down[d] = f.fault === 'link-down';
-    else if ('manager' in f) parties.find((p) => p.id === f.manager)?.fault?.(f);
+    else if ('manager' in f) {
+      if (f.fault === 'demate') demated.add(f.manager);
+      if (f.fault === 'mate') demated.delete(f.manager);
+      parties.find((p) => p.id === f.manager)?.fault?.(f);
+    }
   };
 
   const drone = routerOf(project, scenario) && router(routerOf(project, scenario)!);
@@ -142,6 +156,8 @@ export function run(declared: Project, scenario: Scenario): Result {
    * `direction` is the way it crosses the Connector, where the Connector Faults act; a hop on a Client's link has none.
    */
   const carry = (from: string, frame: number[], name: string, rule: Rule, receivers: Party[], direction?: 'uplink' | 'downlink', arrived?: () => void) => {
+    const onConnector = receivers.filter((p) => !demated.has(p.id));
+    const unmated = onConnector.length < receivers.length && !onConnector.some((p) => p.role === 'Payload Manager') ? 'payload demated' : undefined;
     const target = parse(frame);
     const addressed = (p: Party) => +(p.tx.srcSystem === target.target_system && p.tx.srcComponent === target.target_component);
     const to = receivers.length ? [...receivers].sort((a, b) => addressed(b) - addressed(a)).map((p) => p.id) : [ROUTER];
@@ -151,7 +167,7 @@ export function run(declared: Project, scenario: Scenario): Result {
     if (hit) hit.left--;
     const delay = hit?.fault.fault === 'delay' ? hit.fault.delayMs ?? 1000 : 0;
     const copies = hit?.fault.fault === 'duplicate' ? 2 : 1;
-    const lost = direction && down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : undefined;
+    const lost = direction && down[direction] ? `${direction} down` : hit?.fault.fault === 'drop' ? 'dropped' : unmated;
     const line = `${from}>${direction}`; // frames queue behind one another on each link, in each direction
     for (let copy = 0; copy < copies; copy++) {
       const receivedMs = Math.max(now, busyUntil.get(line) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
@@ -165,7 +181,7 @@ export function run(declared: Project, scenario: Scenario): Result {
       at(receivedMs, () => {
         const message = parse(frame);
         entry.fields = display(message);
-        for (const r of receivers) r.receive(message, io(r));
+        for (const r of onConnector) r.receive(message, io(r));
         entry.beliefs = beliefs();
         arrived?.();
       });

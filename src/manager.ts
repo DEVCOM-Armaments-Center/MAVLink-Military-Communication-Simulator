@@ -5,7 +5,7 @@
 // (lifecycle rules), operations.ts (step 13, stops, the Device's answers), device.ts (Device).
 import { CATALOGUE_PATH, CATALOGUE_RULES, GENERAL_PATH, catalogueDocument, crc32, fileBytes, functionEntry, generalMetadata } from './catalogue.ts';
 import { REPORT_UNCERTAINTY_USEC, TOLERANCE_MS, managerClock } from './clock.ts';
-import { type Control, readStatus, statusFields } from './control.ts';
+import { CONTROL_STATUS_MS, type Control, readStatus, statusFields } from './control.ts';
 import { type Fields, endpoint, enumValue, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { type State, type Traits, keptCurrent, protectiveOf, selfActivation, traitsOf } from './lifecycle.ts';
@@ -59,7 +59,9 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   let revision = 1;
   let catalogue = new Uint8Array();
   let published: any; // the catalogue as now published
-  const publish = () => { if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
+  const publish = () => {
+    if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!, descriptorOf));
+  };
   // A manager whose declared functions bind profile events lists, serves and sends them (events.ts).
   // shortcut: an attached payload's events are served and sent, but only a manager that declared some at startup lists the file.
   const hasEvents = boundEvents(decl.payloads).length > 0;
@@ -136,7 +138,9 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   /** Whether the payload is known replaced since `epoch` (GP #stops, step 8 for a generic stop). */
   const replacedSince = (payloadId: number, epoch: bigint) =>
     epoch !== 0n && epoch !== epochs.get(payloadId) && (retired.has(`${payloadId}/${epoch}`) || (restarted && !decl.sameEquipmentAcrossRestarts));
-  const descriptorRevision = 1;
+  /** Each function's descriptor_revision, by `payload/function`; 1 until a redescription raises it. */
+  const descriptors = new Map<string, number>();
+  const descriptorOf = (payloadId: number, functionId: number) => descriptors.get(`${payloadId}/${functionId}`) ?? 1;
   const records = recordStore(clk);
   publish();
 
@@ -231,7 +235,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   const payloadInfo = ({ p, f }: Fn, rule: Rule) =>
     io.send('PAYLOAD_INFO', {
-      ...clock(), instance_epoch: epochs.get(p.payloadId)!, descriptor_revision: descriptorRevision,
+      ...clock(), instance_epoch: epochs.get(p.payloadId)!, descriptor_revision: descriptorOf(p.payloadId, f.functionId),
       capability_flags: f.capabilityFlags.reduce((bits, flag) => bits | enumValue(flag), 0),
       payload_id: p.payloadId, function_id: f.functionId, function_type: enumValue(f.type), ...ids,
       payload_category: enumValue(p.category), activation_pattern: enumValue(f.activationPattern),
@@ -240,7 +244,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   /** One new PAYLOAD_STATE observation, renewed while the rules keep it current. */
   const reportState = (fn: Fn, rule: Rule) => {
-    if (fn.lost) return;
+    if (fn.lost || down) return;
     const s = fn.ops.fn;
     io.send('PAYLOAD_STATE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.seq, valid_for_msec: VALID_MS,
@@ -251,7 +255,6 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     }, rule);
     const generation = ++fn.generation;
     io.after(RENEW_MS, () => {
-      // shortcut: renewals share the Connector with everything else; ticket 07 brings the reserve and budgets.
       if (fn.generation === generation && io.now <= fn.renewUntil) reportState(fn, RULES.renewal);
     });
   };
@@ -267,7 +270,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   /** One new PAYLOAD_RESOURCE observation. It is not renewed as PAYLOAD_STATE is: without a stream rule it goes stale. */
   const reportResource = (fn: Fn, rule: Rule) => {
     const u = fn.ops.units;
-    if (!u || !fn.traits.flags.has('RESOURCE') || fn.lost) return;
+    if (!u || !fn.traits.flags.has('RESOURCE') || fn.lost || down) return;
     io.send('PAYLOAD_RESOURCE', {
       ...clock(), instance_epoch: epochs.get(fn.p.payloadId)!, report_sequence: ++fn.resourceSeq, valid_for_msec: VALID_MS,
       time_uncertainty_usec: REPORT_UNCERTAINTY_USEC, replenishment_epoch: u.epoch,
@@ -346,21 +349,38 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   let ownControl: Control | undefined;
   /** Its own controlling GCS while one holds that control, else the system manager's; undefined while it applies none. */
   const control = () => (ownControl?.main || !systemControl ? ownControl : systemControl);
-  /** MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to this component: it supports control of its own component. */
+  /** Its own CONTROL_STATUS, on each change and at 1 Hz while a GCS holds control of it; it stops once it falls back to the system manager's. */
+  let ownStream = 0;
+  const publishOwn = () => {
+    const n = ++ownStream;
+    const send = () => {
+      if (n !== ownStream || down) return;
+      io.send('CONTROL_STATUS', statusFields(ownControl ?? { main: 0, secondary: [], takeover: true }, false), RULES.controlGranted);
+      if (ownControl?.main) io.after(CONTROL_STATUS_MS, send);
+    };
+    send();
+  };
+  /** MAV_CMD_REQUEST_OPERATOR_CONTROL addressed to this component. */
   const requestControl = (m: any) => {
+    if (decl.ownControl === false) return ack(mavlink20.MAV_RESULT_UNSUPPORTED, RULES.ownControlUnsupported);
     const requester = m._header.srcSystem;
-    // The sender must be the GCS it asks control for. shortcut: no ranges of GCS system IDs.
+    // The sender must be the GCS it asks control for. shortcut: a single GCS system ID only, no ranges; add ranges when a Scenario needs a range of GCS.
     if (m.param4 !== requester) return ack(mavlink20.MAV_RESULT_DENIED, RULES.controlGranted);
     const current = control();
     if (m.param1 === 0) { // a release: back to the system manager's controlling GCS
       if (ownControl && ownControl.main === requester) ownControl.main = 0;
     } else if (current?.main && current.main !== requester && !current.takeover) {
-      return ack(mavlink20.MAV_RESULT_FAILED, RULES.controlGranted); // shortcut: the GCS in control is not asked to allow takeover
+      ack(mavlink20.MAV_RESULT_FAILED, RULES.takeoverRefused);
+      // development.xml: it then sends the same command to the owning GCS, to notify it of the request.
+      return io.send('COMMAND_LONG', {
+        target_system: current.main, target_component: 0, command: mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL,
+        param1: m.param1, param2: m.param2, param3: m.param3, param4: m.param4,
+      }, RULES.takeoverRefused);
     } else {
       ownControl = { main: requester, secondary: systemControl?.secondary ?? [], takeover: m.param2 === 1 };
     }
     ack(mavlink20.MAV_RESULT_ACCEPTED, RULES.controlGranted);
-    io.send('CONTROL_STATUS', statusFields(ownControl ?? { main: 0, secondary: [], takeover: true }, false), RULES.controlGranted);
+    publishOwn();
   };
 
   const operationRequest = (m: any) => {
@@ -369,9 +389,9 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const fn = find(request.payload_id as number, request.function_id as number);
     const verdict = processRequest(request, source, {
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
-      clock: clk, control: control(),
+      clock: clk, control: control(), authorised: decl.authorisedSystems,
       lookup: () => fn && {
-        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision, profiles: fn.f.profiles ?? [],
+        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision: descriptorOf(fn.p.payloadId, fn.f.functionId), profiles: fn.f.profiles ?? [],
         replacedSince: (epoch) => replacedSince(fn.p.payloadId, epoch),
       },
     });
@@ -387,7 +407,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         return status(fn, op, { ...e, rule: RULES.repeat });
       }
       case 'reject':
-        return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result, ...(verdict.result === 'NOT_IN_CONTROL' && { rule: RULES.notInControl }) });
+        return status(fn, { ...op, record: verdict.record }, { stage: 'REJECTED', result: verdict.result, ...(verdict.result === 'NOT_IN_CONTROL' && { rule: RULES.notInControl }), ...(verdict.result === 'DENIED' && { rule: RULES.denied }) });
       case 'check-condition': {
         const accepted: Op = { ...op, operation: verdict.operation, record: verdict.record, stop: verdict.stop, profile: verdict.profile };
         if (verdict.record) outstanding.set(verdict.record, { fn: fn!, op: accepted, cancel: cancelDeclaration(fn!, accepted) });
@@ -422,7 +442,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     if (rec.finalMs !== undefined) return send({ ...rec.status, cancel_time_usec: timeUsec }, source, CANCEL_RULE);
     const target = outstanding.get(rec)!;
     const answer = (result: string) => status(target.fn, target.op, { stage: target.op.stage!, result, cancelTime: timeUsec, rule: CANCEL_RULE });
-    // 4. Every requester may cancel: operator control never refuses a cancel (GP #operator-control). shortcut: no authorisation.
+    // 4. Authorisation; operator control never refuses a cancel (GP #operator-control).
+    if (decl.authorisedSystems && source.system !== decl.systemId && !decl.authorisedSystems.includes(source.system)) return answer('DENIED');
     // 5. Freshness, as step 9 judges a request.
     const stamped = clk.stampedMs(c);
     const valid = c.valid_for_msec as number;
@@ -468,8 +489,11 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     fn.renewUntil = fn.kept ? Infinity : -1;
   };
 
-  /** The reporting process restarts: it keeps the Device's state, and loses its records, its rules and every outstanding request. */
-  const restart = () => {
+  /**
+   * The reporting process restarts: it keeps the Device's state, and loses its records, its rules and every outstanding request.
+   * `powerOn`: the payload was mated again after a demate, so its Device starts in its initial state too.
+   */
+  const restart = (powerOn = false) => {
     managerEpoch++;
     reportSequence = 0;
     restarted = true;
@@ -485,8 +509,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     publish();
     for (const fn of functions) {
       const { fn: { health }, units } = fn.ops;
-      connect(fn, fn.ops.resting());
-      fn.ops.fn.health = health;
+      connect(fn, powerOn ? undefined : fn.ops.resting());
+      if (!powerOn) fn.ops.fn.health = health;
       if (units) Object.assign(fn.ops.units!, units); // the units are the Device's, and outlast the reporting process
     }
     queries.discard(); // a restart may discard rules; this one always does
@@ -499,6 +523,13 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       functions.forEach(reportInhibits);
       if (hasEvents) currentSequence(); // with the reset flag
     });
+  };
+
+  /** The payload is pulled off the Connector with this manager: it falls silent, and its outstanding requests and rules end with it. */
+  const demate = () => {
+    down = true;
+    for (const fn of functions) connect(fn); // cut off whatever its Device was doing
+    queries.discard();
   };
 
   /** The Device replaces the payload: a new instance, in its initial state, and the old one's requests end. */
@@ -559,6 +590,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     fault(f) {
       if (f.fault === 'restart') restart();
       else if (f.fault === 'hot-swap') hotSwap(f.payloadId);
+      else if (f.fault === 'demate') demate();
+      else if (f.fault === 'mate') restart(true);
     },
     start(own) {
       io = own;
@@ -575,6 +608,18 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     },
     linkChanged: () => queries.capacityChanged(),
     change(c: InventoryChange) {
+      if ('redescribe' in c) {
+        const fn = find(c.redescribe.payloadId, c.redescribe.functionId);
+        if (!fn) return;
+        const key = `${fn.p.payloadId}/${fn.f.functionId}`;
+        descriptors.set(key, descriptorOf(fn.p.payloadId, fn.f.functionId) + 1);
+        if (c.redescribe.label) fn.f.label = c.redescribe.label;
+        // An accepted request runs on to its real outcome; a new one must name the new descriptor.
+        revision++;
+        publish();
+        if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change);
+        return payloadInfo(fn, RULES.redescribed);
+      }
       if ('attach' in c) {
         const attached = structuredClone(c.attach);
         payloads.push(attached);

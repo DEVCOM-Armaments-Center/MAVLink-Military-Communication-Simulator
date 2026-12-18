@@ -35,6 +35,7 @@
   ],
   "checkpoints": [
     { "label": "On the ground and DISARMED: nothing shown", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current", "attention": "none", "caution": "none" } } } } } } },
+    { "label": "The autopilot reports TAKEOFF in EXTENDED_SYS_STATE", "message": { "name": "EXTENDED_SYS_STATE", "from": "autopilot", "fields": { "landed_state": 3 } } },
     { "label": "After takeoff: attention, DISARMED while airborne", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "attention": "DISARMED while airborne", "caution": "none" } } } } } } },
     { "label": "PAYLOAD_STATE(ARMED)", "message": { "name": "PAYLOAD_STATE", "from": "manager", "fields": { "activation_state": "PAYLOAD_ACTIVATION_STATE_ARMED" } } },
     { "label": "Attention cleared", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "attention": "none", "caution": "none" } } } } } } },
