@@ -21,9 +21,15 @@ export function row(e: LogEntry): Row {
       const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
       return { ...cue(`${short(f.stage)}${result}`), bad: BAD.test(short(f.stage)) || (!!result && !result.endsWith('SUCCESS')) };
     }
+    case 'PAYLOAD_OPERATION_CANCEL': return cue(`request ${f.request_id}`, false);
     case 'PAYLOAD_STATE': return cue(f.activation_state);
     case 'PAYLOAD_CATALOGUE_STATUS': return cue(f.catalogue_state);
     case 'PAYLOAD_RESOURCE': return cue(f.resource_state);
+    case 'PAYLOAD_INHIBIT': return cue(`${f.inhibit_id} ${short(f.inhibit_state)}`, false);
+    case 'PAYLOAD_MEASUREMENT': {
+      const validity = String(f.measurement_validity).replace('PAYLOAD_MEASUREMENT_VALIDITY_', '');
+      return cue(`${f.measurement_id} ${validity === 'VALID' ? `= ${+Number(f.value).toPrecision(4)}` : validity}`, false);
+    }
     case 'FILE_TRANSFER_PROTOCOL': return { name: e.name, cue: describe(f.payload), bad: /^NAK/.test(describe(f.payload)) };
     case 'COMPONENT_METADATA': return { name: e.name, cue: f.uri };
     case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);

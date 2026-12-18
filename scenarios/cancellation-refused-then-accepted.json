@@ -1,0 +1,36 @@
+{
+  "name": "Cancellation Refused, Then Accepted",
+  "description": "The specification's Cancellation Refused, Then Accepted: grip is cancellable, but the gripper cannot stop while its jaws lock, so the first cancel is refused; the second is accepted. The diagram's delayed copy of the first refusal, arriving after the second cancel, is a reordering, which the simulator leaves out.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancellation-refused-then-accepted",
+  "example": "gripper",
+  "untilMs": 9000,
+  "deviceBehaviours": [
+    {
+      "manager": "manager", "payloadId": 30, "functionId": 1,
+      "actions": [{
+        "actionId": 1, "durationMs": 6000, "outcome": "succeeds", "result": { "achieved_force_n": 79, "closed": true },
+        "cancel": [{ "decision": "refuses", "decideMs": 200 }, { "decision": "stops", "decideMs": 100, "stopMs": 400 }]
+      }]
+    }
+  ],
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 5500, "client": "gcs", "cancel": 3 },
+    { "atMs": 6500, "client": "gcs", "cancel": 3 }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager reports request 3 EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING", "result": "PAYLOAD_OPERATION_RESULT_UNKNOWN" } } },
+    { "label": "Client cancels at T1", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3, "request_time_usec": "5485397" } } },
+    { "label": "Payload Manager asks the Device to stop", "message": { "name": "Device interface: stop", "from": "manager" } },
+    { "label": "The Device cannot stop: jaws locking", "message": { "name": "Device interface: cannot stop", "from": "manager-device" } },
+    { "label": "Payload Manager answers EXECUTING, CANCEL_REFUSED with cancel_time_usec T1 (5485397)", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING", "result": "PAYLOAD_OPERATION_RESULT_CANCEL_REFUSED", "cancel_time_usec": "5485397" } } },
+    { "label": "Client applies the refusal of its latest cancel", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "EXECUTING", "cancel": "CANCEL_REFUSED" } } } } } },
+    { "label": "Client cancels again at T2", "message": { "name": "PAYLOAD_OPERATION_CANCEL", "from": "gcs", "fields": { "request_id": 3, "request_time_usec": "6485297" } } },
+    { "label": "Payload Manager asks the Device to stop again", "message": { "name": "Device interface: stop", "from": "manager" } },
+    { "label": "Payload Manager reports CANCELLING with cancel_time_usec T2", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLING", "cancel_time_usec": "6485297" } } },
+    { "label": "The Device has stopped", "message": { "name": "Device interface: stopped", "from": "manager-device" } },
+    { "label": "Payload Manager reports CANCELLED, CANCELLED with cancel_time_usec T2", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_CANCELLED", "result": "PAYLOAD_OPERATION_RESULT_CANCELLED", "cancel_time_usec": "6485297" } } },
+    { "label": "Client shows the grip cancelled", "belief": { "client": "gcs", "expect": { "1/25": { "requests": { "3": { "stage": "CANCELLED", "result": "CANCELLED", "cancel": "CANCELLED" } } } } } },
+    { "label": "The grip never completes", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED" }, "absent": true } }
+  ]
+}

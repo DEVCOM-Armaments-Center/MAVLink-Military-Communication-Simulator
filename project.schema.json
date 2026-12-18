@@ -90,7 +90,10 @@
         "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
-          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own."
+          "description": "Present only for a Catalogue Payload Manager, and added when a feature needs one: a document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. When it is published, its runtime values (managerEpoch, catalogueRevision, each instanceEpoch and descriptorRevision, definitionManifest) are the run's own. The form edits each entry's labels and its function's inventories; the dialect's schema checks the whole document.",
+          "properties": {
+            "payloads": { "type": "array", "items": { "$ref": "#/$defs/catalogueEntry" } }
+          }
         }
       }
     },
@@ -126,7 +129,77 @@
           "items": {
             "enum": ["PAYLOAD_CAPABILITY_FLAGS_RESOURCE", "PAYLOAD_CAPABILITY_FLAGS_INHIBIT", "PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT", "PAYLOAD_CAPABILITY_FLAGS_ARM", "PAYLOAD_CAPABILITY_FLAGS_ACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_RESET", "PAYLOAD_CAPABILITY_FLAGS_SELF_TEST", "PAYLOAD_CAPABILITY_FLAGS_DISARM", "PAYLOAD_CAPABILITY_FLAGS_DEACTIVATE", "PAYLOAD_CAPABILITY_FLAGS_SELF_ACTIVATING", "PAYLOAD_CAPABILITY_FLAGS_PROTECTIVE"]
           }
+        },
+        "profiles": {
+          "type": "array",
+          "description": "Capability profiles bound to this function: each a document valid against the dialect's capabilityProfileDocument schema. They need a catalogue, which references each by its SHA-256; the Payload Manager serves them over MAVLink FTP.",
+          "items": { "$ref": "#/$defs/profile" }
         }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "description": "A capability profile document. Fields not shown here (events, outputs, resources, constraints) may be added as JSON; the dialect's schema checks the whole document.",
+      "required": ["profileSchemaVersion", "profileId", "profileVersion", "name", "description"],
+      "properties": {
+        "profileSchemaVersion": { "const": 1 },
+        "profileId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*(\\.[A-Za-z0-9-]+)+$", "maxLength": 128, "description": "Reverse-domain identifier, such as com.example.gripper." },
+        "profileVersion": { "type": "integer", "minimum": 1, "maximum": 65535, "description": "Sent as profile_version." },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "properties": { "type": "array", "items": { "$ref": "#/$defs/profileProperty" } },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/profileAction" } }
+      }
+    },
+    "profileProperty": {
+      "type": "object",
+      "required": ["propertyId", "propertyKey", "name", "description", "valueType", "readable", "writable"],
+      "properties": {
+        "propertyId": { "$ref": "#/$defs/logicalId", "description": "Sent as property_id." },
+        "propertyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "valueType": { "enum": ["boolean", "integer", "number", "string", "enum", "object"] },
+        "units": { "type": "string" },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "allowedValues": { "description": "Required for valueType enum." },
+        "valueSchema": { "description": "Required for valueType object: a JSON Schema of the dialect's bounded subset, with type object." },
+        "readable": { "type": "boolean" },
+        "writable": { "type": "boolean" },
+        "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
+      }
+    },
+    "profileAction": {
+      "type": "object",
+      "required": ["actionId", "actionKey", "name", "description", "reporting"],
+      "properties": {
+        "actionId": { "$ref": "#/$defs/logicalId", "description": "Sent as action_id." },
+        "actionKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1 },
+        "description": { "type": "string", "minLength": 1 },
+        "inputSchema": { "description": "The typed input: a JSON Schema of the dialect's bounded subset. Omit for an action with no input." },
+        "resultSchema": { "description": "The typed result: a JSON Schema of the dialect's bounded subset. Omit for an action with no result." },
+        "reporting": { "enum": ["command-ack-only", "progress-and-ack", "service-binding"] },
+        "lifecycleEffect": { "enum": ["none", "arm", "disarm", "activate", "deactivate"], "default": "none" },
+        "idempotent": { "type": "boolean", "default": false },
+        "cancellable": { "type": "boolean", "default": false },
+        "cancelResponseMsec": { "type": "integer", "minimum": 1, "maximum": 4294967295, "description": "Required when cancellable." },
+        "bindings": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/profileBinding" } }
+      }
+    },
+    "profileBinding": {
+      "type": "object",
+      "required": ["bindingId", "bindingKey", "service", "interfaceVersion", "role", "correlation"],
+      "properties": {
+        "bindingId": { "$ref": "#/$defs/logicalId", "description": "Sent as binding_id." },
+        "bindingKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "service": { "type": "string", "minLength": 1, "description": "payload-operation for a binding used through PAYLOAD_OPERATION_REQUEST." },
+        "interfaceVersion": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["read", "write", "request", "result", "report"] },
+        "requestMessage": { "type": "string" },
+        "responseMessage": { "type": "string" },
+        "correlation": { "type": "string", "minLength": 1 }
       }
     },
     "client": {
@@ -150,6 +223,167 @@
         }
       }
     },
+    "propertyValue": {
+      "type": "object",
+      "required": ["propertyId", "value"],
+      "additionalProperties": false,
+      "properties": {
+        "propertyId": { "$ref": "#/$defs/logicalId" },
+        "value": { "description": "Any JSON value." },
+        "durationMs": { "type": "integer", "minimum": 0, "description": "How long a read or write takes. 100 when absent." }
+      }
+    },
+    "progressPct": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Progress reported with EXECUTING. Unknown when absent." },
+    "cancelAnswers": {
+      "type": "array",
+      "description": "How the Device answers each cancel of the operation, in order; the last answers every later one. When absent it stops at once.",
+      "items": {
+        "type": "object",
+        "required": ["decision", "decideMs"],
+        "additionalProperties": false,
+        "properties": {
+          "decision": { "enum": ["stops", "refuses"], "description": "stops: it starts stopping, then stops. refuses: it cannot stop now and carries on." },
+          "decideMs": { "type": "integer", "minimum": 0, "description": "How long after the cancel the Device decides." },
+          "stopMs": { "type": "integer", "minimum": 0, "description": "stops only: how long stopping takes. 0 when absent." }
+        }
+      }
+    },
+    "catalogueEntry": {
+      "type": "object",
+      "description": "One payload's catalogue entry. Fields the form does not show are kept as they are.",
+      "required": [
+        "payloadId",
+        "instanceEpoch",
+        "label",
+        "description",
+        "functions"
+      ],
+      "properties": {
+        "payloadId": {
+          "$ref": "#/$defs/logicalId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "functions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/catalogueFunction"
+          }
+        }
+      }
+    },
+    "catalogueFunction": {
+      "type": "object",
+      "description": "One function's catalogue entry. A function that advertises INHIBIT lists its inhibitions and the payload-inhibit service binding; one that advertises MEASUREMENT its measurements and the payload-measurement binding.",
+      "required": [
+        "functionId",
+        "descriptorRevision",
+        "label",
+        "description"
+      ],
+      "properties": {
+        "functionId": {
+          "$ref": "#/$defs/logicalId"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "serviceBindings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "service"
+            ],
+            "properties": {
+              "service": {
+                "type": "string",
+                "description": "payload-inhibit for a function with inhibitions, payload-measurement for one with measurements."
+              }
+            }
+          }
+        },
+        "inhibitions": {
+          "type": "array",
+          "description": "Every inhibition the Payload Manager reports for the function. An inhibitId is never reused within an instance epoch.",
+          "items": {
+            "type": "object",
+            "required": [
+              "inhibitId",
+              "label",
+              "description",
+              "prevents"
+            ],
+            "properties": {
+              "inhibitId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534
+              },
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "description": "The condition and how it affects the function."
+              },
+              "prevents": {
+                "type": "array",
+                "minItems": 1,
+                "description": "Operations the Payload Manager rejects INHIBITED while the inhibition is active or indeterminate. A stop is never rejected; a disarm or deactivate of a protective function only while it is ACTIVE.",
+                "items": {
+                  "anyOf": [
+                    { "enum": ["arm", "disarm", "activate", "deactivate", "reset", "self-test", "profile"] },
+                    { "type": "object", "description": "One action or property of a capability profile bound to the function." }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "measurements": {
+          "type": "array",
+          "description": "Every measurement the function reports. A measurementId is never reused within an instance epoch.",
+          "items": {
+            "type": "object",
+            "required": [
+              "measurementId",
+              "measurementKind",
+              "label",
+              "description"
+            ],
+            "properties": {
+              "measurementId": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534
+              },
+              "measurementKind": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 65534,
+                "description": "PAYLOAD_MEASUREMENT_KIND value: 1 TEMPERATURE_C, 2 VOLTAGE_V, 3 DISTANCE_M, 4 PRESSURE_PA, 5 SPEED_M_S, 6 ACCELERATION_M_S2, 7 DURATION_S, 8 CURRENT_A, 9 POWER_W, 10 FREQUENCY_HZ, 11 DATA_RATE_BPS, 12 DURATION_REMAINING_S; 32768-65534 are private and need a privateTypeKey."
+              },
+              "label": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "description": "The physical property, part or location measured."
+              }
+            }
+          }
+        }
+      }
+    },
+    "health": { "enum": ["PAYLOAD_HEALTH_NOMINAL", "PAYLOAD_HEALTH_DEGRADED", "PAYLOAD_HEALTH_FAULT", "PAYLOAD_HEALTH_UNKNOWN"] },
     "genericOperation": {
       "enum": ["PAYLOAD_OPERATION_ARM", "PAYLOAD_OPERATION_DISARM", "PAYLOAD_OPERATION_ACTIVATE", "PAYLOAD_OPERATION_DEACTIVATE", "PAYLOAD_OPERATION_RESET", "PAYLOAD_OPERATION_RUN_SELF_TEST"]
     },
@@ -173,9 +407,33 @@
             "properties": {
               "durationMs": { "type": "integer", "minimum": 0, "description": "How long the Device takes from starting the command to its answer." },
               "outcome": { "enum": ["succeeds", "fails", "faults"], "description": "succeeds: the operation's state is reached. fails: the Device could not do it. faults: it could not, and its health becomes FAULT." },
-              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." }
+              "unit": { "enum": ["spent", "reusable", "unknown"], "description": "What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. spent: it leaves the count. reusable (when not given): the count does not change. unknown: the state and the resource are reported UNKNOWN until a resource event reconciles them. An ACTIVATE that succeeds always spends its unit." },
+              "progressPct": { "$ref": "#/$defs/progressPct" },
+              "cancel": { "$ref": "#/$defs/cancelAnswers" }
             }
           }
+        },
+        "actions": {
+          "type": "array",
+          "description": "How the Device carries out each profile action. An action not listed takes 500 ms, succeeds, and returns no result.",
+          "items": {
+            "type": "object",
+            "required": ["actionId", "durationMs", "outcome"],
+            "additionalProperties": false,
+            "properties": {
+              "actionId": { "$ref": "#/$defs/logicalId" },
+              "durationMs": { "type": "integer", "minimum": 0 },
+              "outcome": { "enum": ["succeeds", "fails", "faults"] },
+              "result": { "description": "The value the action returns when it succeeds; the Payload Manager checks it against the action's resultSchema and sends it as canonical JSON." },
+              "progressPct": { "$ref": "#/$defs/progressPct" },
+              "cancel": { "$ref": "#/$defs/cancelAnswers" }
+            }
+          }
+        },
+        "properties": {
+          "type": "array",
+          "description": "The Device's value of each profile property, as a read returns it until a write changes it.",
+          "items": { "$ref": "#/$defs/propertyValue" }
         },
         "resource": {
           "type": "object",
@@ -200,19 +458,56 @@
             }
           }
         },
+        "inhibitions": {
+          "type": "array",
+          "description": "The Device's inhibition sources change, at virtual times. Every inhibition the catalogue lists for the function starts CLEAR.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "inhibitId", "inhibitState"],
+            "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
+              "inhibitId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "An inhibitId the catalogue lists for the function." },
+              "inhibitState": { "enum": ["PAYLOAD_INHIBIT_STATE_ACTIVE", "PAYLOAD_INHIBIT_STATE_CLEAR", "PAYLOAD_INHIBIT_STATE_UNKNOWN", "PAYLOAD_INHIBIT_STATE_FAULT"] },
+              "inhibitReason": { "enum": ["PAYLOAD_INHIBIT_REASON_UNKNOWN", "PAYLOAD_INHIBIT_REASON_DEVICE_INTERLOCK", "PAYLOAD_INHIBIT_REASON_HEALTH", "PAYLOAD_INHIBIT_REASON_RESOURCE", "PAYLOAD_INHIBIT_REASON_ENVIRONMENT", "PAYLOAD_INHIBIT_REASON_COMMUNICATION", "PAYLOAD_INHIBIT_REASON_EXTERNAL_PERMISSION", "PAYLOAD_INHIBIT_REASON_LOCKOUT"] },
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurement of the same function that the inhibition links." },
+              "measurementRole": { "enum": ["PAYLOAD_INHIBIT_MEASUREMENT_ROLE_EVIDENCE", "PAYLOAD_INHIBIT_MEASUREMENT_ROLE_REMAINING_UNTIL_CLEAR"], "description": "Required with measurementId." }
+            },
+            "dependentRequired": { "measurementId": ["measurementRole"], "measurementRole": ["measurementId"] }
+          }
+        },
+        "measurements": {
+          "type": "array",
+          "description": "The Device's readings, at virtual times. Every measurement the catalogue lists for the function starts NOT_AVAILABLE. A new value alone is reported only on request or schedule.",
+          "items": {
+            "type": "object",
+            "required": ["atMs", "measurementId"],
+            "additionalProperties": false,
+            "properties": {
+              "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the reading." },
+              "measurementId": { "type": "integer", "minimum": 1, "maximum": 65534, "description": "A measurementId the catalogue lists for the function." },
+              "value": { "type": "number", "description": "In the canonical unit of the measurement's kind." },
+              "measurementValidity": { "enum": ["PAYLOAD_MEASUREMENT_VALIDITY_VALID", "PAYLOAD_MEASUREMENT_VALIDITY_INVALID", "PAYLOAD_MEASUREMENT_VALIDITY_NOT_AVAILABLE", "PAYLOAD_MEASUREMENT_VALIDITY_OUT_OF_RANGE", "PAYLOAD_MEASUREMENT_VALIDITY_UNKNOWN"], "default": "PAYLOAD_MEASUREMENT_VALIDITY_VALID" },
+              "health": { "$ref": "#/$defs/health", "default": "PAYLOAD_HEALTH_NOMINAL", "description": "Health of the sensor or measurement source." }
+            }
+          }
+        },
+        "linkLostAtMs": { "type": "integer", "minimum": 0, "description": "Virtual time at which the Payload Manager loses its link to this function's Device. It then has nothing new to observe, so it sends no new report of the function." },
         "events": {
           "type": "array",
           "items": {
             "type": "object",
-            "description": "The function changes state without a request.",
-            "required": ["atMs", "activationState", "changeSource"],
+            "description": "The function changes state, or its health changes, without a request.",
+            "required": ["atMs"],
+            "anyOf": [{ "required": ["activationState", "changeSource"] }, { "required": ["health"] }],
             "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0, "description": "Virtual time of the change." },
               "activationState": {
                 "enum": ["PAYLOAD_ACTIVATION_STATE_UNKNOWN", "PAYLOAD_ACTIVATION_STATE_DISARMED", "PAYLOAD_ACTIVATION_STATE_ARMING", "PAYLOAD_ACTIVATION_STATE_ARMED", "PAYLOAD_ACTIVATION_STATE_ACTIVATING", "PAYLOAD_ACTIVATION_STATE_ACTIVE", "PAYLOAD_ACTIVATION_STATE_INACTIVE", "PAYLOAD_ACTIVATION_STATE_DEACTIVATING", "PAYLOAD_ACTIVATION_STATE_COMPLETED"]
               },
-              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] }
+              "changeSource": { "enum": ["PAYLOAD_CHANGE_SOURCE_FUNCTION", "PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT", "PAYLOAD_CHANGE_SOURCE_POLICY"] },
+              "health": { "$ref": "#/$defs/health", "description": "The function's health from this time, reported in PAYLOAD_STATE." }
             }
           }
         }
@@ -220,9 +515,9 @@
     },
     "clientAction": {
       "type": "object",
-      "description": "What an operator does at a virtual time: request a generic operation, or resend an earlier request unchanged.",
+      "description": "What an operator does at a virtual time: request a generic or profile operation, resend or cancel an earlier request, or query reports.",
       "required": ["atMs", "client"],
-      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["command"] }],
+      "oneOf": [{ "required": ["operation", "payloadId", "functionId"] }, { "required": ["profile", "payloadId", "functionId"] }, { "required": ["resend"] }, { "required": ["cancel"] }, { "required": ["command"] }],
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
@@ -231,7 +526,20 @@
         "operation": { "$ref": "#/$defs/genericOperation" },
         "payloadId": { "$ref": "#/$defs/logicalId" },
         "functionId": { "$ref": "#/$defs/logicalId" },
+        "profile": {
+          "type": "object",
+          "description": "A profile operation, which the Client builds from a capability profile it has verified: invoke an action, or read or write a property, by its ID. input is any JSON value, sent as canonical JSON; the Client refuses one over 64 bytes.",
+          "oneOf": [{ "required": ["action"] }, { "required": ["read"] }, { "required": ["write", "input"] }],
+          "additionalProperties": false,
+          "properties": {
+            "action": { "$ref": "#/$defs/logicalId" },
+            "read": { "$ref": "#/$defs/logicalId" },
+            "write": { "$ref": "#/$defs/logicalId" },
+            "input": {}
+          }
+        },
         "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
+        "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
         "command": {
           "type": "object",
           "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",

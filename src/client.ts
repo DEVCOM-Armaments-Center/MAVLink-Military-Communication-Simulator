@@ -7,12 +7,14 @@ import { type Control, readStatus } from './control.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { ftpDownload } from './ftp.ts';
+import { INHIBIT_RULES, type Inventory, REPLY_WAIT_MS, inhibitionsView, measurementsView } from './inhibitions.ts';
 import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
+import { IO_BYTES, binding, canonical, declaring, profileKey, sha256, utf8 } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { shownWith } from './protective.ts';
-import { RULES } from './rules.ts';
+import { type Rule, RULES } from './rules.ts';
 
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
@@ -28,7 +30,15 @@ export interface ManagerBelief {
   /** Keyed by `payload_id/function_id`. */
   functions: Record<string, FunctionBelief>;
   /** The Client's own operation requests to this manager, keyed by request_id, with the latest status it accepted. */
-  requests: Record<string, { operation: string; function: string; stage: string; result: string; preempting?: string }>;
+  requests: Record<string, {
+    operation: string; function: string; stage: string; result: string; preempting?: string;
+    /** A PROFILE request's result or read value, as canonical JSON. */
+    output?: string;
+    /** Its latest cancel: SENT, the refusal or stage that answered it, or UNKNOWN once its wait ran out. */
+    cancel?: string;
+  }>;
+  /** Capability profiles the catalogue references, by profileId/profileVersion: downloading, verified against their SHA-256, or failed. */
+  profiles?: Record<string, 'downloading' | 'verified' | 'failed'>;
   managerEpoch?: string;
   /** A new instance_epoch seen for a payload, by payload_id, not yet adopted: an instance change is being confirmed. */
   pendingEpochs?: Record<string, string>;
@@ -57,6 +67,10 @@ export interface FunctionBelief {
   state?: ReturnType<typeof view | typeof frozen>;
   /** PAYLOAD_RESOURCE as the Client shows it, for a function that advertises RESOURCE. */
   resource?: ReturnType<typeof resourceView>;
+  /** Each PAYLOAD_INHIBIT the catalogue lists or that arrived, for a function that advertises INHIBIT. */
+  inhibitions?: ReturnType<typeof inhibitionsView>;
+  /** Each PAYLOAD_MEASUREMENT the catalogue lists or that arrived, for a function that advertises MEASUREMENT. */
+  measurements?: ReturnType<typeof measurementsView>;
 }
 
 /** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
@@ -95,10 +109,18 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
   const resources: Record<string, Fields> = {}; // the newest PAYLOAD_RESOURCE, keyed alike
+  /** The newest PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT of each record, and when one last arrived, keyed by `manager/payload/function/message/id`. */
+  const records: Record<string, Fields> = {};
+  const arrived: Record<string, number> = {};
+  /** Each function's inventory, by `payload/function`, from the last catalogue validated from each manager. */
+  const inventories: Record<string, Record<string, Inventory>> = {};
+  const recordsOf = (prefix: string) => Object.fromEntries(Object.entries(records).filter(([k]) => k.startsWith(prefix)).map(([k, r]) => [k.slice(prefix.length), r]));
   const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
-  const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean }>();
+  const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean; cancelMsec?: number; cancelTime?: bigint }>();
+  /** Verified profile documents, by `manager/profileId/profileVersion`. */
+  const profileDocs = new Map<string, any>();
   /** Instance epochs by `manager/payload`: adopted, pending, and those whose order is forgotten after a restart. */
   const adopted = new Map<string, bigint>();
   const pending = new Map<string, bigint>();
@@ -191,6 +213,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const report = held.get(`${key}/${fk}`);
       held.delete(`${key}/${fk}`);
       delete resources[`${key}/${fk}`]; // the new instance's units are rediscovered with it
+      for (const k of Object.keys(records)) if (k.startsWith(`${key}/${fk}/`)) delete records[k];
       // A report kept in view outlasts the change; the newest held report of the new instance starts the new view.
       if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traits(f));
       delete b.functions[fk];
@@ -263,6 +286,55 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const operatorQueries = new Set<number>();
   /** The stream rules the Client installed, by `manager/message/selectors`, to reinstall after a restart. */
   const installed = new Map<string, Fields>();
+  /**
+   * The Client's outstanding queries for reports, by manager, and those it sends next, one at a time, since a
+   * COMMAND_ACK does not repeat the selectors. shortcut: the next REQUEST_MESSAGE ack from that manager is taken as its answer.
+   */
+  const queries: Record<string, { now?: { message: string; selectors: number[]; sentMs: number }; next: { message: string; selectors: number[]; rule: Rule }[] }> = {};
+  const query = (io: Io, key: string, message: string, selectors: number[], rule: Rule) => {
+    const q = (queries[key] ??= { next: [] });
+    if (q.now) return void q.next.push({ message, selectors, rule });
+    const [system, component] = key.split('/').map(Number);
+    q.now = { message, selectors, sentMs: io.now };
+    io.send('COMMAND_LONG', {
+      target_system: system, target_component: component, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
+      param1: mavlink20[`MAVLINK_MSG_ID_${message}`], param2: selectors[0], param3: selectors[1], param4: selectors[2] ?? 0,
+    }, rule);
+  };
+  /** A query's COMMAND_ACK: a wildcard too large is narrowed to each function, and an accepted one checked against the inventory. */
+  const answered = (io: Io, key: string, result: number) => {
+    const q = queries[key];
+    const asked = q.now!;
+    q.now = undefined;
+    const [p, f, r] = asked.selectors;
+    const flag = ({ PAYLOAD_INHIBIT: 'INHIBIT', PAYLOAD_MEASUREMENT: 'MEASUREMENT', PAYLOAD_RESOURCE: 'RESOURCE' } as Record<string, string>)[asked.message];
+    if (result === mavlink20.MAV_RESULT_TEMPORARILY_REJECTED && !f) {
+      for (const [fk, fn] of Object.entries(belief[key].functions)) {
+        const [pid, fid] = fk.split('/').map(Number);
+        if ((!p || p === pid) && (!flag || fn.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`))) q.next.push({ message: asked.message, selectors: [pid, fid, 0], rule: INHIBIT_RULES.narrowed });
+      }
+    }
+    const sendNext = () => {
+      const next = q.next.shift();
+      if (next) query(io, key, next.message, next.selectors, next.rule);
+    };
+    if (result !== mavlink20.MAV_RESULT_ACCEPTED) return sendNext();
+    // The next query waits for this one's replies, so that their reply windows do not add up.
+    io.after(REPLY_WAIT_MS, () => {
+      const missing: typeof q.next = [];
+      if ((flag === 'INHIBIT' || flag === 'MEASUREMENT') && !r) {
+        for (const [fk, inv] of Object.entries(inventories[key] ?? {})) {
+          const [pid, fid] = fk.split('/').map(Number);
+          if ((p && p !== pid) || (f && f !== fid)) continue;
+          const ids = flag === 'INHIBIT' ? inv.inhibitions.map((i) => i.inhibitId) : inv.measurements.map((m) => m.measurementId);
+          for (const id of ids) if (!(arrived[`${key}/${fk}/${asked.message}/${id}`] >= asked.sentMs)) missing.push({ message: asked.message, selectors: [pid, fid, id], rule: INHIBIT_RULES.missing });
+        }
+      }
+      q.next.unshift(...missing);
+      if (!q.now) sendNext();
+    });
+  };
+
   /** The operator's query or stream command, to the manager at `key`. */
   const command = (io: Io, c: ReportCommand, key: string) => {
     if (!belief[key]) return;
@@ -271,6 +343,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     const [system, component] = key.split('/').map(Number);
     const id = mavlink20[`MAVLINK_MSG_ID_${c.message}`];
     const selectors = [c.payloadId ?? 0, c.functionId ?? 0, c.recordId ?? 0];
+    if (c.name === 'MAV_CMD_REQUEST_MESSAGE' && c.message !== 'PAYLOAD_CATALOGUE_STATUS') return query(io, key, c.message, selectors, RULES.operatorCommand);
     // A catalogue-status query carries the Client's request and session instead of selectors.
     const params = c.name === 'MAV_CMD_SET_MESSAGE_INTERVAL' ? [c.intervalUs ?? 0, ...selectors]
       : c.message === 'PAYLOAD_CATALOGUE_STATUS' ? [0, 0, operatorQueries.add(++requestId) && requestId, SESSION] : selectors;
@@ -289,7 +362,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   /** Managers whose COMPONENT_METADATA is awaited after an ACCEPTED ack. */
   const awaitingGeneral = new Set<string>();
   /** Per manager: the latest AVAILABLE status, the file being downloaded, the lease's start, and outstanding lease polls by request_id. */
-  const catalogues: Record<string, { status?: Fields; downloading?: string; leaseFromMs?: number; polls: Map<number, number>; ftp?: (m: any) => boolean }> = {};
+  const catalogues: Record<string, { status?: Fields; downloading?: string; leaseFromMs?: number; polls: Map<number, number>; ftp?: (m: any) => boolean; doc?: any }> = {};
   const fileKey = (s: Fields) => `${s.manager_epoch}/${s.catalogue_revision}/${s.catalogue_file_crc}/${s.payload_count}/${s.function_count}`;
   const me = { system: decl.systemId, component: decl.componentId };
   const poll = (io: Io, to: any) => {
@@ -317,9 +390,91 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         && doc.payloads.reduce((n: number, p: any) => n + p.functions.length, 0) === s.function_count;
       if (valid && c.status && fileKey(c.status) === c.downloading) {
         b.catalogueFile = { revision: s.catalogue_revision as number, crc: s.catalogue_file_crc as number, bytes: bytes.length };
+        c.doc = doc;
+        inventories[key] = Object.fromEntries(doc.payloads.flatMap((p: any) => p.functions.map((f: any) => [`${p.payloadId}/${f.functionId}`, {
+          inhibitions: (f.inhibitions ?? []).map(({ inhibitId, label }: any) => ({ inhibitId, label })),
+          measurements: (f.measurements ?? []).map(({ measurementId, label }: any) => ({ measurementId, label })),
+        }])));
       }
       c.downloading = undefined;
+      fetchProfiles(io, to, b);
       poll(io, to); // confirms the file, or names the current one to fetch instead
+    });
+  };
+
+  /** Downloads, one at a time over MAVLink FTP, each profile the validated catalogue references, and verifies its digest (PM #capability-profiles). */
+  const fetchProfiles = (io: Io, to: any, b: ManagerBelief) => {
+    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const c = catalogues[key];
+    const got = (b.profiles ??= {});
+    const ref = (c.doc?.payloads ?? []).flatMap((p: any) => p.functions.flatMap((f: any) => f.capabilityProfiles ?? []))
+      .find((r: any) => !(profileKey(r) in got) && r.definitionUri.startsWith('mftp://'));
+    if (!ref || c.ftp) return;
+    got[profileKey(ref)] = 'downloading';
+    c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, ref.definitionUri.slice('mftp://'.length), (bytes) => {
+      c.ftp = undefined;
+      let doc: any;
+      try { doc = bytes && JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = undefined; }
+      const ok = !!bytes && sha256(bytes) === ref.sha256 && doc?.profileId === ref.profileId && doc?.profileVersion === ref.profileVersion;
+      got[profileKey(ref)] = ok ? 'verified' : 'failed';
+      if (ok) profileDocs.set(`${key}/${profileKey(ref)}`, doc);
+      fetchProfiles(io, to, b);
+    });
+  };
+
+  /** Sends an operator's request and follows it: resent after silence, timed out with its outcome unknown. */
+  const submit = (io: Io, b: ManagerBelief, id: number, fields: Fields, label: string, fk: string, rule: (typeof RULES)[keyof typeof RULES], cancelMsec?: number) => {
+    sent.set(id, { to: `${fields.target_system}/${fields.target_component}`, fields, heard: io.now, first: io.now, cancelMsec });
+    b.requests[id] = { operation: label, function: fk, stage: 'SENT', result: 'UNKNOWN' };
+    io.send('PAYLOAD_OPERATION_REQUEST', fields, rule);
+    watch(io, id);
+    io.after(TIMEOUT_MS, () => {
+      if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
+    });
+  };
+
+  /** A profile operation, built only from a verified profile that the function's catalogue entry binds. */
+  const profileRequest = (io: Io, key: string, b: ManagerBelief, action: Extract<ClientAction, { profile: unknown }>) => {
+    const { profile: pr, payloadId, functionId } = action;
+    const fk = `${payloadId}/${functionId}`;
+    const entry = catalogues[key].doc?.payloads.find((p: any) => p.payloadId === payloadId)?.functions.find((f: any) => f.functionId === functionId);
+    const docs = (entry?.capabilityProfiles ?? []).map((r: any) => profileDocs.get(`${key}/${profileKey(r)}`)).filter(Boolean);
+    const role = 'action' in pr ? 'request' : 'read' in pr ? 'read' : 'write';
+    const ids = 'action' in pr ? { action_id: pr.action } : { property_id: 'read' in pr ? pr.read : pr.write };
+    const t = declaring(docs, ids);
+    const b2 = t && binding(t, role);
+    const label = `PROFILE ${t ? (t.action ? t.action.name : `${role} ${t.property.name}`) : 'action' in pr ? `action ${pr.action}` : `${role} property ${ids.property_id}`}`;
+    const input = pr.input === undefined ? [] : utf8(canonical(pr.input));
+    // A value that does not fit cannot be sent through this exchange, so the form refuses it.
+    const why = b.manifest !== 'supported' || !b2 ? 'no verified profile declares it' : input.length > IO_BYTES ? `its input is ${input.length} bytes, over ${IO_BYTES}` : undefined;
+    if (why) return void (b.withheld ??= []).push(`${label} of function ${fk}: ${why}`);
+    const id = ++requestId;
+    const fields = {
+      ...operationFields(io, key, b.functions[fk], id, payloadId, functionId, 'PROFILE'),
+      profile_version: t!.doc.profileVersion, action_id: ids.action_id ?? 0, property_id: ids.property_id ?? 0, binding_id: b2.bindingId,
+      input_len: input.length, input: [...input, ...Array(IO_BYTES - input.length).fill(0)],
+    };
+    submit(io, b, id, fields, label, fk, RULES.profileRequest, t!.action?.cancellable ? t!.action.cancelResponseMsec : undefined);
+  };
+
+  /** A cancel of an earlier request, stamped like a request; it waits the declared bound plus the round trip, or its own timeout. */
+  const cancel = (io: Io, id: number) => {
+    const s = sent.get(id);
+    if (!s) return;
+    const b = belief[s.to];
+    const f = s.fields;
+    const basis = clocks[s.to].basis;
+    const at = timeOn(s.to, basis, io.now, f.payload_id, b.functions[`${f.payload_id}/${f.function_id}`]?.instanceEpoch);
+    const time = at ? at.usec - BigInt(at.uncertaintyUsec) : 0n;
+    s.cancelTime = time;
+    b.requests[id].cancel = 'SENT';
+    io.send('PAYLOAD_OPERATION_CANCEL', {
+      request_time_usec: time, time_basis: at ? basis : 'UNKNOWN', valid_for_msec: VALID_FOR_MS, request_id: id, session_id: f.session_id,
+      payload_id: f.payload_id, function_id: f.function_id, target_system: f.target_system, target_component: f.target_component,
+      requester_system_id: decl.systemId, requester_component_id: decl.componentId,
+    }, RULES.cancel);
+    io.after((s.cancelMsec ?? TIMEOUT_MS) + ROUND_TRIP_MS, () => {
+      if (s.cancelTime === time && b.requests[id].cancel === 'SENT') b.requests[id].cancel = 'UNKNOWN';
     });
   };
 
@@ -338,27 +493,36 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
 
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
-    belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
+    belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => {
+      const lease = b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease;
+      return [key, {
       ...b,
       time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
         : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
-      lease: b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease,
+      lease,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
         const now = (r: Report) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch);
         const state = view(states[`${key}/${fk}`] ?? {}, now);
         if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
+        // A missing or stale catalogue leaves the inventory unknown.
+        const inventory = lease === 'held' ? inventories[key]?.[fk] : undefined;
+        const measured = recordsOf(`${key}/${fk}/PAYLOAD_MEASUREMENT/`);
         return [fk, {
           ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_INHIBIT') ? { inhibitions: inhibitionsView(recordsOf(`${key}/${fk}/PAYLOAD_INHIBIT/`), measured, inventory, lease === 'held', now) } : {}),
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT') ? { measurements: measurementsView(measured, inventory, now) } : {}),
         }];
       })),
       ...noReturnPath(key, b, nowMs),
       ...pendingOf(key),
       ...controlOf(key),
-    }])),
+    }];
+    })),
     start() {},
     act(action: ClientAction, io, manager = Object.keys(belief)[0]) {
       if ('command' in action) return command(io, action.command, manager);
+      if ('cancel' in action) return cancel(io, action.cancel);
       if ('control' in action) {
         const b = belief[manager];
         if (!b) return;
@@ -379,6 +543,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       }
       const [key, b] = [manager, belief[manager]];
       if (!b) return;
+      if ('profile' in action) return profileRequest(io, key, b, action);
       const fk = `${action.payloadId}/${action.functionId}`;
       const f = b.functions[fk];
       const operation = action.operation.replace('PAYLOAD_OPERATION_', '') as Operation;
@@ -389,14 +554,11 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       }
       const id = ++requestId;
       const fields = operationFields(io, key, f, id, action.payloadId, action.functionId, operation);
-      sent.set(id, { to: key, fields, heard: io.now, first: io.now });
-      b.requests[id] = { operation, function: fk, stage: 'SENT', result: 'UNKNOWN' };
       const stop = stopOf(operation, f && traits(f));
-      io.send('PAYLOAD_OPERATION_REQUEST', fields, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly);
-      watch(io, id);
-      io.after(TIMEOUT_MS, () => {
-        if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
-      });
+      const declared = catalogues[key].doc?.payloads.find((p: any) => p.payloadId === action.payloadId)?.functions.find((e: any) => e.functionId === action.functionId)
+        ?.genericOperations?.[operation === 'RUN_SELF_TEST' ? 'self-test' : operation.toLowerCase()];
+      submit(io, b, id, fields, operation, fk, !fields.request_time_usec ? (stop ? RULES.stopWithoutBasis : RULES.requestWithoutBasis) : b.manifest === 'supported' ? RULES.request : RULES.stopOnly,
+        declared?.cancellable && !stop ? declared.cancelResponseMsec : undefined);
     },
     receive(m, io) {
       const from = m._header;
@@ -435,6 +597,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (m.result === mavlink20.MAV_RESULT_ACCEPTED) awaitingGeneral.add(key);
         // No general metadata: catalogue support is unknown, but the status still names the release.
         else request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && queries[key]?.now) {
+        answered(io, key, m.result);
       } else if (m._name === 'COMPONENT_METADATA' && awaitingGeneral.delete(key)) {
         // The general metadata file is always read over MAVLink FTP (PM #catalogue-retrieval).
         catalogues[key].ftp = ftpDownload(io, me, { system: from.srcSystem, component: from.srcComponent }, String(f.uri).slice('mftp://'.length), (bytes) => {
@@ -476,7 +640,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
           }
         }
         if (available && !validated && known.catalogueUri && known.manifest === 'supported' && cat.downloading !== fileKey(s)) {
-          if (!cat.downloading) download(io, from, known);
+          if (!cat.downloading && !cat.ftp) download(io, from, known);
         }
       } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
         // Without a supported manifest digest no other payload message is interpreted.
@@ -500,6 +664,12 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       } else if (m._name === 'PAYLOAD_RESOURCE') {
         const k = `${key}/${m.payload_id}/${m.function_id}`;
         if (known.functions[`${m.payload_id}/${m.function_id}`] && epoch(io, key, from, m, false) === 'use') resources[k] = observeResource(resources[k], named(m));
+      } else if (m._name === 'PAYLOAD_INHIBIT' || m._name === 'PAYLOAD_MEASUREMENT') {
+        const fk = `${m.payload_id}/${m.function_id}`;
+        if (!known.functions[fk] || epoch(io, key, from, m, false) !== 'use') return;
+        const k = `${key}/${fk}/${m._name}/${m._name === 'PAYLOAD_INHIBIT' ? m.inhibit_id : m.measurement_id}`;
+        records[k] = observeResource(records[k], named(m));
+        arrived[k] = io.now;
       } else if (m._name === 'PAYLOAD_STATE') {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];
@@ -525,7 +695,15 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (mine.probe) return; // a probe's answer is never shown to the operator
         const r = known.requests[m.request_id];
         if (FINAL.includes(r.stage)) return;
+        if (s.cancel_time_usec) {
+          // A refusal is applied only when it answers the latest cancel; CANCELLING and final stages whatever cancel they carry.
+          const refusal = !FINAL.includes(s.stage as string) && s.stage !== 'CANCELLING';
+          if (refusal && s.cancel_time_usec !== mine.cancelTime) return;
+          r.cancel = refusal ? s.result as string : s.stage as string;
+          if (refusal) return;
+        }
         Object.assign(r, { stage: s.stage, result: s.result });
+        if (s.output_len) r.output = f.output as string;
         if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;
         }

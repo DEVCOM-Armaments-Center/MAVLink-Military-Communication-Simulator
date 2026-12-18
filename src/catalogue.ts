@@ -4,6 +4,7 @@
 import Ajv from 'ajv';
 import schema from '../release/payloads.schema.json' with { type: 'json' };
 import type { FunctionDecl, PayloadDecl, PayloadManagerDecl, Project } from './project.ts';
+import { profileRefs } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import type { Rule } from './rules.ts';
 
@@ -31,6 +32,8 @@ export const CATALOGUE_RULES = {
     href: `${PM}#catalogue-status-and-the-inventory-lease`,
     reading: 'The simulator’s reading: the simulated Client stands for a ground station that keeps its session values in persistent storage, so its session is never reused after a restart and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
   },
+  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property its profile declares.', href: `${PM}#capability-profiles` },
+  profile: { text: 'A capability profile validates against the supported schema, and the identifiers of the profiles bound to one function do not collide.', href: `${PM}#capability-profiles` },
   removal: { text: 'Where possible the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT, then removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
 } satisfies Record<string, Rule>;
 
@@ -38,8 +41,11 @@ const flagged = (f: FunctionDecl, flag: 'INHIBIT' | 'MEASUREMENT') => f.capabili
 
 /** Why a manager needs a catalogue, one reason per feature; empty when it can stay Runtime-only. */
 export function catalogueReasons(m: PayloadManagerDecl): string[] {
-  return m.payloads.flatMap((p) => p.functions.flatMap((f) => (['INHIBIT', 'MEASUREMENT'] as const).filter((flag) => flagged(f, flag))
-    .map((flag) => `${p.label}: ${f.label} advertises ${flag}, so its ${flag === 'INHIBIT' ? 'inhibition' : 'measurement'} records are listed in a catalogue.`)));
+  return m.payloads.flatMap((p) => p.functions.flatMap((f) => [
+    ...(['INHIBIT', 'MEASUREMENT'] as const).filter((flag) => flagged(f, flag))
+      .map((flag) => `${p.label}: ${f.label} advertises ${flag}, so its ${flag === 'INHIBIT' ? 'inhibition' : 'measurement'} records are listed in a catalogue.`),
+    ...(f.profiles?.length ? [`${p.label}: ${f.label} has profile actions or properties, so a catalogue references its capability profiles.`] : []),
+  ]));
 }
 
 /** The Project with a catalogue added to each manager whose features need one; managers that have one, or need none, are unchanged. */
@@ -59,11 +65,18 @@ function payloadEntry(p: PayloadDecl): any {
       ...((flagged(f, 'INHIBIT') || flagged(f, 'MEASUREMENT')) && {
         serviceBindings: [...(flagged(f, 'INHIBIT') ? [{ service: 'payload-inhibit' }] : []), ...(flagged(f, 'MEASUREMENT') ? [{ service: 'payload-measurement' }] : [])],
       }),
-      // shortcut: one placeholder record per inventory; ticket 15 brings forms to declare them.
+      // shortcut: one placeholder record per inventory, for the visitor to edit in the catalogue's form.
       ...(flagged(f, 'INHIBIT') && { inhibitions: [{ inhibitId: 1, label: 'Inhibition 1', description: 'Placeholder added with the catalogue: describe the condition.', prevents: ['activate'] }] }),
       ...(flagged(f, 'MEASUREMENT') && { measurements: [{ measurementId: 1, measurementKind: 1, label: 'Temperature', description: 'Placeholder added with the catalogue: describe the part measured.' }] }),
     })),
   };
+}
+
+/** A function's catalogue entry, from the catalogue section or made from its declarations; undefined for a Runtime-only manager. */
+export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId: number): any {
+  if (!m.catalogue) return undefined;
+  const entry = m.catalogue.payloads?.find((e: any) => e.payloadId === p.payloadId) ?? payloadEntry(p);
+  return entry.functions.find((f: any) => f.functionId === functionId);
 }
 
 /**
@@ -72,6 +85,9 @@ function payloadEntry(p: PayloadDecl): any {
  */
 export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n): any {
   const section = m.catalogue?.payloads ?? [];
+  const bound = new Set(current.flatMap((p) => p.functions.flatMap((f) => profileRefs(p.payloadId, f).map((r) => r.instanceKey))));
+  // A constraint naming a binding that is gone is removed with it (PM #runtime-changes).
+  const constraints = (m.catalogue?.constraints ?? []).filter((c: any) => c.members.every((x: any) => bound.has(x.instanceKey)));
   return {
     schemaVersion: 1,
     definitionManifest: { uri: MANIFEST_URI, sha256: MANIFEST_SHA256 },
@@ -83,9 +99,13 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
       return {
         ...entry, instanceEpoch: String(instanceEpoch(p.payloadId)),
         // shortcut: every descriptor revision is 1, as in PAYLOAD_INFO; a descriptor change would raise it.
-        functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => ({ ...f, descriptorRevision: 1 })),
+        functions: entry.functions.filter((f: any) => ids.has(f.functionId)).map((f: any) => {
+          const refs = profileRefs(p.payloadId, p.functions.find((d) => d.functionId === f.functionId)!);
+          return { ...f, descriptorRevision: 1, ...(refs.length && { capabilityProfiles: refs }) };
+        }),
       };
     }),
+    ...(constraints.length && { constraints }),
   };
 }
 
@@ -105,15 +125,36 @@ export function crc32(bytes: Uint8Array): number {
   return crc >>> 0;
 }
 
+let ajv: Ajv | undefined;
 let validate: ReturnType<Ajv['compile']> | undefined;
 
 /** Why a manager's catalogue section cannot be published: the dialect's schema, then the rules it cannot enforce. */
 export function catalogueRefusals(m: PayloadManagerDecl): { text: string; rule: Rule }[] {
   const doc = m.catalogue;
   if (!doc) return [];
-  validate ??= new Ajv({ allErrors: true, strict: false }).compile(schema);
+  ajv ??= new Ajv({ allErrors: true, strict: false });
+  validate ??= ajv.compile(schema);
   if (!validate(doc)) return validate.errors!.map((e) => ({ text: `${m.name}: catalogue${e.instancePath} ${e.message}.`, rule: CATALOGUE_RULES.schema }));
   const out: { text: string; rule: Rule }[] = [];
+  const profile = ajv.getSchema(`${schema.$id}#/definitions/capabilityProfileDocument`)!;
+  for (const p of m.payloads) for (const f of p.functions) {
+    const seen = new Set<string>();
+    for (const d of f.profiles ?? []) {
+      const where = `${m.name}, ${p.label}: ${f.label}'s profile ${d.profileId ?? '?'}`;
+      if (!profile(d)) for (const e of profile.errors!) out.push({ text: `${where}${e.instancePath} ${e.message}.`, rule: CATALOGUE_RULES.profile });
+      // Repeated within a profile, or colliding across the profiles bound to the function (the composition rule).
+      for (const id of [...(d.properties ?? []).map((x: any) => `property ${x.propertyId}`), ...(d.actions ?? []).map((x: any) => `action ${x.actionId}`)]) {
+        if (seen.has(id)) out.push({ text: `${where} repeats ${id}.`, rule: CATALOGUE_RULES.profile });
+        seen.add(id);
+      }
+    }
+  }
+  const declared = new Map(m.payloads.flatMap((p) => p.functions.flatMap((f) => (f.profiles ?? []).map((d) => [`${p.payloadId}.${f.functionId}.${d.profileId}`, d] as const))));
+  for (const c of doc.constraints ?? []) for (const x of c.members) {
+    const d: any = declared.get(x.instanceKey);
+    const keys = d && (x.actionKey ? (d.actions ?? []).map((a: any) => a.actionKey) : (d.properties ?? []).map((q: any) => q.propertyKey));
+    if (!keys?.includes(x.actionKey ?? x.propertyKey)) out.push({ text: `${m.name}: constraint ${c.constraintKey} names ${x.actionKey ?? x.propertyKey} on ${x.instanceKey}, which no bound profile declares.`, rule: CATALOGUE_RULES.constraint });
+  }
   const entries = (list: any[], key: string, id: number) => list.filter((e) => e[key] === id).length;
   for (const p of m.payloads) {
     const n = entries(doc.payloads, 'payloadId', p.payloadId);

@@ -55,27 +55,64 @@ export interface DeviceBehaviour {
   payloadId: number;
   functionId: number;
   /** Keyed by PAYLOAD_OPERATION entry name. An operation not listed takes 500 ms and succeeds. */
-  operations?: Record<string, { durationMs: number; outcome: DeviceOutcome; unit?: UnitFate }>;
+  operations?: Record<string, DeviceAnswer & { unit?: UnitFate }>;
+  /** How the Device carries out each profile action; one not listed takes 500 ms, succeeds, and returns no result. */
+  actions?: (DeviceAnswer & { actionId: number; result?: unknown })[];
+  /** The Device's value of each profile property, as a read returns it until a write changes it. */
+  properties?: { propertyId: number; value: unknown; durationMs?: number }[];
   events?: DeviceEvent[];
   /** The units behind a SINGLE or MULTIPLE function. A SINGLE function always has one; a MULTIPLE function with none declared has one. */
   resource?: { capacity: number; events?: ResourceEvent[] };
+  /** The Device's inhibition sources change. Every listed inhibition starts CLEAR. */
+  inhibitions?: InhibitionEvent[];
+  /** The Device's readings. Every listed measurement starts NOT_AVAILABLE. */
+  measurements?: MeasurementEvent[];
+  /** The Payload Manager loses its link to this function's Device: it has nothing new to report of it. */
+  linkLostAtMs?: number;
+}
+
+export interface InhibitionEvent {
+  atMs: number;
+  inhibitId: number;
+  inhibitState: string; // PAYLOAD_INHIBIT_STATE entry name
+  inhibitReason?: string; // PAYLOAD_INHIBIT_REASON entry name
+  measurementId?: number;
+  measurementRole?: string; // PAYLOAD_INHIBIT_MEASUREMENT_ROLE entry name
+}
+
+export interface MeasurementEvent {
+  atMs: number;
+  measurementId: number;
+  value?: number;
+  measurementValidity?: string; // PAYLOAD_MEASUREMENT_VALIDITY entry name, VALID when absent
+  health?: string; // PAYLOAD_HEALTH entry name, NOMINAL when absent
 }
 export type DeviceOutcome = 'succeeds' | 'fails' | 'faults';
+export interface DeviceAnswer {
+  durationMs: number;
+  outcome: DeviceOutcome;
+  /** Progress reported with EXECUTING. */
+  progressPct?: number;
+  /** How the Device answers each cancel, in order; the last answers every later one. Absent: it stops at once. */
+  cancel?: CancelAnswer[];
+}
+export interface CancelAnswer { decision: 'stops' | 'refuses'; decideMs: number; stopMs?: number }
 /** What became of the unit when an ACTIVATE of a SINGLE or MULTIPLE function does not succeed. Not given: reusable. */
 export type UnitFate = 'spent' | 'reusable' | 'unknown';
 
-/** The function changes state without a request, at a virtual time. */
+/** The function changes state, or its health changes, without a request, at a virtual time. */
 export interface DeviceEvent {
   atMs: number;
-  activationState: string; // PAYLOAD_ACTIVATION_STATE entry name
-  changeSource: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+  activationState?: string; // PAYLOAD_ACTIVATION_STATE entry name
+  changeSource?: 'PAYLOAD_CHANGE_SOURCE_FUNCTION' | 'PAYLOAD_CHANGE_SOURCE_EXTERNAL_INPUT' | 'PAYLOAD_CHANGE_SOURCE_POLICY';
+  health?: string; // PAYLOAD_HEALTH entry name
 }
 
 /** The Device's units change without a request, at a virtual time. */
 export interface ResourceEvent {
   atMs: number;
   change: 'unit-spent' | 'replenished';
-  changeSource: DeviceEvent['changeSource'];
+  changeSource: NonNullable<DeviceEvent['changeSource']>;
 }
 
 /** A Payload Manager described by its runtime declarations; with a catalogue, a Catalogue Payload Manager. */
@@ -106,6 +143,8 @@ export interface FunctionDecl {
   type: string; // PAYLOAD_FUNCTION_TYPE entry name
   activationPattern: string; // PAYLOAD_ACTIVATION_PATTERN entry name
   capabilityFlags: string[]; // PAYLOAD_CAPABILITY_FLAGS entry names
+  /** Capability profile documents bound to the function (the dialect's capabilityProfileDocument). */
+  profiles?: Record<string, any>[];
 }
 
 export interface ClientDecl {
@@ -167,10 +206,15 @@ export type Direction = 'uplink' | 'downlink' | 'both';
  */
 export type ClientAction = { atMs: number; client: string; manager?: string } & (
   | { operation: string; payloadId: number; functionId: number } // PAYLOAD_OPERATION entry name
+  | { profile: ProfileRequest; payloadId: number; functionId: number }
   | { resend: number } // request_id
+  | { cancel: number } // request_id
   | { command: ReportCommand }
   | { control: 'request' | 'release' } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
 );
+
+/** An action invoked, or a property read or written, by ID; input is any JSON value. */
+export type ProfileRequest = ({ action: number } | { read: number } | { write: number }) & { input?: unknown };
 
 /** MAV_CMD_REQUEST_MESSAGE or MAV_CMD_SET_MESSAGE_INTERVAL for a report; a selector left out is 0, the wildcard. */
 export interface ReportCommand {

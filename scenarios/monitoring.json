@@ -1,0 +1,187 @@
+{
+  "name": "Monitoring",
+  "description": "The specification's Monitoring sequence. The winch motor runs hot: the Payload Manager reports PAYLOAD_STATE with health DEGRADED and inhibition 4 ACTIVE with reason HEALTH, each when it changes, while the operator streams measurement 1, the motor temperature, every 250 ms; each report is valid for 500 ms. A new temperature alone sends nothing outside the schedule. Then the link to the payload is lost and no new report comes: 500 ms later measurement 1 is shown stale, the inhibition is never shown clear, and the function is never shown healthy.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#monitoring",
+  "example": "cargo-winch",
+  "untilMs": 12500,
+  "deviceBehaviours": [
+    {
+      "manager": "manager",
+      "payloadId": 10,
+      "functionId": 1,
+      "events": [
+        {
+          "atMs": 1500,
+          "health": "PAYLOAD_HEALTH_DEGRADED"
+        }
+      ],
+      "inhibitions": [
+        {
+          "atMs": 1500,
+          "inhibitId": 4,
+          "inhibitState": "PAYLOAD_INHIBIT_STATE_ACTIVE",
+          "inhibitReason": "PAYLOAD_INHIBIT_REASON_HEALTH"
+        }
+      ],
+      "measurements": [
+        {
+          "atMs": 0,
+          "measurementId": 1,
+          "value": 45
+        },
+        {
+          "atMs": 1500,
+          "measurementId": 1,
+          "value": 96
+        }
+      ],
+      "linkLostAtMs": 3100
+    }
+  ],
+  "actions": [
+    {
+      "atMs": 1000,
+      "client": "gcs",
+      "command": {
+        "name": "MAV_CMD_SET_MESSAGE_INTERVAL",
+        "message": "PAYLOAD_MEASUREMENT",
+        "intervalUs": 250000,
+        "payloadId": 10,
+        "functionId": 1,
+        "recordId": 1
+      }
+    }
+  ],
+  "checkpoints": [
+    {
+      "label": "Device interface: motor temperature high, so the motor's health is degraded",
+      "message": {
+        "name": "Device interface: health degraded",
+        "from": "manager-device"
+      }
+    },
+    {
+      "label": "PAYLOAD_STATE(availability=AVAILABLE, health=DEGRADED), sent on the change",
+      "message": {
+        "name": "PAYLOAD_STATE",
+        "from": "manager",
+        "fields": {
+          "function_id": 1,
+          "availability": "PAYLOAD_AVAILABILITY_AVAILABLE",
+          "health": "PAYLOAD_HEALTH_DEGRADED"
+        }
+      }
+    },
+    {
+      "label": "PAYLOAD_INHIBIT(inhibit_id=4, ACTIVE, reason=HEALTH), sent on the change",
+      "message": {
+        "name": "PAYLOAD_INHIBIT",
+        "from": "manager",
+        "fields": {
+          "function_id": 1,
+          "inhibit_id": 4,
+          "inhibit_state": "PAYLOAD_INHIBIT_STATE_ACTIVE",
+          "inhibit_reason": "PAYLOAD_INHIBIT_REASON_HEALTH"
+        }
+      }
+    },
+    {
+      "label": "Scheduled stream: PAYLOAD_MEASUREMENT(measurement_id=1, valid_for_msec=500) with the new temperature",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 1,
+          "measurement_id": 1,
+          "valid_for_msec": 500,
+          "value": 96,
+          "measurement_kind": "PAYLOAD_MEASUREMENT_KIND_TEMPERATURE_C"
+        }
+      }
+    },
+    {
+      "label": "The new temperature alone was sent only on the schedule: two reports in the next 500 ms",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "measurement_id": 1
+        },
+        "count": 2,
+        "withinMs": 500
+      }
+    },
+    {
+      "label": "Device interface: link to the payload lost",
+      "message": {
+        "name": "Device interface: link to the device lost",
+        "from": "manager-device"
+      }
+    },
+    {
+      "label": "No new report of the motor comes",
+      "message": {
+        "name": "PAYLOAD_MEASUREMENT",
+        "from": "manager",
+        "fields": {
+          "function_id": 1
+        },
+        "absent": true
+      }
+    },
+    {
+      "label": "After 500 ms measurement 1 is shown stale, and inhibition 4 still not clear",
+      "belief": {
+        "client": "gcs",
+        "expect": {
+          "1/25": {
+            "functions": {
+              "10/1": {
+                "measurements": {
+                  "1": {
+                    "freshness": "stale"
+                  }
+                },
+                "inhibitions": {
+                  "allClear": false,
+                  "records": {
+                    "4": {
+                      "state": "ACTIVE"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "label": "Once every report is stale, the inhibition is still not shown clear and the motor not shown healthy",
+      "belief": {
+        "client": "gcs",
+        "expect": {
+          "1/25": {
+            "functions": {
+              "10/1": {
+                "state": {
+                  "health": "DEGRADED",
+                  "freshness": "stale"
+                },
+                "inhibitions": {
+                  "allClear": false,
+                  "records": {
+                    "4": {
+                      "state": "ACTIVE",
+                      "freshness": "stale"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}
