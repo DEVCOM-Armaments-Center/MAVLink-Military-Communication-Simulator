@@ -20,6 +20,7 @@ import { plain, stepOf } from './problems.ts';
 import { AIRCRAFT, requirementsMarkdown } from './validation.ts';
 import { ordered } from './example-order.ts';
 import { canonical } from './profiles.ts';
+import { learn } from './learn.ts';
 
 declare const __COMMIT__: string;
 const { commit, pins, version } = manifest;
@@ -148,9 +149,13 @@ function load() {
   const kept = linked >= 0 ? linked : Math.max(0, options.findIndex((s) => s.name === scenario?.name));
   scenarioSelect.value = String(kept);
   start(options[kept]);
-  // An Example and its built-in Scenario have a stable address to cite; an edited Project has none.
-  const s = options[kept];
-  history.replaceState(null, '', location.pathname + location.search + (example ? `#example=${example}${'key' in s ? `&scenario=${s.key}` : ''}` : ''));
+  address();
+}
+
+/** In Build, an Example and its built-in Scenario have a stable address to cite; an edited Project, and Learn, have none. */
+function address() {
+  const s = scenario && 'key' in scenario ? `&scenario=${scenario.key}` : '';
+  history.replaceState(null, '', location.pathname + location.search + (example && !$('build').hidden ? `#example=${example}${s}` : ''));
 }
 
 function start(s: Scenario, at = 0) {
@@ -478,6 +483,38 @@ document.addEventListener('keydown', (e) => {
 /** Asks before replacing a Project the visitor has changed; an unchanged one is replaced at once. */
 const mayReplace = (what: string) => !changed() || confirm(`CAUTION: Export your Project first to keep your changes. ${what} replaces your changed Project. Select OK to continue.`);
 
+// Learn | Build: one tab on show; arrow keys move between the tabs.
+const tabs = [$('tab-learn'), $('tab-build')];
+let lessons: ReturnType<typeof learn> | undefined;
+function showTab(tab: HTMLElement) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')!).hidden = !on;
+  }
+  const building = tab.id === 'tab-build';
+  document.body.classList.toggle('learning', !building);
+  if (building) {
+    lessons?.pause();
+    fitPanes();
+    if (project) steps.show(project); // the blocks size themselves only while on show
+  } else lessons?.resume();
+  if (project) address();
+}
+for (const t of tabs) {
+  t.onclick = () => showTab(t);
+  t.onkeydown = (k) => {
+    const to = { ArrowRight: 1, ArrowLeft: -1 }[k.key];
+    if (to === undefined) return;
+    const next = tabs[(tabs.indexOf(t) + to + tabs.length) % tabs.length];
+    next.focus();
+    showTab(next);
+  };
+}
+/** A link to a Project or an Example opens Build; any other visit opens Learn. */
+const linked = /(^#|&)(url|example|project)=/.test(location.hash);
+
 try {
   await mavlinkReady();
   exampleSelect.onchange = () => {
@@ -506,6 +543,9 @@ try {
     open(kept && typeof kept === 'object' ? kept : structuredClone(examples.get(FIRST_EXAMPLE) ?? examples.values().next().value!), true);
   }
   steps.loadBlocks();
+  lessons = learn(examples, scenarios);
+  if (linked) showTab($('tab-build'));
+  else lessons.resume();
 } catch (e) {
-  $('detail').textContent = `The simulator failed: ${e}`;
+  $('detail').textContent = $('learn-diagram').textContent = `The simulator failed: ${e}`;
 }

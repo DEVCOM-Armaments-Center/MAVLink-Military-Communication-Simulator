@@ -6,7 +6,9 @@ Use it to see how the protocol works and what each side must implement. It is no
 
 ## Use the simulator
 
-1. Open the site and select an Example.
+The site opens on **Learn**, which plays Lesson 1. Each message stops for a short time, and a Bubble on its arrow tells what the message is and why it is sent. **Build** is the simulator with the blocks:
+
+1. Open **Build** and select an Example.
 2. Push **Play**, or step one message at a time.
 3. Select a message to see its fields, its bytes and its rule.
 4. Change the Project with the blocks, in four steps: Payload Manager, Payloads, Clients, Run.
