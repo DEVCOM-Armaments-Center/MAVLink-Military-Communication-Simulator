@@ -11,11 +11,16 @@ export interface Rule {
   reading?: string;
 }
 
+/** Shown wherever the definition manifest digest is sent. */
+export const DIGEST =
+  'The definition_manifest_sha256 sent here is the simulator’s stand-in: the SHA-256 of the rehearsal build’s manifest file ' +
+  '(an archive listing, version 0.0.0), not the digest of a published definition manifest. A real Payload Manager sends its release’s.';
+
 const RUNTIME_ONLY =
   'The simulator’s reading of a point the specification does not settle: the dialect has no catalogue state for a ' +
   'Payload Manager that never publishes a catalogue. A Runtime-only Payload Manager here answers COMPONENT_METADATA ' +
   'with UNSUPPORTED and sends PAYLOAD_CATALOGUE_STATUS with state UNAVAILABLE, its real definition manifest digest, ' +
-  'zero catalogue revision and CRC, and unknown payload and function counts.';
+  'zero catalogue revision and CRC, and unknown payload and function counts. ' + DIGEST;
 
 const RESOURCE_ID =
   'The simulator’s reading of a point the specification does not settle: without metadata nothing assigns resource_id. ' +
@@ -56,7 +61,7 @@ export const RULES = {
   lostReplies: { text: 'A sent request proves only that it was sent; reports can be lost, and the safe way to recover a lost outcome is to resend the identical request under the same key.', href: `${GP}#lost-replies-and-one-way-links` },
   resend: { text: 'A Client recovers a lost status by resending the identical request under the same key; it never takes a new request_id for an outcome it does not know.', href: `${GP}#lost-replies-and-one-way-links` },
   instanceChanges: { text: 'A replaced payload takes a greater instance_epoch; a restarted Payload Manager takes a new manager_epoch and new instance epochs, and holds no records.', href: `${GP}#instance-changes` },
-  restart: { text: 'After a restart the Payload Manager takes a new manager_epoch, restarts report_sequence, and announces PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO; the instance epochs change, so each function’s PAYLOAD_STATE is reported again.', href: `${PM}#runtime-changes` },
+  restart: { text: 'After a restart the Payload Manager takes a new manager_epoch, restarts report_sequence, and announces PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO; the instance epochs change, so each function’s PAYLOAD_STATE is reported again.', href: `${PM}#runtime-changes`, reading: DIGEST },
   replaced: { text: 'A request the replaced instance accepted, or that had passed steps 1 to 12, ends FAILED with STALE_INSTANCE and is never carried out on the replacement, which is announced with a greater instance_epoch.', href: `${GP}#instance-changes` },
   reinstall: { text: 'A restart may discard stream rules: a Client that detects one through manager_epoch reinstalls the rules it needs.', href: `${GP}#querying-and-streaming-reports` },
   probe: { text: 'A Client that sees a new instance_epoch it cannot show as current probes with operation NONE, which step 6 rejects without effect, so that the status names the current epoch.', href: `${GP}#instance-changes` },

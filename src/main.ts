@@ -1,4 +1,7 @@
 import { commit, pins, version } from '../release/mavlink-m-0.0.0-manifest.json';
+import { version as SIMULATOR_VERSION } from '../package.json';
+
+declare const __COMMIT__: string;
 import { check } from './checkpoints.ts';
 import { type LogEntry, type Result, landedStateAt, routerOf, run } from './engine.ts';
 import { mavlinkReady } from './mavlink.ts';
@@ -37,7 +40,8 @@ const svg = (tag: string, attrs: Record<string, string | number>, text?: string)
 // shortcut: the vendored package is a local rehearsal build; drop "rehearsal" when a published release is vendored.
 $('release').textContent =
   `MAVLink-M ${version}: a rehearsal build of dialect commit ${commit.slice(0, 7)}, not an official release. ` +
-  `Upstream definitions pinned at mavlink ${pins.mavlink.slice(0, 7)}, generator pymavlink ${pins.pymavlink.slice(0, 7)}.`;
+  `Upstream definitions pinned at mavlink ${pins.mavlink.slice(0, 7)}, generator pymavlink ${pins.pymavlink.slice(0, 7)}. ` +
+  `The manifest digest every frame carries is a stand-in for this build, not a released one. Simulator ${SIMULATOR_VERSION}, commit ${__COMMIT__}.`;
 
 // Examples and built-in Scenarios are data files, listed at build time.
 const byName = <T>(files: Record<string, { default: T }>) =>

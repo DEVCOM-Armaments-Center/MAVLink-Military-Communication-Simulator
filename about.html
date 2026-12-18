@@ -72,16 +72,47 @@
     </p>
     <dl id="presets"></dl>
 
+    <h2 id="responsibilities">Who implements what</h2>
+    <p>
+      The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. It
+      goes with the payload: demating the payload takes the Payload Manager and its link down, and mating one brings up
+      a Payload Manager with a new <code>manager_epoch</code>. The Router and the autopilot are on the aircraft side,
+      with the Clients beyond them.
+    </p>
+    <p>
+      Each row comes from one bullet of the specification's "How to Implement" lists, or from the router rule above.
+      The requirements panel shows the Payload Manager's items for the Project you run, with sizes and rates.
+    </p>
+    <table id="responsibilities"></table>
+
+    <h2 id="readings">The simulator's readings</h2>
+    <p>
+      Where the specification does not settle a point, the simulator decides, and marks the decision as a reading.
+      Each one below is a question for your TDP, or for the dialect upstream.
+    </p>
+    <ul id="readings"></ul>
+
+    <h2 id="numbers">Numbers the simulator chose</h2>
+    <p>
+      The specification gives examples of these values, or none. Your TDP must fix its own. These are the ones every
+      run here uses.
+    </p>
+    <table id="numbers"></table>
+
     <h2 id="out-of-scope">What the simulator does not cover</h2>
     <ul>
       <li>Gateways, and the rules for original system and component IDs. A Router forwards frames unchanged; a Gateway re-presents a payload under its own identity, and is not simulated.</li>
-      <li>Bound services: Camera, Gimbal v2, gripper, winch, parachute commands, distance sensor, storage information.</li>
+      <li>Bound services: Camera, Gimbal v2, gripper, winch, parachute commands, distance sensor, storage information. Each Example names the service its real counterpart would use.</li>
+      <li>Camera and gimbal control: other MAVLink services and libraries cover them, so there is no camera or gimbal Example.</li>
+      <li>Store messages and ESAD-specific messages: <code>ESAD_ARMING</code>, <code>ESAD_STATE</code>, <code>ESAD_CONFIG</code>, the <code>esad</code> catalogue binding, <code>MAV_CMD_MAVLINK_M_STORE_SAFE</code> and the other store commands. The ESAD Example uses generic operations only.</li>
+      <li>Authentication. Every requester is authenticated here; step 2 of the processing order checks only that the requester IDs match the packet source.</li>
       <li>MAVLink 2 signing. Links are unsigned here; real deployments must sign them.</li>
       <li>Message reordering, and more than one path between two parties.</li>
       <li>HTTPS hosting of the catalogue and profiles.</li>
       <li>The ArduPilot dialect, and any dialect other than military, development, common, standard and minimal.</li>
       <li>RAM estimates. The requirements list gives factual costs only.</li>
       <li>Normative conformance testing of real implementations.</li>
+      <li>Phone and tablet layouts. The simulator is for desktop browsers.</li>
     </ul>
     <script type="module" src="/src/about.ts"></script>
   </body>

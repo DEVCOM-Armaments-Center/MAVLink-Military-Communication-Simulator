@@ -7,9 +7,8 @@ import type { FunctionDecl, PayloadDecl, PayloadManagerDecl, Project } from './p
 import { EVENTS_PATH, EVENTS_TYPE, eventIds } from './events.ts';
 import { profileRefs } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
-import type { Rule } from './rules.ts';
+import { DIGEST, PM, type Rule } from './rules.ts';
 
-const PM = 'https://mavlink-m.dronecode.org/en/services/payload_metadata.html';
 
 export const CATALOGUE_TYPE = 53000; // COMP_METADATA_TYPE_PAYLOAD_CATALOGUE
 export const GENERAL_PATH = '/component_metadata/general.json';
@@ -26,8 +25,8 @@ export const CATALOGUE_RULES = {
   schema: { text: 'A catalogue validates against the supported schema and meets the rules the schema describes but its structure cannot enforce.', href: `${PM}#validating-documents` },
   binding: { text: 'Every current function has exactly one matching catalogue entry.', href: `${PM}#binding-entries-to-functions` },
   metadata: { text: 'The Payload Manager answers a request for COMPONENT_METADATA with the URI and CRC of its general metadata file, which lists the catalogue at a stable URI without fileCrc.', href: `${PM}#publishing-the-catalogue` },
-  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the catalogue’s revision, CRC and counts after startup, after every change, and when requested.', href: `${PM}#publishing-the-catalogue` },
-  change: { text: 'Each change produces a complete replacement file at the stable URI, then an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes` },
+  status: { text: 'PAYLOAD_CATALOGUE_STATUS reports AVAILABLE with the catalogue’s revision, CRC and counts after startup, after every change, and when requested.', href: `${PM}#publishing-the-catalogue`, reading: DIGEST },
+  change: { text: 'Each change produces a complete replacement file at the stable URI, then an AVAILABLE status with the new revision, CRC and counts.', href: `${PM}#runtime-changes`, reading: DIGEST },
   lease: {
     text: 'A Client polls PAYLOAD_CATALOGUE_STATUS at least once per verification period; only a solicited AVAILABLE reply that matches a waiting request and the validated file establishes or renews the inventory lease, which expires three periods after that request was sent.',
     href: `${PM}#catalogue-status-and-the-inventory-lease`,

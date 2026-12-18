@@ -28,6 +28,8 @@ jobs:
         run: npm run check:library
       - name: Examples and built-in Scenarios match the Project schema and meet every checkpoint
         run: npm run check:scenarios
+      - name: Every How to Implement bullet is an obligation, and each Payload Manager one a requirement item
+        run: npm run check:obligations
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:

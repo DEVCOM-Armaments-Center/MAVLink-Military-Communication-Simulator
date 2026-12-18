@@ -1,12 +1,14 @@
 {
   "name": "payload-connector-sim",
   "private": true,
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check:library": "node scripts/check-library.mjs",
-    "check:scenarios": "node scripts/check-scenarios.mjs"
+    "check:scenarios": "node scripts/check-scenarios.mjs",
+    "check:obligations": "node scripts/check-obligations.mjs"
   },
   "devDependencies": {
     "ajv": "8.20.0",
