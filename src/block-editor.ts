@@ -50,7 +50,7 @@ export interface Selection { type: string; schema?: Record<string, any>; data: R
  * `selected` gets the settings of the block the visitor selects.
  */
 export function blockEditor(host: HTMLElement, edited: (project: Project) => void, selected: (s: Selection | null) => void) {
-  const ws = Blockly.inject(host, { toolbox: { kind: 'categoryToolbox', contents: TOOLBOXES[1].contents }, renderer: 'zelos', trashcan: true, sounds: false, move: { scrollbars: true, drag: true, wheel: false }, zoom: { controls: true, wheel: false, startScale: START_SCALE } });
+  const ws = Blockly.inject(host, { toolbox: { kind: 'categoryToolbox', contents: TOOLBOXES[1].contents }, renderer: 'zelos', trashcan: true, sounds: false, move: { scrollbars: true, drag: true, wheel: true }, zoom: { controls: true, wheel: true, pinch: true, startScale: START_SCALE } });
   const parts: Record<Part, Blocks> = { objects: [], parties: [], scenarios: [] };
   let part: Part = 'objects';
   let where: Record<string, string> = {}; // the block behind each JSON Pointer
