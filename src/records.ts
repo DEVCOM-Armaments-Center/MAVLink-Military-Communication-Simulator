@@ -1,6 +1,6 @@
 // Request records: keyed by requester, session and request ID, in one space for every
 // operation, answering repeats from the record. GP #repeated-requests-and-records.
-import { TOLERANCE_MS, msOfUtc } from './clock.ts';
+import { type ManagerClock, TOLERANCE_MS } from './clock.ts';
 import type { Fields } from './codec.ts';
 
 export interface RequestRecord {
@@ -26,14 +26,14 @@ export const SHARE = 16;
 /** How a repeat compares with the recorded request. */
 export type Repeat = 'identical' | 'profile-mismatch' | 'duplicate';
 
-export function records() {
+export function records(clock: ManagerClock) {
   const held = new Map<string, RequestRecord>();
 
   /** Whether the record is still kept at `nowMs`. A stop's record is kept until the instance epoch ends. */
   const kept = (rec: RequestRecord, nowMs: number) => {
     if (rec.stop || rec.finalMs === undefined) return true;
-    // shortcut: a request whose time cannot be placed on this clock is kept like any other; ticket 06 brings other time bases.
-    const from = Math.max(rec.finalMs, msOfUtc(rec.request.request_time_usec as bigint));
+    // A request whose time cannot be placed on this clock is kept from its final status.
+    const from = Math.max(rec.finalMs, clock.stampedMs(rec.request) ?? -Infinity);
     return nowMs <= from + lifetimeMs(rec.request);
   };
   /** Whether a record still counts against its requester's share. */

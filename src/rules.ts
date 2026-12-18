@@ -19,6 +19,10 @@ const RESOURCE_ID =
   'The simulator’s reading of a point the specification does not settle: without metadata nothing assigns resource_id. ' +
   'A Runtime-only Payload Manager here gives each function’s resource its function_id, a stable nonzero value.';
 
+const CLOCK_NUMBERS =
+  'The specification gives examples here, not values. The simulator’s own numbers: a Client repeats the exchange every 10 s, ' +
+  'holds an estimate for 60 s, and allows 100 ppm of drift between the two clocks; a Payload Manager tolerates 1 s of clock error.';
+
 export const RULES = {
   heartbeat: { text: 'HEARTBEAT describes the Payload Manager component, not the functions behind it.', href: `${GP}#payload-manager-payloads-and-functions` },
   announce: { text: 'The Payload Manager sends PAYLOAD_CATALOGUE_STATUS and each function’s PAYLOAD_INFO after startup and whenever they change.', href: `${GP}#discovery`, reading: RUNTIME_ONLY },
@@ -41,4 +45,18 @@ export const RULES = {
   resourceChange: { text: 'One unit is one future activation. A unit leaves the count once it cannot be used again, however the operation ended, and only a new replenishment_epoch replenishes the resource.', href: `${GP}#operations`, reading: RESOURCE_ID },
   protective: { text: 'A disarm or deactivate of a protective function removes a protection, so it is not a stop: it gets none of a stop’s exceptions, is refused at step 13 only while the function is busy, a constraint excludes it or an ACTIVE inhibition prevents it, and one of a spent function completes only from the device’s answer.', href: `${GP}#lifecycle-preconditions` },
   preempted: { text: 'An operation that a stop, or another change of the function’s state, ends reports CANCELLED with PREEMPTED and names the cause.', href: `${GP}#stops` },
+  timesyncProbe: {
+    text: 'A Client that ages reports or stamps requests on the INSTANCE_MONOTONIC basis keeps an estimate of the reporting component’s clock from repeated TIMESYNC exchanges, each probe addressed to that component.',
+    href: `${GP}#clock-estimates`, reading: CLOCK_NUMBERS,
+  },
+  timesyncAnswer: { text: 'The Payload Manager answers TIMESYNC from the clock on which it evaluates INSTANCE_MONOTONIC requests and cancels, whatever basis its own reports use.', href: `${GP}#clock-estimates` },
+  expired: {
+    text: 'A request is EXPIRED when request_time_usec is 0, its basis is UNKNOWN, valid_for_msec is 0 or above 60000, it has expired, it is stamped later than the Payload Manager’s time by more than its tolerance, or its age cannot be evaluated. A stop is rejected only when its lifetime has demonstrably ended.',
+    href: `${GP}#processing-order`, reading: CLOCK_NUMBERS,
+  },
+  stopWithoutBasis: { text: 'A requester with neither a current TIMESYNC estimate of the Payload Manager’s clock nor trusted UTC stamps a stop on the UNKNOWN basis with request_time_usec 0. Its age cannot be evaluated, so it is not rejected for it.', href: `${GP}#stops` },
+  requestWithoutBasis: {
+    text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
+    reading: 'The simulator’s reading: the specification lets a Client without a usable time basis stamp only a stop, and shows no other request from it. The simulated Client sends the operator’s request anyway, on the UNKNOWN basis, so that the rejection can be seen.',
+  },
 } satisfies Record<string, Rule>;

@@ -1,0 +1,19 @@
+{
+  "name": "Instance-Monotonic Time Basis",
+  "description": "The Payload Manager has a monotonic clock only. The Client estimates that clock from a TIMESYNC exchange before its first request, and stamps the operator's ARM from the estimate. The restart, the lost answer and the stop on the UNKNOWN basis that end the specification's sequence need Connector Faults, and are not reproduced yet.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#instance-monotonic-time-basis",
+  "example": "laser-pointer",
+  "untilMs": 5000,
+  "actions": [
+    { "atMs": 1000, "client": "gcs", "operation": "PAYLOAD_OPERATION_ARM", "payloadId": 1, "functionId": 1 }
+  ],
+  "checkpoints": [
+    { "label": "The manager's reports are on its monotonic clock", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "Client sends a TIMESYNC probe addressed to the Payload Manager, 1/25", "message": { "name": "TIMESYNC", "from": "gcs", "fields": { "tc1": "0", "target_system": 1, "target_component": 25 } } },
+    { "label": "The Payload Manager answers from its monotonic clock, addressed to the Client, 255/190", "message": { "name": "TIMESYNC", "from": "manager", "fields": { "target_system": 255, "target_component": 190 } } },
+    { "label": "From 1/25 and addressed to 255/190: the Client makes its estimate, and ages the beam's report from it", "belief": { "client": "gcs", "expect": { "1/25": { "time": "TIMESYNC estimate", "functions": { "1/1": { "state": { "activationState": "DISARMED", "freshness": "current" } } } } } } },
+    { "label": "The ARM (request 2) names epoch 1 and is stamped on INSTANCE_MONOTONIC, at the estimate less its uncertainty", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 2, "operation": "PAYLOAD_OPERATION_ARM", "instance_epoch": "1", "time_basis": "PAYLOAD_TIME_BASIS_INSTANCE_MONOTONIC" } } },
+    { "label": "Request 2 completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "Client believes the beam ARMED, current", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "1/1": { "state": { "activationState": "ARMED", "freshness": "current" } } } } } } }
+  ]
+}

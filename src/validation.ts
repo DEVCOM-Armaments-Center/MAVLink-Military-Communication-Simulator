@@ -78,7 +78,8 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
 
   add('MAVLink FTP', 'Not needed: a Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
 
-  add('Services', 'A TIMESYNC responder, answering from the clock on which it evaluates INSTANCE_MONOTONIC requests and cancels, whatever basis its own reports use.', { text: 'Clock Estimates', href: `${GP}#clock-estimates` });
+  // A trusted-UTC manager here evaluates no INSTANCE_MONOTONIC request, so it has no TIMESYNC to answer (clock.ts).
+  if (m.clock !== 'trusted-utc') add('Services', 'A TIMESYNC responder: answer TIMESYNC from your monotonic clock, the one on which you evaluate INSTANCE_MONOTONIC requests and cancels.', { text: 'Clock Estimates', href: `${GP}#clock-estimates` });
   add('Services', 'A solicited PAYLOAD_CATALOGUE_STATUS sent within 1000 ms of the request, addressed to the requester.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue` });
 
   add('Storage', 'The record of every stop, kept until its instance epoch ends; a stop recorded under instance epoch 0 is kept until the Payload Manager restarts. The specification sets no bound on the count.', { text: 'Repeated Requests and Records', href: `${GP}#repeated-requests-and-records` });
