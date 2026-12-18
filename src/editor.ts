@@ -56,9 +56,14 @@ export function projectForm(root: Schema, value: Record<string, unknown>, change
     e.dataset.path = path;
     return e;
   };
-  const hint = (s: Schema) => (s.description ? [el('small', { className: 'hint' }, s.description)] : []);
-  const field = (path: string, label: string, control: HTMLElement, s: Schema) =>
-    el('div', { className: 'field' }, el('label', {}, `${label} `, control), ...hint(s), errorAt(path));
+  // A field's description shows while the field has focus; screen readers get it as the control's description.
+  let hints = 0;
+  const hint = (s: Schema) => (s.description ? [el('small', { className: 'hint', id: `hint-${++hints}` }, s.description)] : []);
+  const field = (path: string, label: string, control: HTMLElement, s: Schema) => {
+    const h = hint(s);
+    if (h.length) control.setAttribute('aria-describedby', h[0].id);
+    return el('div', { className: 'field' }, el('label', {}, `${label} `, control), ...h, errorAt(path));
+  };
 
   function node(sIn: Schema, holder: any, key: string | number, path: string, label: string, required: boolean, siblings: any[] = []): Node | null {
     const s = resolve(sIn);
