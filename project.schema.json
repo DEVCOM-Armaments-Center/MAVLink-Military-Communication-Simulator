@@ -64,10 +64,11 @@
               "source": {
                 "type": "object",
                 "description": "Where a firmware reading comes from, pinned so that it can be cited.",
-                "required": ["firmware", "commit", "parameter", "references", "signedLinks", "controlStatus"],
+                "required": ["firmware", "repository", "commit", "parameter", "references", "signedLinks", "controlStatus"],
                 "additionalProperties": false,
                 "properties": {
                   "firmware": { "type": "string", "minLength": 1, "description": "Firmware and release tag read." },
+                  "repository": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$", "description": "The GitHub owner/repository the commit is in." },
                   "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
                   "parameter": { "type": "string", "minLength": 1, "description": "The exact per-link parameter and value this behaviour needs." },
                   "references": {

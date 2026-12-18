@@ -54,6 +54,8 @@ export interface Presets {
 /** Where a firmware reading comes from, pinned so that a TDP can cite it. */
 export interface FirmwareSource {
   firmware: string;
+  /** GitHub owner/repository of `commit`. */
+  repository: string;
   commit: string;
   parameter: string;
   references: { what: string; url: string }[];

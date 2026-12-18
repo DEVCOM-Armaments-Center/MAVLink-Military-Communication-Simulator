@@ -33,14 +33,18 @@ const readings = [...new Map(rules.filter((r) => r.reading).map((r) => [r.readin
 $('readings').replaceChildren(...readings.map((r) => el('li', {}, el('details', {}, el('summary', { textContent: r.text }), r.reading!, ' ', el('a', { href: r.href, textContent: 'Read the rule' })))));
 
 // Each preset: one short line, and its pinned source folded in a details element.
-const where = (url: string) => url.replace(/^.*\/blob\/[0-9a-f]+\//, '').replace(/#L(\d+)-L(\d+)$/, ':$1-$2');
+/** A permalink's short text: file:lines, and the short SHA when it is pinned in another repository than the firmware's. */
+const where = (url: string, repository: string) => {
+  const [, repo, sha, path, from, to] = url.match(/github\.com\/([^/]+\/[^/]+)\/blob\/([0-9a-f]+)\/(.+)#L(\d+)(?:-L(\d+))?$/)!;
+  return `${path.split('/').pop()}:${from}${to ? `-${to}` : ''}${repo === repository ? '' : ` (${repo} ${sha.slice(0, 7)})`}`;
+};
 $('presets').replaceChildren(...(presets as Presets).routers.flatMap((p) => [
   el('dt', { textContent: p.name }),
   el('dd', {}, p.provenance, ...(p.source ? [el('details', {}, el('summary', { textContent: 'Source' }), el('ul', {},
-    el('li', { textContent: `${p.source.firmware}, commit ${p.source.commit.slice(0, 10)}` }),
+    el('li', {}, `${p.source.firmware}, commit `, el('a', { href: `https://github.com/${p.source.repository}/commit/${p.source.commit}`, textContent: p.source.commit.slice(0, 7) })),
     el('li', { textContent: `Parameter: ${p.source.parameter}` }),
     el('li', { textContent: `Signed links: ${p.source.signedLinks}` }),
     el('li', { textContent: `CONTROL_STATUS: ${p.source.controlStatus}` }),
-    ...p.source.references.map((r) => el('li', {}, el('a', { href: r.url, textContent: where(r.url) }), `: ${r.what}`)),
+    ...p.source.references.map((r) => el('li', {}, el('a', { href: r.url, textContent: where(r.url, p.source!.repository) }), `: ${r.what}`)),
   ))] : [])),
 ]));
