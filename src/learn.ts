@@ -7,19 +7,48 @@ import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
 import { type Lesson, lessonParts, lessonSteps } from './lesson.ts';
 import { showBubble } from './bubble.ts';
-import { playback } from './playback.ts';
+import { type Playback, playback } from './playback.ts';
+import { playbackControls } from './controls.ts';
+import { lessonAddress, parseAddress, readProgress, startAt } from './progress.ts';
 import { row, rowText } from './view.ts';
 
+type Keyed = Lesson & { key: string };
 const files = import.meta.glob<{ default: Lesson }>('../lessons/*.json', { eager: true });
-/** The main path, in order. */
-const MAIN = Object.values(files).map((m) => m.default).filter((l) => l.order).sort((a, b) => a.order! - b.order!);
+/** The main path, in order. Each Lesson keeps its file name as `key`, its stable address (#lesson=…&step=…). */
+const MAIN: Keyed[] = Object.entries(files).map(([path, m]) => ({ ...m.default, key: path.match(/([^/]+)\.json$/)![1] }))
+  .filter((l) => l.order).sort((a, b) => a.order! - b.order!);
+const STORE = 'payload-connector-sim:learn';
+/** The address of this visit, read before the page clears a link's fragment (files.ts). */
+const ARRIVED = location.hash;
 
 export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[]) {
   const box = $('learn-diagram');
-  let player: ReturnType<typeof playback> | undefined;
+  let player: Playback | undefined;
   let draw = (_i: number) => {};
+  let kept: string | null = null;
+  try {
+    kept = localStorage.getItem(STORE);
+  } catch {} // site data blocked: each visit is a first visit
+  const progress = readProgress(kept);
+  const controls = playbackControls(() => player);
+  $('lesson-heading').after(controls.node);
 
-  function open(lesson: Lesson) {
+  const buttons = new Map(MAIN.map((l, n) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
+    el('span', { className: 'muted', textContent: `${n + 1}.` }), el('span', { textContent: l.title }), el('span', { className: 'done', textContent: '✓' }))]));
+  $('lessons').replaceChildren(...[...buttons.values()].map((b) => el('li', {}, b)));
+  /** The outline: the Lesson on show, and the finished Lessons with their mark. */
+  function outline(current: string) {
+    MAIN.forEach((l, n) => {
+      const b = buttons.get(l.key)!;
+      const done = progress.done.includes(l.key);
+      b.setAttribute('aria-current', String(l.key === current));
+      b.ariaLabel = `${n + 1}. ${l.title}${done ? ', finished' : ''}`;
+      b.lastElementChild!.toggleAttribute('hidden', !done);
+    });
+  }
+
+  /** Opens `lesson` at step `at` (from 1) and plays on from there; `hold` opens it paused. */
+  function open(lesson: Keyed, at = 1, hold = false) {
     player?.stop();
     // A Lesson can play more than one Scenario: one list of steps, each with the run it belongs to.
     const steps = lessonParts(lesson).flatMap((part) => {
@@ -30,37 +59,52 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       return lessonSteps(part, result).steps.map((step) => ({ ...step, scenario, project, result, name }));
     });
     $('lesson-heading').textContent = `${MAIN.indexOf(lesson) + 1}. ${lesson.title}`;
-    for (const b of document.querySelectorAll<HTMLButtonElement>('#lessons button')) b.setAttribute('aria-current', String(b.dataset.title === lesson.title));
+    let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
     draw = (i) => {
       const step = steps[i];
       const { scenario, project, result, name } = step;
       const e = result.log[step.entries[0]];
       const label = e.transfer === undefined ? rowText(row(e)) : `MAVLink FTP ${result.transfers[e.transfer].path}`;
-      $('lesson-progress').textContent = `Step ${i + 1} of ${steps.length}`;
+      farthest = Math.max(farthest, i);
+      // Back in an earlier Scenario of the Lesson, the arrows of that whole Scenario played.
+      const shownTo = steps[farthest].result === result ? steps[farthest] : steps.filter((s) => s.result === result).at(-1)!;
       renderDiagram(box, {
-        shown: result.log.slice(0, step.entries.at(-1)! + 1), result, selected: step.entries[0], expanded: new Set(), empty: [],
-        choose: (j) => player!.go(steps.findIndex((s) => s.result === result && s.entries.includes(j))), // an earlier arrow: its Bubble again, and on from there
+        shown: result.log.slice(0, shownTo.entries.at(-1)! + 1), result, selected: step.entries[0], expanded: new Set(), empty: [],
+        choose: (j) => player!.go(steps.findIndex((s) => s.result === result && s.entries.includes(j))), // another arrow: its Bubble again, and on from there
       });
       showBubble(box, step, label, () => $('learn-detail-pane').focus());
       $('learn-detail').replaceChildren(...messageDetail(e, { project: situated(project, scenario), name, lookAt: step.lookAt }));
       $('learn-detail-pane').scrollTop = 0;
     };
-    player = playback(steps, (i) => draw(i));
-    player.go(0);
+    player = playback(steps, (i) => {
+      draw(i);
+      controls.update();
+      progress.lesson = lesson.key;
+      progress.step = i + 1;
+      if (i === steps.length - 1 && !progress.done.includes(lesson.key)) progress.done.push(lesson.key);
+      outline(lesson.key);
+      try {
+        localStorage.setItem(STORE, JSON.stringify(progress));
+        history.replaceState(null, '', lessonAddress(lesson.key, i + 1));
+      } catch {} // site data blocked, or a browser's limit on address changes: the Lesson still plays
+    });
+    player.paused = hold;
+    player.go(at - 1);
   }
 
-  $('lessons').replaceChildren(...MAIN.map((l, n) => {
-    const b = el('button', { type: 'button', onclick: () => open(l) }, el('span', { className: 'muted', textContent: `${n + 1}.` }), el('span', { textContent: l.title }));
-    b.dataset.title = l.title;
-    return el('li', {}, b);
-  }));
   // The lanes follow the pane's width: draw the step on show again, without a restart of its hold.
   new ResizeObserver(() => { if (player && player.index >= 0 && box.clientWidth) draw(player.index); }).observe(box);
+  // shortcut: an address typed into the open page loads the page again, open the step in place if links inside the site need it.
+  addEventListener('hashchange', () => { if (parseAddress(location.hash)) location.reload(); });
 
   return {
     /** Learn is hidden: hold the step on show. */
     pause: () => player?.stop(),
-    /** Learn is on show: play on from the step on show, else Lesson 1 from its start. */
-    resume: () => (player ? player.go(Math.max(0, player.index)) : open(MAIN[0])),
+    /** Learn is on show: play on from the step on show, else from where this visit starts. */
+    resume: () => {
+      if (player) return player.go(player.index);
+      const at = startAt(ARRIVED, progress, (k) => buttons.has(k), MAIN[0].key);
+      open(MAIN.find((l) => l.key === at.lesson)!, at.step, at.hold);
+    },
   };
 }
