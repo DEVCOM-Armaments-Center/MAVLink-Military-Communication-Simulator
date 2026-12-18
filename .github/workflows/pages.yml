@@ -30,6 +30,8 @@ jobs:
         run: npm run check:scenarios
       - name: Every How to Implement bullet is an obligation, and each Payload Manager one a requirement item
         run: npm run check:obligations
+      - name: Every Example and built-in Scenario comes back unchanged from the blocks
+        run: npm run check:blocks
       - run: npm run build
       - uses: actions/upload-pages-artifact@v4
         with:
