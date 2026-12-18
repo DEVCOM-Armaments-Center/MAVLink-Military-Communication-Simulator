@@ -109,7 +109,7 @@ export function run(declared: Project, scenario: Scenario): Result {
   if (refused.length) return { refusals: refused, requirements: [], tiers: tiers(project), catalogues, transfers: [], parties: [], log: [], endMs: 0 };
   const behaviours = [...(scenario.deviceBehaviours ?? []), ...(project.deviceBehaviours ?? [])]; // the Scenario's win
   const parties: Party[] = [
-    ...project.payloadManagers.map((m) => payloadManager(m, behaviours)),
+    ...project.payloadManagers.map((m) => payloadManager(m, behaviours, (scenario.staleProfiles ?? []).filter((x) => x.manager === m.id).map((x) => x.profile))),
     ...project.clients.map((c) => client(c)),
     // The autopilot reports the landed state when the run sets one, and is the system manager under operator control.
     ...(project.operatorControl || landedStateAt(project, scenario, Infinity) ? [systemManager(project.operatorControl, project.payloadManagers[0]?.systemId ?? 1,

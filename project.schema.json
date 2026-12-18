@@ -668,7 +668,11 @@
           }
         },
         "checkpoints": { "type": "array", "items": { "$ref": "#/$defs/checkpoint" } },
-        "faults": { "type": "array", "description": "Connector Faults, applied at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } }
+        "faults": { "type": "array", "description": "Connector Faults, applied at virtual times.", "items": { "$ref": "#/$defs/connectorFault" } },
+        "staleProfiles": {
+          "type": "array", "description": "Capability profiles a Payload Manager serves with bytes that do not match the catalogue's digest, as a stale file on its server would.",
+          "items": { "type": "object", "required": ["manager", "profile"], "additionalProperties": false, "properties": { "manager": { "$ref": "#/$defs/id" }, "profile": { "type": "string", "pattern": "^[^/]+/[0-9]+$", "description": "profileId/profileVersion" } } }
+        }
       }
     },
     "direction": { "enum": ["uplink", "downlink", "both"], "description": "uplink: from a Client to the Payload Manager. downlink: the reverse. Default both." },

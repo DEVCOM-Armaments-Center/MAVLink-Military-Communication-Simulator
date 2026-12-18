@@ -1,0 +1,19 @@
+{
+  "name": "Profile Retrieval and Verification",
+  "description": "After it validates the catalogue, the Client fetches each capability profile the catalogue references and checks its SHA-256. The Payload Manager here serves a stale copy of the recorder's profile, so the digest does not match. The Client shows the recording action as unsupported and sends no profile operation for it. The recorder's generic self-test still works. The profile is on the Payload Manager over MAVLink FTP, where the specification's diagram shows a file server.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#profile-retrieval-and-verification",
+  "example": "survey-recorder",
+  "untilMs": 16000,
+  "staleProfiles": [{ "manager": "manager", "profile": "com.example.survey.recorder/1" }],
+  "actions": [
+    { "atMs": 3000, "client": "gcs", "profile": { "action": 1, "input": { "channel": 1, "duration_s": 10 } }, "payloadId": 12, "functionId": 2 },
+    { "atMs": 4000, "client": "gcs", "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "payloadId": 12, "functionId": 2 }
+  ],
+  "checkpoints": [
+    { "label": "Client reads the recorder's profile over MAVLink FTP", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
+    { "label": "Its SHA-256 does not match the catalogue's reference: the profile fails", "belief": { "client": "gcs", "expect": { "1/25": { "profiles": { "com.example.survey.recorder/1": "failed" } } } } },
+    { "label": "The Client sends no profile operation for the recording action", "belief": { "client": "gcs", "expect": { "1/25": { "withheld": ["PROFILE action 1 of function 12/2: no verified profile declares it"] } } } },
+    { "label": "No PROFILE request goes out", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "operation": "PAYLOAD_OPERATION_PROFILE" }, "absent": true } },
+    { "label": "The generic self-test still completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "operation": "PAYLOAD_OPERATION_RUN_SELF_TEST", "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

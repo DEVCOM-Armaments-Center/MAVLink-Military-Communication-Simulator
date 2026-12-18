@@ -15,7 +15,7 @@ import { type Arg, CURRENT_SEQUENCE_MS, EVENTS_PATH, EVENT_RULES, IDENTITY, boun
 import { ftpServer } from './ftp.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, prevents } from './inhibitions.ts';
 import { processRequest } from './processing.ts';
-import { exclusiveGroups, memberKey, profilePath, utf8 } from './profiles.ts';
+import { exclusiveGroups, memberKey, profileKey, profilePath, utf8 } from './profiles.ts';
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { type RequestRecord, records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
@@ -35,7 +35,8 @@ const CANCEL_RULE: Rule = {
   href: 'https://mavlink-m.dronecode.org/en/services/generic_payload.html#cancellation',
 };
 
-export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehaviour[] = []): Party {
+/** `staleProfiles`: profiles (profileId/profileVersion) this manager serves with bytes that do not match the catalogue's digest. */
+export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehaviour[] = [], staleProfiles: string[] = []): Party {
   let managerEpoch = 1n; // first power-on; each restart takes the next
   let reportSequence = 0;
   /** Restarting: silent, and deaf to requests, until it announces itself again. */
@@ -68,7 +69,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const general = generalMetadata(hasEvents);
   // Each current function's capability profiles, served as the exact bytes the catalogue's digest covers.
   const profileFiles = () => Object.fromEntries(payloads.flatMap((p) => p.functions.flatMap((f) => f.profiles ?? []))
-    .map((doc) => [profilePath(doc), fileBytes(doc)]));
+    .map((doc) => [profilePath(doc), staleProfiles.includes(profileKey(doc as any)) ? new Uint8Array([...fileBytes(doc), 0x0a]) : fileBytes(doc)]));
   const ftp = ftpServer({ system: decl.systemId, component: decl.componentId }, () => ({
     [GENERAL_PATH]: general, [CATALOGUE_PATH]: catalogue, ...profileFiles(), ...(hasEvents && { [EVENTS_PATH]: fileBytes(eventsMetadata(decl.componentId, payloads)) }),
   }));

@@ -205,6 +205,8 @@ export interface Scenario {
   checkpoints?: Checkpoint[];
   /** Connector Faults, applied at virtual times. */
   faults?: ConnectorFault[];
+  /** Capability profiles a Payload Manager serves with bytes that do not match the catalogue's digest (a stale file on its server), by profileId/profileVersion. */
+  staleProfiles?: { manager: string; profile: string }[];
 }
 
 /** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
