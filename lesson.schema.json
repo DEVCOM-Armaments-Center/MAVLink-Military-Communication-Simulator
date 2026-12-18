@@ -27,6 +27,19 @@
     }
   },
   "$defs": {
+    "quiz": {
+      "type": "object",
+      "description": "A Quiz mode question, asked before this message. One to three in a main Lesson. ASD-STE100.",
+      "required": ["question", "choices", "answer", "hint", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "question": { "type": "string", "minLength": 1 },
+        "choices": { "type": "array", "minItems": 2, "maxItems": 4, "uniqueItems": true, "items": { "type": "string", "pattern": "^[A-Z0-9_]+(:? |$)" }, "description": "Each choice starts with a message name; a detail can follow." },
+        "answer": { "type": "integer", "minimum": 0, "description": "The index of the correct choice: it starts with the name of this message." },
+        "hint": { "type": "string", "minLength": 1, "description": "Shown after the first wrong answer." },
+        "reason": { "type": "string", "minLength": 1, "description": "Why the correct choice is correct. Shown with the answer." }
+      }
+    },
     "messages": {
       "type": "array",
       "items": {
@@ -40,7 +53,8 @@
           "nth": { "type": "integer", "minimum": 1, "default": 1, "description": "Which message of this name, sender and addressee, from 1." },
           "what": { "type": "string", "minLength": 1, "description": "What the message is. ASD-STE100." },
           "why": { "type": "string", "minLength": 1, "description": "Why it is sent now. ASD-STE100. Without it, a repeated message is a brief renewal, else the rule text shows." },
-          "lookAt": { "type": "array", "items": { "type": "string" }, "description": "Decoded fields to highlight in the details." }
+          "lookAt": { "type": "array", "items": { "type": "string" }, "description": "Decoded fields to highlight in the details." },
+          "quiz": { "$ref": "#/$defs/quiz" }
         }
       }
     }

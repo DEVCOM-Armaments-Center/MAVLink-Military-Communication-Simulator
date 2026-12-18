@@ -2,8 +2,11 @@
 // message (or MAVLink FTP transfer) becomes one step with its explanation and hold time.
 import type { Result } from './engine.ts';
 
+/** A Quiz mode question, asked before its message: `choices[answer]` names that message. */
+export interface Question { question: string; choices: string[]; answer: number; hint: string; reason: string }
+
 /** Text for one message: the `nth` (from 1) message of this name from this sender (to this receiver). */
-export interface MessageText { name: string; from: string; to?: string; nth?: number; what: string; why?: string; lookAt?: string[] }
+export interface MessageText { name: string; from: string; to?: string; nth?: number; what: string; why?: string; lookAt?: string[]; quiz?: Question }
 
 /** One Scenario of a Lesson, with the text for its run. */
 export interface LessonPart { scenario: string; messages: MessageText[] }
@@ -26,6 +29,7 @@ export interface Step {
   holdMs: number;
   /** Simulated time since the previous step. */
   deltaMs: number;
+  quiz?: Question;
 }
 
 export const MIN_HOLD_MS = 3000;
@@ -46,6 +50,9 @@ export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
     const which = `${m.name} #${nth} from ${m.from}${m.to ? ` to ${m.to}` : ''}`;
     if (at === undefined) { problems.push(`text for ${which}: the run does not send this message`); continue; }
     for (const f of m.lookAt ?? []) if (!(f in log[at].fields)) problems.push(`text for ${which}: "Look at" field ${f} is not in this message`);
+    // A choice starts with the message name; the correct one must name the message that comes next.
+    const correct = m.quiz?.choices[m.quiz.answer];
+    if (m.quiz && correct?.split(/[\s:]/)[0] !== m.name) problems.push(`text for ${which}: the correct choice ${correct === undefined ? `${m.quiz.answer} is not a choice` : `"${correct}" is not this message`}`);
     written.set(at, m);
   }
   const steps: Step[] = [];
@@ -60,7 +67,7 @@ export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
     const what = brief ? text?.what ?? firstSentence(e.rule.text) : text?.what;
     const why = brief ? undefined : text?.why ?? e.rule.text;
     steps.push({
-      entries, what, why, brief, lookAt: text?.lookAt ?? [],
+      entries, what, why, brief, lookAt: text?.lookAt ?? [], quiz: text?.quiz,
       holdMs: brief ? BRIEF_HOLD_MS : Math.max(MIN_HOLD_MS, (words(what) + words(why)) * MS_PER_WORD),
       deltaMs: e.receivedMs - lastMs,
     });

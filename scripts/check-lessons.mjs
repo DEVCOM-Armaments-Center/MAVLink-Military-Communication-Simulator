@@ -1,5 +1,6 @@
 // CI check: every Lesson (lessons/*.json) is valid against lesson.schema.json, names built-in
 // Scenarios, and its text points only at messages its run sends and at fields those messages have.
+// A quiz question's correct choice must name the message that comes next; a main Lesson has one to three.
 // Usage: node scripts/check-lessons.mjs
 import './node-mavlink.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -31,6 +32,8 @@ for (const f of lessons) {
     count += steps.length;
     failed ||= problems.length > 0;
   }
+  const questions = lessonParts(lesson).flatMap((p) => p.messages).filter((m) => m.quiz).length;
+  if (lesson.order && (questions < 1 || questions > 3)) { errors.push(`${file}: a main Lesson has one to three quiz questions, not ${questions}`); failed = true; }
   if (lesson.parent && !lessons.includes(`${lesson.parent}.json`)) errors.push(`${file}: no main Lesson ${lesson.parent}`);
   console.log(`${failed ? 'FAILED' : 'ok'}: ${file}, ${count} steps`);
 }
