@@ -2,7 +2,7 @@
   "$schema": "../project.schema.json",
   "version": 2,
   "name": "Laser pointer, operator control",
-  "description": "The laser pointer of the two-Clients Example on a vehicle that uses the operator control protocol of development.xml. The autopilot is the vehicle's system manager: it publishes CONTROL_STATUS naming the ground station (system 255) as the GCS in control, so the second ground station (system 254) must have its operator request control before it can arm or activate.",
+  "description": "The laser pointer of the two-Clients Example on a vehicle that uses the operator control protocol of development.xml. The autopilot is the vehicle's system manager: it publishes CONTROL_STATUS naming the ground station (system 255) as the GCS in control, so the second ground station (system 254) must have its operator request control before it can arm or activate. Each station reaches the payload through the drone, a Router built with the dialect, as a field set-up does.",
   "payloadManagers": [
     {
       "id": "manager",
@@ -59,6 +59,7 @@
   "connector": {
     "kind": "direct"
   },
+  "router": { "behaviour": "route-by-target", "preset": "dialect" },
   "operatorControl": {
     "systemManager": {
       "id": "autopilot",
