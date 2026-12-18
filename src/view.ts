@@ -1,6 +1,7 @@
 // What a sequence diagram row shows: the message's name and one short status cue. Everything
 // else about a message (fields, bytes, rule) belongs in the detail area.
 import type { LogEntry } from './engine.ts';
+import { describe } from './ftp.ts';
 
 /** `bad` marks a refusal, a failure or a loss; the cue's text says which, so colour is never the only signal. */
 export interface Row { name: string; cue?: string; bad?: boolean }
@@ -23,6 +24,8 @@ export function row(e: LogEntry): Row {
     case 'PAYLOAD_STATE': return cue(f.activation_state);
     case 'PAYLOAD_CATALOGUE_STATUS': return cue(f.catalogue_state);
     case 'PAYLOAD_RESOURCE': return cue(f.resource_state);
+    case 'FILE_TRANSFER_PROTOCOL': return { name: e.name, cue: describe(f.payload), bad: /^NAK/.test(describe(f.payload)) };
+    case 'COMPONENT_METADATA': return { name: e.name, cue: f.uri };
     case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);
   }
   if (e.name.startsWith('Connector Fault')) return { name: e.name, cue: f.direction };

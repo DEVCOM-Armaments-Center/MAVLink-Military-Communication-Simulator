@@ -6,8 +6,10 @@ import type { ManagerBelief } from './client.ts';
 import type { ClientAction, ConnectorFault, Project, Scenario } from './project.ts';
 import { DEFAULT_BPS } from './engine.ts';
 import type { Rule } from './rules.ts';
+import { CATALOGUE_RULES, catalogueDocument, catalogueReasons } from './catalogue.ts';
+import { describe } from './ftp.ts';
 import { projectForm } from './editor.ts';
-import { row, rowText } from './view.ts';
+import { type Row, row, rowText } from './view.ts';
 import { exportProject, parseProject, readFragment, schemaErrors, shareFragment } from './project-io.ts';
 import schema from '../project.schema.json';
 
@@ -61,6 +63,8 @@ let playing = false;
 /** An item other than a message shown in the detail area; `live` ones are rebuilt as the run plays. */
 let pinned: { key: string; live?: boolean; build: () => (string | Node)[] } | null = null;
 let shownDetail = ''; // the key of what the detail area holds, so it is rebuilt only when that changes
+/** MAVLink FTP transfers shown frame by frame; the others are one collapsed row each. */
+const expanded = new Set<number>();
 
 const STORE = 'payload-connector-sim:project';
 
@@ -93,6 +97,10 @@ function load() {
       ...(unplaced.length ? [el('ul', { id: 'refusals' }, ...unplaced.map((e) => el('li', { textContent: `${e.path || 'Project'}: ${e.message}` })))] : []),
     );
   }
+  // A feature that needs a catalogue adds one to the Project itself, so that it is kept, exported and editable.
+  const needing = project.payloadManagers.filter((m) => !m.catalogue && catalogueReasons(m).length);
+  for (const m of needing) m.catalogue = catalogueDocument(m, m.payloads, 1);
+  if (needing.length) return editProject();
   // The specification's built-in Scenarios replay an Example as shipped; an edited Project runs freely.
   const options = [...scenarios.filter((s) => s.example === example), FREE_RUN];
   scenarioSelect.replaceChildren(...options.map((s, i) => el('option', { value: String(i), textContent: s.name })));
@@ -148,12 +156,26 @@ function renderRequirements() {
   $('requirements').replaceChildren(...Object.entries(result.tiers).map(([id, tier]) => {
     const own = result.requirements.filter((r) => r.manager === id);
     const groups = [...new Set(own.map((r) => r.group))];
+    const catalogue = result.catalogues[id];
     return el('details', { className: 'manager' },
       el('summary', {}, el('h3', { textContent: result.parties.find((p) => p.id === id)?.name ?? id }), ' ', el('span', { className: 'chip tier', textContent: tier }), ' ', el('span', { className: 'muted small', textContent: `${own.length} requirements` })),
+      // Only a Catalogue Payload Manager offers its catalogue; why it is needed, and its export, open in the detail area.
+      ...(catalogue ? [el('ul', { className: 'items' }, item(`catalogue ${id}`, [`Catalogue: ${catalogue.bytes} bytes`], () => [
+        el('h3', { textContent: `Catalogue: ${catalogue.bytes} bytes` }),
+        ...(catalogue.reasons.length ? [el('p', {}, 'Added because ', catalogue.reasons.join(' ')), ...ruleBlock(CATALOGUE_RULES.needed)] : []),
+        el('div', { className: 'actions' }, el('button', { type: 'button', textContent: 'Export catalogue', onclick: () => exportCatalogue(id, catalogue.json) })),
+      ]))] : []),
       ...groups.flatMap((g) => [el('h4', { className: 'small muted', textContent: g }),
         el('ul', { className: 'items' }, ...own.filter((r) => r.group === g).map((r) => ruleItem(`requirement ${own.indexOf(r)} ${id}`, r.text, r.rule)))]),
     );
   }));
+}
+
+/** Downloads a manager's catalogue as published at startup: valid against the dialect's catalogue schema. */
+function exportCatalogue(id: string, json: string) {
+  const a = el('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: `${id}-payloads.json` });
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 /** The visitor acts as a Client's operator, or changes the link speed or landed state: the run is replayed with that change at the playhead. */
@@ -323,12 +345,21 @@ const textWidth = (text: string) => measure.measureText(text).width;
 /** Sequence diagram: one column per party, one row per message, in order of receipt. */
 function renderDiagram(shown: LogEntry[]) {
   if (!shown.length) return $('diagram').replaceChildren(el('p', { className: 'empty', textContent: 'No message yet. Press Play, or Step to send one message at a time.' }));
-  const rows = shown.map(row);
+  // A collapsed MAVLink FTP transfer is one row, at its first frame, counting the frames received so far.
+  const first = (e: LogEntry, i: number) => e.transfer !== undefined && shown.findIndex((x) => x.transfer === e.transfer) === i;
+  const lines = shown.flatMap((e, i) => (e.transfer === undefined || expanded.has(e.transfer) || first(e, i) ? [{ e, i }] : []));
+  const rows = lines.map(({ e, i }): Row => {
+    if (!first(e, i)) return row(e);
+    if (expanded.has(e.transfer!)) return { ...row(e), name: `▾ ${row(e).name}` };
+    const frames = shown.filter((x) => x.transfer === e.transfer);
+    const { path, bytes, bitsPerSecond, startMs } = result.transfers[e.transfer!];
+    return { name: `▸ MAVLink FTP ${path}`, cue: `${bytes} bytes, ${frames.length} frames, ${((frames.at(-1)!.receivedMs - startMs) / 1000).toFixed(2)} s at ${bitsPerSecond} bit/s` };
+  });
   // Columns fit the longest label; the box scrolls sideways when the parties do not fit.
   const COL = Math.max(150, ...rows.map((r) => textWidth(rowText(r)) + 16)), ROW = 30, TOP = 6, LEFT = 48;
   const EDGE = 56; // room for a party's name beside the outer columns
   const x = new Map(result.parties.map((p, i) => [p.id, LEFT + EDGE + i * COL]));
-  const height = TOP + shown.length * ROW + 10;
+  const height = TOP + lines.length * ROW + 10;
   const width = LEFT + 2 * EDGE + COL * (result.parties.length - 1);
   const fit = (cx: number, text: string) => Math.min(Math.max(cx, LEFT + textWidth(text) / 2), width - textWidth(text) / 2); // keep centred text inside
   // The party names stay in view as the rows scroll.
@@ -340,13 +371,15 @@ function renderDiagram(shown: LogEntry[]) {
     diagram.append(svg('line', { x1: x.get(p.id)!, y1: 0, x2: x.get(p.id)!, y2: height, stroke: '#94a3b8', 'stroke-dasharray': '4 4' }));
   }
   const middle = LEFT + EDGE + (COL * (result.parties.length - 1)) / 2;
-  shown.forEach((e, i) => {
-    const y = TOP + i * ROW + ROW / 2;
-    const r = rows[i];
+  lines.forEach(({ e, i }, n) => {
+    const y = TOP + n * ROW + ROW / 2;
+    const r = rows[n];
+    const group = first(e, i) ? e.transfer! : undefined;
+    const isSelected = !pinned && (i === selected || (group !== undefined && !expanded.has(group) && shown[selected]?.transfer === group));
     // A fault with no single party is a note across the diagram; one that has a party is a note over its column.
     const isNote = !e.to.length;
     const [x1, x2] = isNote ? [x.get(e.from) ?? middle, x.get(e.from) ?? middle] : [x.get(e.from)!, x.get(e.to[0])!];
-    const g = svg('g', { role: 'listitem', tabindex: 0, class: `row${i === selected && !pinned ? ' selected' : ''}${e.lost ? ' lost' : ''}${r.bad ? ' bad' : ''}${isNote ? ' note' : ''}`,
+    const g = svg('g', { role: 'listitem', tabindex: 0, ...(group !== undefined && { 'aria-expanded': String(expanded.has(group)) }), class: `row${isSelected ? ' selected' : ''}${e.lost ? ' lost' : ''}${r.bad ? ' bad' : ''}${isNote ? ' note' : ''}`,
       'aria-label': `${secs(e.receivedMs)}, ${e.from}${isNote ? '' : ` to ${e.to.join(', ')}`}: ${rowText(r)}` });
     const label = svg('text', { x: fit((x1 + x2) / 2, rowText(r)), y: y + 1, 'text-anchor': 'middle' }, r.name);
     if (r.cue) label.append(svg('tspan', { class: 'cue' }, ` · ${r.cue}`));
@@ -362,7 +395,12 @@ function renderDiagram(shown: LogEntry[]) {
       // The arrow points at the first receiver; every other party on the shared Connector receives the frame too.
       ...(e.lost ? [] : e.to.slice(1)).map((id) => svg('circle', { cx: x.get(id)!, cy: y + 6, r: 3.5, class: 'heard' })),
     );
-    const choose = () => { selected = i; pinned = null; render(); };
+    const choose = () => {
+      if (group !== undefined) expanded.has(group) ? expanded.delete(group) : expanded.add(group);
+      selected = i;
+      pinned = null;
+      render();
+    };
     g.addEventListener('click', choose);
     g.addEventListener('keydown', (k) => { if ((k as KeyboardEvent).key === 'Enter' || (k as KeyboardEvent).key === ' ') { k.preventDefault(); choose(); } });
     diagram.append(g);

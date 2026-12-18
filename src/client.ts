@@ -2,8 +2,10 @@
 // about each function (beliefs.ts holds the PAYLOAD_STATE belief model).
 import { type Report, type StateBelief, freshness, observe, observeResource, resourceView, view } from './beliefs.ts';
 import { type Estimate, PROBE_MS, type Reading, estimate, estimated, utcUsec } from './clock.ts';
+import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
+import { ftpDownload } from './ftp.ts';
 import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
@@ -14,6 +16,12 @@ import { RULES } from './rules.ts';
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
   catalogue?: string;
+  /** The catalogue's URI, from the general metadata file. */
+  catalogueUri?: string;
+  /** The last catalogue downloaded and validated. */
+  catalogueFile?: { revision: number; crc: number; bytes: number };
+  /** The catalogue inventory lease (PM #catalogue-status-and-the-inventory-lease). */
+  lease: 'none' | 'held' | 'stale' | 'expired';
   /** The Client's time basis for this manager's reports and for its requests to it. */
   time: 'trusted UTC' | 'TIMESYNC estimate' | 'no usable basis';
   /** Keyed by `payload_id/function_id`. */
@@ -45,6 +53,8 @@ export interface FunctionBelief {
   resource?: ReturnType<typeof resourceView>;
 }
 
+/** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
+const LEASE_PERIOD_MS = 10000;
 // What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
 // these never change between releases (PM #versions).
 const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
@@ -271,12 +281,50 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
     io.send('COMMAND_LONG', fields, RULES.operatorCommand);
   };
 
+  /** Managers whose COMPONENT_METADATA is awaited after an ACCEPTED ack. */
+  const awaitingGeneral = new Set<string>();
+  /** Per manager: the latest AVAILABLE status, the file being downloaded, the lease's start, and outstanding lease polls by request_id. */
+  const catalogues: Record<string, { status?: Fields; downloading?: string; leaseFromMs?: number; polls: Map<number, number>; ftp?: (m: any) => boolean }> = {};
+  const fileKey = (s: Fields) => `${s.manager_epoch}/${s.catalogue_revision}/${s.catalogue_file_crc}/${s.payload_count}/${s.function_count}`;
+  const me = { system: decl.systemId, component: decl.componentId };
+  const poll = (io: Io, to: any) => {
+    const key = `${to.srcSystem}/${to.srcComponent}`;
+    catalogues[key].polls.set(++requestId, io.now);
+    io.send('COMMAND_LONG', {
+      target_system: to.srcSystem, target_component: to.srcComponent, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
+      param1: mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, param4: requestId, param5: SESSION,
+    }, CATALOGUE_RULES.lease);
+  };
+  /** Downloads the file the latest AVAILABLE status names, validates it against that status, then polls to confirm it. */
+  const download = (io: Io, to: any, b: ManagerBelief) => {
+    const key = `${to.srcSystem}/${to.srcComponent}`;
+    const c = catalogues[key];
+    const s = c.status!;
+    c.downloading = fileKey(s);
+    c.ftp = ftpDownload(io, me, { system: to.srcSystem, component: to.srcComponent }, b.catalogueUri!.slice('mftp://'.length), (bytes) => {
+      c.ftp = undefined;
+      if (!bytes) return void (c.downloading = undefined); // shortcut: no next series after three failed attempts
+      // PM #validating-documents, checks 1, 3, 5 (without the per-entry match) and 6. shortcut: no schema check at the Client; the engine validates every published catalogue.
+      let doc: any;
+      try { doc = JSON.parse(new TextDecoder().decode(bytes)); } catch { doc = undefined; }
+      const valid = doc && crc32(bytes) === s.catalogue_file_crc && doc.managerEpoch === String(s.manager_epoch) && doc.catalogueRevision === s.catalogue_revision
+        && doc.definitionManifest?.sha256 === MANIFEST_SHA256 && doc.payloads.length === s.payload_count
+        && doc.payloads.reduce((n: number, p: any) => n + p.functions.length, 0) === s.function_count;
+      if (valid && c.status && fileKey(c.status) === c.downloading) {
+        b.catalogueFile = { revision: s.catalogue_revision as number, crc: s.catalogue_file_crc as number, bytes: bytes.length };
+      }
+      c.downloading = undefined;
+      poll(io, to); // confirms the file, or names the current one to fetch instead
+    });
+  };
+
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
     belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
       ...b,
       time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
         : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
+      lease: b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
         const now = (r: Report) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch);
         const state = view(states[`${key}/${fk}`] ?? {}, now);
@@ -326,12 +374,14 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const known = belief[key];
       heard.set(key, io.now);
       if (m._name === 'HEARTBEAT' && !known) {
-        belief[key] = { manifest: 'unknown', time: 'no usable basis', functions: {}, requests: {} };
+        belief[key] = { manifest: 'unknown', time: 'no usable basis', lease: 'none', functions: {}, requests: {} };
         clocks[key] = { probes: 0 };
+        catalogues[key] = { polls: new Map() };
         awaitingMetadata.add(key);
         request(io, from, mavlink20.MAVLINK_MSG_ID_COMPONENT_METADATA);
       }
       if (!known) return;
+      if (catalogues[key].ftp?.(m)) return;
       const f = display(m);
       const c = clocks[key];
       if (f.time_basis) c.basis = String(f.time_basis).replace('PAYLOAD_TIME_BASIS_', '');
@@ -343,9 +393,19 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         c.estimate = estimate(c.sent.ms, io.now, tc1, epochs);
         c.sent = undefined;
       } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && awaitingMetadata.delete(key)) {
-        // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one; only UNSUPPORTED is simulated (ticket 14 brings catalogues).
+        // shortcut: the first REQUEST_MESSAGE ack is taken as the COMPONENT_METADATA one.
+        if (m.result === mavlink20.MAV_RESULT_ACCEPTED) awaitingGeneral.add(key);
         // No general metadata: catalogue support is unknown, but the status still names the release.
-        request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
+        else request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
+      } else if (m._name === 'COMPONENT_METADATA' && awaitingGeneral.delete(key)) {
+        // The general metadata file is always read over MAVLink FTP (PM #catalogue-retrieval).
+        catalogues[key].ftp = ftpDownload(io, me, { system: from.srcSystem, component: from.srcComponent }, String(f.uri).slice('mftp://'.length), (bytes) => {
+          catalogues[key].ftp = undefined;
+          try {
+            if (bytes && crc32(bytes) === m.file_crc) known.catalogueUri = JSON.parse(new TextDecoder().decode(bytes)).metadataTypes?.find((t: any) => t.type === CATALOGUE_TYPE)?.uri;
+          } catch { /* unreadable: catalogue support is unknown */ }
+          request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
+        });
       } else if (m._name === 'PAYLOAD_CATALOGUE_STATUS' && (forMe(m) || m.target_system === 0)) {
         known.manifest = supported.includes(f.definition_manifest_sha256 as string) ? 'supported' : 'unsupported';
         if (known.manifest === 'supported') known.catalogue = f.catalogue_state as string;
@@ -357,8 +417,29 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         }
         known.managerEpoch = f.manager_epoch as string;
         const answersMe = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId
-          && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId);
+          && m.session_id === SESSION && m.request_id === requestId && !operatorQueries.has(requestId) && !catalogues[key].polls.has(m.request_id);
         if (answersMe && known.manifest === 'supported') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO);
+        const cat = catalogues[key];
+        const mine = m.requester_system_id === decl.systemId && m.requester_component_id === decl.componentId && m.session_id === SESSION;
+        const pollSentMs = mine ? cat.polls.get(m.request_id) : undefined;
+        // The catalogue and its lease (PM #catalogue-status-and-the-inventory-lease).
+        const s = named(m);
+        const available = s.catalogue_state === 'AVAILABLE';
+        if (available) cat.status = s;
+        const file = known.catalogueFile;
+        const validated = available && file && cat.status && fileKey(s) === fileKey(cat.status) && file.revision === s.catalogue_revision && file.crc === s.catalogue_file_crc;
+        if (!validated && known.lease === 'held') known.lease = 'stale';
+        if (pollSentMs !== undefined) {
+          cat.polls.delete(m.request_id);
+          if (validated && io.now - pollSentMs <= LEASE_PERIOD_MS) {
+            known.lease = 'held';
+            cat.leaseFromMs = pollSentMs;
+            io.after(pollSentMs + LEASE_PERIOD_MS - io.now, () => poll(io, from));
+          }
+        }
+        if (available && !validated && known.catalogueUri && known.manifest === 'supported' && cat.downloading !== fileKey(s)) {
+          if (!cat.downloading) download(io, from, known);
+        }
       } else if (known.manifest !== 'supported' && !['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_OPERATION_STATUS'].includes(m._name)) {
         // Without a supported manifest digest no other payload message is interpreted.
       } else if (m._name === 'PAYLOAD_INFO') {

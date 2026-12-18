@@ -46,7 +46,7 @@ export interface ResourceEvent {
   changeSource: DeviceEvent['changeSource'];
 }
 
-/** A Payload Manager described by its runtime declarations: a Runtime-only Payload Manager. */
+/** A Payload Manager described by its runtime declarations; with a catalogue, a Catalogue Payload Manager. */
 export interface PayloadManagerDecl {
   id: string;
   name: string;
@@ -55,6 +55,8 @@ export interface PayloadManagerDecl {
   /** Trusted UTC, or a monotonic clock only (the default), which Clients estimate with TIMESYNC. */
   clock?: 'trusted-utc' | 'monotonic';
   payloads: PayloadDecl[];
+  /** A document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. */
+  catalogue?: Record<string, any>;
   /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
   sameEquipmentAcrossRestarts?: boolean;
 }
@@ -101,6 +103,8 @@ export interface Scenario {
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
   linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
+  /** Payloads attached to, or functions removed from, a Payload Manager at virtual times. */
+  inventoryChanges?: InventoryChange[];
   /** The vehicle's landed state changes, at virtual times. */
   landedStates?: { atMs: number; landedState: string }[];
   checkpoints?: Checkpoint[];
@@ -108,6 +112,8 @@ export interface Scenario {
   faults?: ConnectorFault[];
 }
 
+/** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
+export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
 /**
  * A Connector Fault. Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
  * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message

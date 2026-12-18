@@ -1,0 +1,33 @@
+{
+  "name": "Catalogue Retrieval",
+  "description": "The specification's Catalogue Retrieval sequence against a Catalogue Payload Manager. The catalogue is hosted on the manager itself over MAVLink FTP, as the simulator hosts no file server, and the manager's first revision is 1 where the diagram shows 3. The reply to request 1 comes before any file is validated, so the inventory lease starts only with the reply to request 2.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/payload_metadata.html#catalogue-retrieval",
+  "example": "searchlight",
+  "untilMs": 6000,
+  "checkpoints": [
+    { "label": "Client requests COMPONENT_METADATA", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "param1": "397 (COMPONENT_METADATA)" } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "command": "MAV_CMD_REQUEST_MESSAGE", "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Payload Manager sends COMPONENT_METADATA with its general metadata file's URI", "message": { "name": "COMPONENT_METADATA", "from": "manager", "fields": { "uri": "mftp:///component_metadata/general.json" } } },
+    { "label": "Client reads the general metadata over MAVLink FTP from the Payload Manager", "message": { "name": "FILE_TRANSFER_PROTOCOL", "from": "manager", "to": "gcs" } },
+    { "label": "The general metadata lists the payload catalogue and its URI", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueUri": "mftp:///component_metadata/payloads.json" } } } },
+    { "label": "Client requests PAYLOAD_CATALOGUE_STATUS with request 1, session 7", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 1, "param5": 7 } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
+    {
+      "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 1, the catalogue's CRC, its manifest digest, session 7, request 1",
+      "message": {
+        "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager",
+        "fields": {
+          "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 1, "catalogue_file_crc": 2283349375,
+          "definition_manifest_sha256": "7ba195ef2d92d26d5f095de342a1911dcc02099f77bf90485ac5ff8bf8f49d30",
+          "payload_count": 1, "function_count": 2, "session_id": 7, "request_id": 1
+        }
+      }
+    },
+    { "label": "The manifest digest is supported, so the runtime messages can be interpreted; no lease yet", "belief": { "client": "gcs", "expect": { "1/25": { "manifest": "supported", "catalogue": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "lease": "none" } } } },
+    { "label": "Client reads the 1132-byte catalogue over MAVLink FTP and validates it against the status", "belief": { "client": "gcs", "expect": { "1/25": { "catalogueFile": { "revision": 1, "crc": 2283349375, "bytes": 1132 }, "lease": "none" } } } },
+    { "label": "Client requests PAYLOAD_CATALOGUE_STATUS again, with request 2", "message": { "name": "COMMAND_LONG", "from": "gcs", "fields": { "param1": "53107 (PAYLOAD_CATALOGUE_STATUS)", "param4": 2, "param5": 7 } } },
+    { "label": "Payload Manager answers COMMAND_ACK ACCEPTED", "message": { "name": "COMMAND_ACK", "from": "manager", "fields": { "result": "MAV_RESULT_ACCEPTED" } } },
+    { "label": "Payload Manager sends PAYLOAD_CATALOGUE_STATUS AVAILABLE with revision 1 and the same CRC, session 7, request 2", "message": { "name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": { "catalogue_state": "PAYLOAD_CATALOGUE_STATE_AVAILABLE", "catalogue_revision": 1, "catalogue_file_crc": 2283349375, "session_id": 7, "request_id": 2 } } },
+    { "label": "The reply matches a waiting request and the validated file, so the lease starts", "belief": { "client": "gcs", "expect": { "1/25": { "lease": "held" } } } }
+  ]
+}

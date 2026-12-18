@@ -2,6 +2,8 @@
 // implement. Refusals: the configurations the specification forbids, each with its rule.
 // Requirements: messages, behaviours, services and storage, each with its rule; factual costs
 // only, never a RAM estimate.
+import { CATALOGUE_PATH, CATALOGUE_RULES, catalogueDocument, catalogueRefusals, fileBytes, generalMetadata } from './catalogue.ts';
+import { FTP_RULES } from './ftp.ts';
 import { canReportActive, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import type { PayloadManagerDecl, Project } from './project.ts';
 import { type Rule, RULES } from './rules.ts';
@@ -36,12 +38,12 @@ export function refusals(project: Project): { text: string; rule: Rule }[] {
     if (canReportArmed(t) && !t.flags.has('DISARM')) out.push({ text: `${name} can report ARMED but does not advertise DISARM.`, rule: VALIDATION_RULES.disarm });
     if (canReportActive(t) && !t.flags.has('DEACTIVATE')) out.push({ text: `${name} can report ACTIVE but does not advertise DEACTIVATE.`, rule: VALIDATION_RULES.deactivate });
     if (t.pattern === 'MULTIPLE' && !t.flags.has('RESOURCE')) out.push({ text: `${name} is MULTIPLE but does not advertise RESOURCE.`, rule: VALIDATION_RULES.resource });
-    // shortcut: every manager is Runtime-only until ticket 14 adds the catalogue section.
+    // engine.ts adds a catalogue for INHIBIT and MEASUREMENT first, so a Runtime-only Payload Manager never advertises them.
     for (const flag of ['INHIBIT', 'MEASUREMENT']) {
-      if (t.flags.has(flag)) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue });
+      if (t.flags.has(flag) && !m.catalogue) out.push({ text: `${name} advertises ${flag}, which needs a catalogue; a Runtime-only Payload Manager has none.`, rule: VALIDATION_RULES.catalogue });
     }
   }
-  return out;
+  return [...out, ...project.payloadManagers.flatMap(catalogueRefusals)];
 }
 
 export type Tier = 'Runtime-only Payload Manager' | 'Catalogue Payload Manager';
@@ -58,9 +60,9 @@ const RUNTIME_ONLY_FTP =
   'The simulator’s reading: the specification has no rule for a Payload Manager without a catalogue. It hosts the catalogue ' +
   '“preferably on the vehicle over MAVLink FTP”; a Runtime-only Payload Manager publishes no catalogue and no metadata files, so it runs no MAVLink FTP server.';
 
-/** Each manager's tier. shortcut: every manager is Runtime-only until ticket 14 adds the catalogue section. */
+/** Each manager's tier: a catalogue section makes it a Catalogue Payload Manager. */
 export const tiers = (project: Project): Record<string, Tier> =>
-  Object.fromEntries(project.payloadManagers.map((m) => [m.id, 'Runtime-only Payload Manager']));
+  Object.fromEntries(project.payloadManagers.map((m) => [m.id, m.catalogue ? 'Catalogue Payload Manager' : 'Runtime-only Payload Manager']));
 
 export function requirements(project: Project): Requirement[] {
   return project.payloadManagers.flatMap((m) => managerRequirements(m));
@@ -72,17 +74,28 @@ function managerRequirements(m: PayloadManagerDecl): Requirement[] {
   const fns = m.payloads.flatMap((p) => p.functions.map((f) => ({ name: `${p.label}: ${f.label}`, t: traitsOf(f.capabilityFlags, f.activationPattern) })));
   const any = (flag: string) => fns.some((f) => f.t.flags.has(flag));
 
+  const catalogue = m.catalogue && fileBytes(catalogueDocument(m, m.payloads, 1));
+  if (catalogue) {
+    add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS AVAILABLE with the catalogue’s revision, CRC and payload and function counts, the revision increased and the file replaced at each change.', CATALOGUE_RULES.status);
+    add('Messages to send', `COMPONENT_METADATA with the URI and CRC of the general metadata file, which lists the catalogue at mftp://${CATALOGUE_PATH} without fileCrc.`, CATALOGUE_RULES.metadata);
+  }
   add('Messages to send', 'PAYLOAD_CATALOGUE_STATUS and every function’s PAYLOAD_INFO after startup, after every change, and when requested.', { text: 'Discovery', href: `${GP}#discovery` });
   add('Messages to send', 'PAYLOAD_STATE for every function when requested or scheduled and when it changes, with its change source, requester and self_activation, and a nonzero valid_for_msec.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` });
   add('Messages to send', 'PAYLOAD_STATE renewals from the reserve, at intervals of at most half its validity, while a function is armed, active or changing and for a time after it leaves that condition.', { text: 'Report Renewal and Display', href: `${GP}#report-renewal-and-display` });
   if (any('RESOURCE')) add('Messages to send', 'PAYLOAD_RESOURCE for each function that advertises RESOURCE, when requested or scheduled and when it changes.', { text: 'Querying and Streaming Reports', href: `${GP}#querying-and-streaming-reports` });
   add('Messages to send', 'PAYLOAD_OPERATION_STATUS answering each request and cancel, addressed to its packet source, with the cause and the stop’s requester in a PREEMPTED status and the current instance epoch.', { text: 'Operations', href: `${GP}#operations` });
   add('Messages to handle', 'PAYLOAD_OPERATION_REQUEST, checked in the processing order.', { text: 'Processing Order', href: `${GP}#processing-order` });
-  add('Messages to handle', 'PAYLOAD_OPERATION_CANCEL, answered UNSUPPORTED: no generic operation is declared cancellable without a catalogue.', { text: 'Cancellation', href: `${GP}#cancellation` });
+  // shortcut: a catalogue's genericOperations are not read yet; ticket 16 brings cancellable operations.
+  add('Messages to handle', `PAYLOAD_OPERATION_CANCEL, answered UNSUPPORTED: no generic operation is declared cancellable ${catalogue ? 'in its catalogue' : 'without a catalogue'}.`, { text: 'Cancellation', href: `${GP}#cancellation` });
   add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE and MAV_CMD_SET_MESSAGE_INTERVAL, with the selectors and results of the Command Results table.', { text: 'How to Implement the Payload Manager Interface', href: IMPLEMENT });
-  add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered UNSUPPORTED: there is no catalogue to point to.', RULES.unsupported);
-
-  add('MAVLink FTP', 'Not needed: a Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
+  if (!catalogue) {
+    add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered UNSUPPORTED: there is no catalogue to point to.', RULES.unsupported);
+    add('MAVLink FTP', 'Not needed: a Runtime-only Payload Manager publishes no catalogue and no metadata files, so there is nothing to transfer.', { text: 'Publishing the Catalogue', href: `${PM}#publishing-the-catalogue`, reading: RUNTIME_ONLY_FTP });
+  } else {
+    add('Messages to handle', 'MAV_CMD_REQUEST_MESSAGE for COMPONENT_METADATA, answered ACCEPTED and then with COMPONENT_METADATA.', CATALOGUE_RULES.metadata);
+    add('MAVLink FTP', `Needed: a MAVLink FTP server on this component, reading files with OpenFileRO, ReadFile and TerminateSession, because a Client reads the general metadata file (${generalMetadata().length} bytes) and the catalogue (${catalogue.length} bytes) from it.`, FTP_RULES.transfer);
+    add('Storage', `The catalogue file: ${catalogue.length} bytes at startup, uncompressed JSON, replaced as one complete file at each change. A Client accepts at most 1 MiB.`, { text: 'Retrieving the Catalogue and Profiles', href: `${PM}#retrieving-the-catalogue-and-profiles` });
+  }
 
   // A trusted-UTC manager here evaluates no INSTANCE_MONOTONIC request, so it has no TIMESYNC to answer (clock.ts).
   if (m.clock !== 'trusted-utc') add('Services', 'A TIMESYNC responder: answer TIMESYNC from your monotonic clock, the one on which you evaluate INSTANCE_MONOTONIC requests and cancels.', { text: 'Clock Estimates', href: `${GP}#clock-estimates` });
