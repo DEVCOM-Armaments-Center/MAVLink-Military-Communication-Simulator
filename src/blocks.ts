@@ -88,6 +88,11 @@ export const BLOCKS = [
     previousStatement: 'operator', nextStatement: 'operator',
   },
   {
+    type: 'operator_control', colour: OPERATOR, tooltip: 'The operator chooses to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never does either by itself.',
+    message0: 'at %1 s, %2 %3 control of the Payload Manager', args0: [seconds('SECONDS'), client, dropdown('CONTROL', [['requests', 'request'], ['releases', 'release']])],
+    previousStatement: 'operator', nextStatement: 'operator',
+  },
+  {
     type: 'operator_cancel', colour: OPERATOR, tooltip: 'The operator chooses to stop an earlier request by cancelling it.',
     message0: 'at %1 s, %2 cancels request %3', args0: [seconds('SECONDS'), client, { type: 'field_number', name: 'REQUEST', value: 1, min: 1, precision: 1 }],
     previousStatement: 'operator', nextStatement: 'operator',
@@ -202,12 +207,13 @@ function deviceOf(b: Block): DeviceBehaviour {
 const at = (o: { atMs: number }) => ({ SECONDS: o.atMs / 1000 });
 const omit = (o: Record<string, unknown>, defaults: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([k, v]) => v !== undefined && v !== defaults[k]));
 
-const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command']) });
+const actionBlock = (a: ClientAction): Block => ({ ...actionFields(a), ...rest(a, ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command', 'control']) });
 function actionFields(a: ClientAction): Block {
   const base = { ...at(a), CLIENT: a.client };
   if ('operation' in a) return { type: 'operator_request', fields: { ...base, OPERATION: a.operation, PAYLOAD: a.payloadId, FUNCTION: a.functionId } };
   if ('resend' in a) return { type: 'operator_resend', fields: { ...base, REQUEST: a.resend } };
   if ('cancel' in a) return { type: 'operator_cancel', fields: { ...base, REQUEST: a.cancel } };
+  if ('control' in a) return { type: 'operator_control', fields: { ...base, CONTROL: a.control } };
   if ('profile' in a) {
     const kind = (['action', 'read', 'write'] as const).find((k) => k in a.profile)!;
     const { [kind]: idOf, ...input } = a.profile as Record<string, unknown>; // the input is kept on the block
@@ -229,6 +235,7 @@ function actionFrom(b: Block): ClientAction | undefined {
   if (b.type === 'operator_request') return { ...base, operation: String(f.OPERATION), payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   if (b.type === 'operator_resend') return { ...base, resend: Number(f.REQUEST) };
   if (b.type === 'operator_cancel') return { ...base, cancel: Number(f.REQUEST) };
+  if (b.type === 'operator_control') return { ...base, control: f.CONTROL as 'request' | 'release' };
   if (b.type === 'operator_profile') return { ...base, profile: { [String(f.KIND)]: Number(f.ID), ...restOf(b).profile } as any, payloadId: Number(f.PAYLOAD), functionId: Number(f.FUNCTION) };
   if (b.type === 'operator_query') return { ...base, command: { name: 'MAV_CMD_REQUEST_MESSAGE', message: String(f.MESSAGE), ...sel() } };
   if (b.type === 'operator_interval') return { ...base, command: { name: 'MAV_CMD_SET_MESSAGE_INTERVAL', message: String(f.MESSAGE), intervalUs: Number(f.INTERVAL), ...sel() } };
