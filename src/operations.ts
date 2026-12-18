@@ -51,6 +51,8 @@ export interface Outputs {
   device?(name: string, operation: string, fromDevice: boolean): void;
   /** The function's units changed; report them. */
   unitsChanged(): void;
+  /** Whether a declared constraint excludes the operation, given what every function is running. */
+  excluded?(op: Op): boolean;
   /** Whether a listed inhibition prevents the operation: one ACTIVE, or with `activeOnly` false also UNKNOWN or FAULT. */
   inhibited?(operation: Operation, activeOnly: boolean): boolean;
 }
@@ -158,6 +160,8 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     fn,
     /** The function's units, when its activations are finite. `known` is false while a unit's fate is unknown. */
     units,
+    /** Its outstanding operations, stops included. */
+    outstanding: () => outstanding,
     /** Step 13 and what follows, for a request that passed steps 1 to 12. */
     request(op: Op) {
       return op.stop ? stop(op) : op.profile?.read ? read(op) : operate(op);
@@ -284,8 +288,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     if (removes) {
       if (protectionRemoved(removes, counted())) return out.status(op, { ...SUCCESS, rule: RULES.protective });
       // Refused only when busy or by a currently ACTIVE inhibition; availability and health never refuse it.
-      // A declared constraint names profile actions and properties (ticket 16), so none excludes a generic operation.
-      if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE', rule: RULES.protective });
+      if (outstanding.length || out.excluded?.(op)) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE', rule: RULES.protective });
       if (out.inhibited?.(op.operation, true)) return out.status(op, { stage: 'REJECTED', result: 'INHIBITED', rule: RULES.protective });
       accept(op);
       return device.send(op.operation, op, answerOf(op));
@@ -295,7 +298,7 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
     if (pre === 'already') return out.status(op, op.profile ? { stage: 'REJECTED', result: 'WRONG_STATE' } : { ...SUCCESS, rule: RULES.lifecycle });
     if (pre === 'wrong-state') return out.status(op, { stage: 'REJECTED', result: 'WRONG_STATE' });
     if (fn.availability === 'NOT_PRESENT' || fn.availability === 'UNAVAILABLE') return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' });
-    if (outstanding.length) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' }); // busy
+    if (outstanding.length || out.excluded?.(op)) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' }); // busy, or a declared constraint excludes it
     // The resource policy: an activation needs a unit that is known to be there.
     if (op.operation === 'ACTIVATE' && units && !(units.known && units.remaining > 0)) return out.status(op, { stage: 'REJECTED', result: 'UNAVAILABLE' });
     // shortcut: no health policy refuses an operation.

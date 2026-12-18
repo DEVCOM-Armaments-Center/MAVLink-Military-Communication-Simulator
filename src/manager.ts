@@ -13,7 +13,7 @@ import { type Ending, type Op, functionOperations } from './operations.ts';
 import { ftpServer } from './ftp.ts';
 import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS, prevents } from './inhibitions.ts';
 import { processRequest } from './processing.ts';
-import { profilePath, utf8 } from './profiles.ts';
+import { exclusiveGroups, memberKey, profilePath, utf8 } from './profiles.ts';
 import type { DeviceBehaviour, InventoryChange, PayloadDecl, PayloadManagerDecl } from './project.ts';
 import { type RequestRecord, records as recordStore } from './records.ts';
 import { MANIFEST_SHA256 } from './release.ts';
@@ -56,7 +56,8 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   const payloads: PayloadDecl[] = structuredClone(decl.payloads);
   let revision = 1;
   let catalogue = new Uint8Array();
-  const publish = () => { if (decl.catalogue) catalogue = fileBytes(catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
+  let published: any; // the catalogue as now published
+  const publish = () => { if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
   const general = generalMetadata();
   // Each current function's capability profiles, served as the exact bytes the catalogue's digest covers.
   const profileFiles = () => Object.fromEntries(payloads.flatMap((p) => p.functions.flatMap((f) => f.profiles ?? []))
@@ -355,6 +356,19 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     target.fn.ops.cancel(op, timeUsec, cancel.cancelResponseMsec!);
   };
 
+  /**
+   * Step 13: a declared constraint excludes a profile action while another member action executes on any
+   * function. A stop never reaches this check (GP #stops).
+   */
+  const excluded = (fn: Fn, op: Op) => {
+    const action = (g: Fn, o: Op) => o.profile?.action && !o.stop ? memberKey(`${g.p.payloadId}.${g.f.functionId}.${o.profile.doc.profileId}`, o.profile.action.actionKey) : undefined;
+    const mine = action(fn, op);
+    if (!mine) return false;
+    const running = new Set(functions.flatMap((g) => g.ops.outstanding().map((o) => action(g, o))));
+    const bindings = functions.flatMap(({ p, f }) => (f.profiles ?? []).map((doc) => ({ instanceKey: `${p.payloadId}.${f.functionId}.${doc.profileId}`, doc })));
+    return exclusiveGroups(published?.constraints, bindings).some((g) => g.includes(mine) && g.some((k) => k !== mine && running.has(k)));
+  };
+
   /** Gives the function a fresh set of operations; those of the one before are cut off, whatever their Device still does. */
   const connect = (fn: Fn, state?: State) => {
     const ops = functionOperations(fn.traits, fn.behaviour, io.after, {
@@ -362,6 +376,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       changed: () => fn.ops === ops && changed(fn),
       unitsChanged: () => fn.ops === ops && reportResource(fn, RULES.resourceChange),
       inhibited: (operation, activeOnly) => fn.inhibits.some((r) => prevents(operation, r.prevents, r.state, activeOnly)),
+      excluded: (op) => excluded(fn, op),
       device: (name, operation, fromDevice) => fn.ops === ops
         && io.device(name, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, operation }, RULES.device, fromDevice),
     }, state);

@@ -32,6 +32,7 @@ export const CATALOGUE_RULES = {
     href: `${PM}#catalogue-status-and-the-inventory-lease`,
     reading: 'The simulator’s reading: the simulated Client stands for a ground station that keeps its session values in persistent storage, so its session is never reused after a restart and its replies can confirm the lease. Its verification period and response timeout are 10 s.',
   },
+  constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property its profile declares.', href: `${PM}#capability-profiles` },
   profile: { text: 'A capability profile validates against the supported schema, and the identifiers of the profiles bound to one function do not collide.', href: `${PM}#capability-profiles` },
   removal: { text: 'Where possible the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT, then removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
 } satisfies Record<string, Rule>;
@@ -84,6 +85,9 @@ export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId:
  */
 export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[], revision: number, managerEpoch = 1n, instanceEpoch = (_payloadId: number) => 1n): any {
   const section = m.catalogue?.payloads ?? [];
+  const bound = new Set(current.flatMap((p) => p.functions.flatMap((f) => profileRefs(p.payloadId, f).map((r) => r.instanceKey))));
+  // A constraint naming a binding that is gone is removed with it (PM #runtime-changes).
+  const constraints = (m.catalogue?.constraints ?? []).filter((c: any) => c.members.every((x: any) => bound.has(x.instanceKey)));
   return {
     schemaVersion: 1,
     definitionManifest: { uri: MANIFEST_URI, sha256: MANIFEST_SHA256 },
@@ -101,6 +105,7 @@ export function catalogueDocument(m: PayloadManagerDecl, current: PayloadDecl[],
         }),
       };
     }),
+    ...(constraints.length && { constraints }),
   };
 }
 
@@ -143,6 +148,12 @@ export function catalogueRefusals(m: PayloadManagerDecl): { text: string; rule: 
         seen.add(id);
       }
     }
+  }
+  const declared = new Map(m.payloads.flatMap((p) => p.functions.flatMap((f) => (f.profiles ?? []).map((d) => [`${p.payloadId}.${f.functionId}.${d.profileId}`, d] as const))));
+  for (const c of doc.constraints ?? []) for (const x of c.members) {
+    const d: any = declared.get(x.instanceKey);
+    const keys = d && (x.actionKey ? (d.actions ?? []).map((a: any) => a.actionKey) : (d.properties ?? []).map((q: any) => q.propertyKey));
+    if (!keys?.includes(x.actionKey ?? x.propertyKey)) out.push({ text: `${m.name}: constraint ${c.constraintKey} names ${x.actionKey ?? x.propertyKey} on ${x.instanceKey}, which no bound profile declares.`, rule: CATALOGUE_RULES.constraint });
   }
   const entries = (list: any[], key: string, id: number) => list.filter((e) => e[key] === id).length;
   for (const p of m.payloads) {

@@ -41,6 +41,21 @@ export const profileRefs = (payloadId: number, f: FunctionDecl) =>
     sha256: sha256(new TextEncoder().encode(JSON.stringify(doc))), instanceKey: `${payloadId}.${f.functionId}.${doc.profileId}`,
   }));
 
+/** Names one action of one binding: its instanceKey and actionKey. */
+export const memberKey = (instanceKey: string, actionKey: string) => `${instanceKey}#${actionKey}`;
+
+/**
+ * The groups of actions that may not execute concurrently: the mutually-exclusive-actions constraints of a
+ * catalogue and of each bound profile, whose members are then that binding's own (PM #constraints).
+ * shortcut: requires-state, shared-resource-limit and configuration-owner name their observation in plain
+ * language, so none of them refuses a request here; give them machine-readable conditions to evaluate them.
+ */
+export function exclusiveGroups(catalogue: any[] | undefined, bindings: { instanceKey: string; doc: any }[]): string[][] {
+  const groups = (list: any[] | undefined, instanceKey?: string) => (list ?? []).filter((c) => c.kind === 'mutually-exclusive-actions')
+    .map((c) => c.members.map((m: any) => memberKey(instanceKey ?? m.instanceKey, m.actionKey)));
+  return [...groups(catalogue), ...bindings.flatMap((b) => groups(b.doc.constraints, b.instanceKey))];
+}
+
 export interface ProfileTarget {
   doc: any;
   action?: any;
