@@ -1,7 +1,7 @@
 // Learn: plays a Lesson as steps, one message at a time, with its Bubble on the diagram and its
 // decoded fields in the details. The explanations come from the Lesson steps (lesson.ts).
 import { type Result, run } from './engine.ts';
-import { type Project, type Scenario, situated } from './project.ts';
+import { type Project, type Scenario, forBuild, situated } from './project.ts';
 import { $, el } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
@@ -21,7 +21,8 @@ const STORE = 'payload-connector-sim:learn';
 /** The address of this visit, read before the page clears a link's fragment (files.ts). */
 const ARRIVED = location.hash;
 
-export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[]) {
+/** `tryInBuild` opens a Lesson's Project in Build. */
+export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[], tryInBuild: (lesson: string, project: Project) => void) {
   const box = $('learn-diagram');
   let player: Playback | undefined;
   let draw = (_i: number) => {};
@@ -59,6 +60,9 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       return lessonSteps(part, result).steps.map((step) => ({ ...step, scenario, project, result, name }));
     });
     $('lesson-heading').textContent = `${MAIN.indexOf(lesson) + 1}. ${lesson.title}`;
+    // "Try it in Build" opens the first Scenario of the Lesson: one Project holds one Example.
+    const first = scenarios.find((s) => s.key === lesson.scenario)!;
+    $('try-in-build').onclick = () => tryInBuild(lesson.title, forBuild(examples.get(first.example)!, first));
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
     draw = (i) => {
       const step = steps[i];
@@ -79,6 +83,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     player = playback(steps, (i) => {
       draw(i);
       controls.update();
+      $('try-in-build').hidden = i < steps.length - 1; // the Lesson ends with it
       progress.lesson = lesson.key;
       progress.step = i + 1;
       if (i === steps.length - 1 && !progress.done.includes(lesson.key)) progress.done.push(lesson.key);

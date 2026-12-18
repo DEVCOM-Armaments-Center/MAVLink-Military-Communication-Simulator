@@ -26,6 +26,7 @@ import { playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { showBubble } from './bubble.ts';
 import { row, rowText } from './view.ts';
+import { tour } from './tour.ts';
 
 declare const __COMMIT__: string;
 const { commit, pins, version } = manifest;
@@ -524,6 +525,7 @@ const showTab = tablist([$('tab-learn'), $('tab-build')], (tab) => {
   if (tab.id === 'tab-build') {
     lessons?.pause();
     if (project) steps.show(project); // the blocks size themselves only while on show
+    tour(true);
   } else {
     setPlaying(false);
     lessons?.resume();
@@ -559,7 +561,14 @@ try {
     open(kept && typeof kept === 'object' ? kept : structuredClone(examples.get(FIRST_EXAMPLE) ?? examples.values().next().value!), true);
   }
   steps.loadBlocks();
-  lessons = learn(examples, scenarios);
+  lessons = learn(examples, scenarios, (lesson, p) => {
+    if (!mayReplace('The Project of the Lesson')) return;
+    open(p);
+    notice(`The simulator opened the Project of the Lesson "${lesson}". Push Play to see its run. Then change the blocks.`);
+    $('tab-build').focus(); // the button goes with Learn: keep the keyboard's place
+    showTab($('tab-build'));
+  });
+  $('show-tour').onclick = () => tour();
   if (linked) showTab($('tab-build'));
   else lessons.resume();
 } catch (e) {
