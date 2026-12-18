@@ -6,8 +6,15 @@
     <link rel="icon" href="data:," />
     <title>About the Payload Connector Simulator</title>
     <style>
-      body { font: 16px/1.5 system-ui, sans-serif; max-width: 50rem; margin: 0 auto; padding: 1rem; color: #1a1a1a; }
-      dt { font-weight: 600; margin-top: 0.75rem; }
+      /* The simulator page's tokens (index.html). */
+      :root { --text: #0f172a; --page: #fff; --accent: #1d4ed8; --s3: 12px; --s4: 16px; --mono: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+      body { font: 16px/1.5 system-ui, sans-serif; color: var(--text); background: var(--page); max-width: 50rem; margin: 0 auto; padding: var(--s4); }
+      h1 { font-size: 20px; }
+      h2 { font-size: 16px; }
+      a { color: var(--accent); }
+      :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      code { font: var(--mono); }
+      dt { font-weight: 600; margin-top: var(--s3); }
       dd { margin-left: 0; }
     </style>
   </head>

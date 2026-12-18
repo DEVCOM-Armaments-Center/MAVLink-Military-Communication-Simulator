@@ -22,11 +22,11 @@ export function router(decl: RouterDecl) {
       const others = links.filter((l) => l !== link);
       const id = frame[7] | (frame[8] << 8) | (frame[9] << 16);
       if (decl.behaviour === 'broadcast-undecodable' && !UPSTREAM.has(id)) return { to: others, rule: RULES.routerBroadcast };
-      if (decl.behaviour === 'drop-undecodable' && !UPSTREAM.has(id)) return { to: [], rule: RULES.routerDrop, lost: 'the Router cannot decode it' };
+      if (decl.behaviour === 'drop-undecodable' && !UPSTREAM.has(id)) return { to: [], rule: RULES.routerDrop, lost: 'Router cannot decode it' };
       const { target_system: system = 0, target_component: component = 0 } = parse(frame);
       if (!system) return { to: others, rule: RULES.routing };
       const to = others.filter((l) => [...routes].some(([key, at]) => at === l && (key === `${system}/${component}` || (!component && key.startsWith(`${system}/`)))));
-      return to.length ? { to, rule: RULES.routing } : { to, rule: RULES.routing, lost: `the Router has no route to ${system}/${component}` };
+      return to.length ? { to, rule: RULES.routing } : { to, rule: RULES.routing, lost: `Router has no route to ${system}/${component}` };
     },
   };
 }
