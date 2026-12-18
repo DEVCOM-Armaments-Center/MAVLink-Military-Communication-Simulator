@@ -75,7 +75,7 @@
         "reason": "A PROFILE request with a property_id and no input is a property read. A report-only function accepts it. A read is never refused for control, and the value comes back in output." } },
     { "name": "Device interface: read Endpoint", "from": "manager",
       "what": "The Payload Manager asks the Fiber port for its endpoint.",
-      "why": "The read of step 28 passed the checks. A read changes nothing on the device." },
+      "why": "The read of step 25 passed the checks. A read changes nothing on the device." },
     { "name": "Device interface: Endpoint {\"ip\":\"10.0.0.5\",\"port\":5600}", "from": "manager-device",
       "what": "The Fiber port gives its endpoint: IP address 10.0.0.5, UDP port 5600.",
       "why": "This is the value of the property on the device. The Payload Manager puts it in the status." },

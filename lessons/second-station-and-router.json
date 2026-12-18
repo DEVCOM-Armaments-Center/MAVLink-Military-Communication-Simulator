@@ -164,7 +164,7 @@
       "lookAt": ["activation_state"] },
     { "name": "Device interface: activate succeeds", "from": "manager-device",
       "what": "The Flashlight tells the Payload Manager that the light is on.",
-      "why": "The activate of step 86 is complete. The Payload Manager reports the new state and the result." },
+      "why": "The activate of step 58 is complete. The Payload Manager reports the new state and the result." },
     { "name": "PAYLOAD_STATE", "from": "manager", "nth": 4,
       "what": "PAYLOAD_STATE of the Light: ACTIVE, changed by a request from 254.",
       "lookAt": ["activation_state", "change_source", "change_requester_system_id"] },

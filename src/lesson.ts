@@ -18,13 +18,13 @@ export interface Lesson extends LessonPart { title: string; description?: string
 export const lessonParts = (lesson: Lesson): LessonPart[] => [lesson, ...(lesson.then ?? [])];
 
 export interface Step {
-  /** Log indices: one message, or every frame of a MAVLink FTP transfer. */
+  /** Log indices: one message, every frame of a MAVLink FTP transfer, or unwritten renewals and forwards in a row. */
   entries: number[];
   what?: string;
   /** The written Why, else the rule text; none on a brief step. */
   why?: string;
   lookAt: string[];
-  /** A renewal or a MAVLink FTP transfer: one line, a short hold. */
+  /** A renewal, a forward or a MAVLink FTP transfer: one line, a short hold. */
   brief: boolean;
   holdMs: number;
   /** Simulated time since the previous step. */
@@ -57,15 +57,33 @@ export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
   }
   const steps: Step[] = [];
   let lastMs = 0;
+  let lastWritten = -1;
+  let grouping = false; // the last step holds unwritten renewals or forwards, and a next one joins it
   log.forEach((e, i) => {
     if (e.transfer !== undefined && log.findIndex((x) => x.transfer === e.transfer) !== i) return; // a transfer is one step, at its first frame
     const entries = e.transfer === undefined ? [i] : log.flatMap((x, j) => (x.transfer === e.transfer ? [j] : []));
     const text = entries.map((j) => written.get(j)).find(Boolean);
     // A renewal: an earlier message had this name, sender and receiver, and the author gave this one no Why.
     const renewal = !text?.why && log.slice(0, i).some((x) => x.name === e.name && x.from === e.from && x.to[0] === e.to[0]);
-    const brief = e.transfer !== undefined || renewal;
+    // A forward: the Router sends on, unchanged, a frame that it received.
+    const frame = String(e.frame);
+    const forward = !text && log.slice(0, i).some((x) => x.to.includes(e.from) && String(x.frame) === frame);
+    const brief = e.transfer !== undefined || renewal || forward;
+    if (brief && !text && e.transfer === undefined) {
+      // Unwritten renewals and forwards in a row pass as one step, so that a long run stays short.
+      if (grouping) {
+        const g = steps.at(-1)!;
+        g.entries.push(i);
+        const names = [...new Set(g.entries.map((j) => log[j].name))];
+        g.what = `${g.entries.length} messages of types shown before: ${names.join(', ')}.`;
+        lastMs = e.receivedMs;
+        return;
+      }
+      grouping = true;
+    } else grouping = false;
     const what = brief ? text?.what ?? firstSentence(e.rule.text) : text?.what;
     const why = brief ? undefined : text?.why ?? e.rule.text;
+    if (text) lastWritten = steps.length;
     steps.push({
       entries, what, why, brief, lookAt: text?.lookAt ?? [], quiz: text?.quiz,
       holdMs: brief ? BRIEF_HOLD_MS : Math.max(MIN_HOLD_MS, (words(what) + words(why)) * MS_PER_WORD),
@@ -73,5 +91,7 @@ export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
     });
     lastMs = log[entries.at(-1)!].receivedMs;
   });
+  // A Lesson ends at its last written message; what follows only repeats.
+  if (lastWritten >= 0) steps.length = lastWritten + 1;
   return { steps, problems };
 }
