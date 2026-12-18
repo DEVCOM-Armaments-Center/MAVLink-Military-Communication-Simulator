@@ -3,6 +3,8 @@ export const $ = (id: string) => document.getElementById(id)!;
 
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}, ...children: (string | Node)[]): HTMLElementTagNameMap[K] => {
   const e = Object.assign(document.createElement(tag), props);
+  // A link to another site, such as the specification, opens in a new tab: the simulator keeps its place.
+  if (e instanceof HTMLAnchorElement && e.href && e.origin !== location.origin) Object.assign(e, { target: '_blank', rel: 'noopener' });
   e.append(...children);
   return e;
 };

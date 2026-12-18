@@ -1,6 +1,7 @@
 // The About page's generated parts: who implements what, the simulator's readings, and the Router
 // presets with their pinned sources. Each comes from the data the simulator runs on, so it cannot drift.
 import presets from '../presets.json';
+import { $, el } from './dom.ts';
 import { DRIFT_PPM, ESTIMATE_LIFETIME_MS, PROBE_MS, REPORT_UNCERTAINTY_USEC, TOLERANCE_MS } from './clock.ts';
 import { CURRENT_SEQUENCE_MS } from './events.ts';
 import { EVENT_RULES } from './events.ts';
@@ -10,12 +11,6 @@ import type { Presets } from './project.ts';
 import { BITS_PER_BYTE, BOUNDED_MS, BUDGET_SHARE, DEFAULT_BPS, LEASE_PERIOD_MS, RENEW_MS, REPLY_WINDOW_MS, RETRY_MS, ROUND_TRIP_MS, SILENCE_MS, TIMEOUT_MS, VALID_FOR_MS, VALID_MS } from './numbers.ts';
 import { CATALOGUE_RULES, FTP_RULES, type Rule, RULES, STREAM_RULES, VALIDATION_RULES } from './rules.ts';
 
-const el = (tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]) => {
-  const e = Object.assign(document.createElement(tag), props);
-  e.append(...children);
-  return e;
-};
-const $ = (id: string) => document.getElementById(id)!;
 
 const PARTIES: [Party, string][] = [['Client', 'Client'], ['Router', 'Router and autopilot'], ['Payload Manager', 'Payload Manager']];
 const topics = [...new Set(OBLIGATIONS.map((o) => o.topic))] as Topic[];

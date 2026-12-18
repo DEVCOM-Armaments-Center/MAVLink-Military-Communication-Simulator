@@ -57,7 +57,7 @@
     <h1>About the Payload Connector Simulator</h1>
     <p>
       The simulator shows the MAVLink-M
-      <a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html">generic payload service</a>
+      <a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html" target="_blank" rel="noopener">generic payload service</a>
       between Clients and Payload Managers across a drone-payload Connector. Each message is a real MAVLink 2 frame.
       The simulator makes each frame with the library that is generated from the dialect. The specification is the
       reference. The simulator shows the specification. The simulator does not do a conformance test of a real
@@ -77,7 +77,7 @@
         A router that forwards the frames that it cannot decode sends all <code>PAYLOAD_*</code> messages on all other
         links. Each Payload Manager ignores a request that has a different addressee. Each Client discards a status that
         names a different requester. Thus the service operates correctly
-        (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#several-payload-managers-and-several-payloads">Several Payload Managers and Several Payloads</a>).
+        (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#several-payload-managers-and-several-payloads" target="_blank" rel="noopener">Several Payload Managers and Several Payloads</a>).
       </li>
       <li>
         A router that drops the frames that it cannot decode still forwards <code>HEARTBEAT</code>,
@@ -94,7 +94,7 @@
       router that cannot decode it forwards it on all links or drops it, as with all dialect messages. If the router drops
       it, the Payload Manager never applies operator control. <code>MAV_CMD_REQUEST_OPERATOR_CONTROL</code> is in
       <code>COMMAND_LONG</code>. Both types of router forward it
-      (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control">Operator Control</a>).
+      (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control" target="_blank" rel="noopener">Operator Control</a>).
       In the simulator, a Router that decodes the dialect also decodes the <code>development.xml</code> revision that
       this release uses.
     </p>
