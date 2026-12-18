@@ -9,10 +9,10 @@ Use it to see how the protocol works and what each side must implement. It is no
 The site opens on **Learn**, which plays Lesson 1. Each message stops for a short time, and a Bubble on its arrow tells what the message is and why it is sent. **Build** is the simulator with the blocks:
 
 1. Open **Build** and select an Example.
-2. Push **Play**, or step one message at a time.
+2. Push **Play**, or push **Next** for one message at a time. As in Learn, a Bubble on each arrow tells what the message is, from its rule.
 3. Select a message to see its fields, its bytes and its rule.
 4. Change the Project with the blocks, in four steps: Payload Manager, Payloads, Clients, Run.
-5. Add Connector Faults during a run to see recovery.
+5. Use the top bar to add Connector Faults during a run, set the Router, link speed and landed state, and share or export the Project. The **Requirements** tab beside the diagram lists what each side must implement.
 
 The **About** page gives the compatibility statement, the firmware presets and what is out of scope. [GLOSSARY.md](GLOSSARY.md) defines the terms.
 

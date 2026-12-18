@@ -149,7 +149,7 @@ export const BLOCKS = [
     previousStatement: 'unit', nextStatement: 'unit',
   },
   {
-    type: 'scenario', colour: SCENARIO, tooltip: 'A Scenario in the Project. To run it, select it in Run.',
+    type: 'scenario', colour: SCENARIO, tooltip: 'A Scenario in the Project. To run it, select it in Scenario, in the top bar.',
     message0: 'Scenario %1 runs for %2 s', args0: [{ type: 'field_input', name: 'NAME', text: 'My Scenario' }, { ...seconds('SECONDS'), value: 30, max: DEFS.scenario.properties.untilMs.maximum / 1000 }],
     message1: 'operators %1', args1: [{ type: 'input_statement', name: 'OPERATORS', check: 'operator' }],
     message2: 'Connector %1', args2: [{ type: 'input_statement', name: 'CONNECTOR', check: 'fault' }],
