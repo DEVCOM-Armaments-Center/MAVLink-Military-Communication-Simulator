@@ -606,6 +606,7 @@
         "actions": { "type": "array", "items": { "$ref": "#/$defs/clientAction" } },
         "deviceBehaviours": { "type": "array", "description": "For this Scenario only; one for a function replaces the Project's for it.", "items": { "$ref": "#/$defs/deviceBehaviour" } },
         "router": { "$ref": "#/$defs/router", "description": "For this Scenario only: the Router, in place of the Project's." },
+        "operatorControl": { "$ref": "#/$defs/operatorControl", "description": "For this Scenario only: the operator control the system manager publishes, in place of the Project's." },
         "linkSpeeds": {
           "type": "array",
           "description": "The Connector's link speed changes at virtual times.",

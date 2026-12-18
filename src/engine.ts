@@ -96,7 +96,8 @@ export const landedStateAt = (project: Project, scenario: Scenario, nowMs: numbe
 export const routerOf = (project: Project, scenario: Scenario) => scenario.router ?? project.router;
 
 export function run(declared: Project, scenario: Scenario): Result {
-  const project = withCatalogues(declared); // a feature that needs a catalogue adds one (catalogue.ts)
+  // A feature that needs a catalogue adds one (catalogue.ts); the Scenario's operator control replaces the Project's.
+  const project = withCatalogues(scenario.operatorControl ? { ...declared, operatorControl: scenario.operatorControl } : declared);
   const catalogues = Object.fromEntries(project.payloadManagers.filter((m) => m.catalogue).map((m) => {
     const bytes = fileBytes(catalogueDocument(m, m.payloads, 1));
     return [m.id, { json: new TextDecoder().decode(bytes), bytes: bytes.length, reasons: catalogueReasons(m) }];

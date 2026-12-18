@@ -180,6 +180,8 @@ export interface Scenario {
   actions?: ClientAction[];
   /** The Router for this Scenario, in place of the Project's. */
   router?: RouterDecl;
+  /** The operator control for this Scenario, in place of the Project's. */
+  operatorControl?: OperatorControlDecl;
   /** Device Behaviours for this Scenario; one for a function replaces the Project's for it. */
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
