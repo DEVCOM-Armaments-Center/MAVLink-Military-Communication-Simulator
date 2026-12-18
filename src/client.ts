@@ -91,7 +91,7 @@ export interface FunctionBelief {
 }
 
 /** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
-const LEASE_PERIOD_MS = 10000;
+export const LEASE_PERIOD_MS = 10000;
 // What a Client reads with its own definitions when it does not support the Payload Manager's definition manifest:
 // these never change between releases (PM #versions).
 const FROZEN_FLAGS = ['DISARM', 'DEACTIVATE', 'PROTECTIVE'].map((flag) => `PAYLOAD_CAPABILITY_FLAGS_${flag}`);
@@ -104,18 +104,18 @@ function frozen(v: ReturnType<typeof view>) {
 const traits = (f: FunctionBelief) => traitsOf(f.capabilityFlags === '0' ? [] : f.capabilityFlags.split(' | '), f.activationPattern ?? 'UNKNOWN');
 
 /** How long a request stays valid, from its stamp. */
-const VALID_FOR_MS = 5000;
+export const VALID_FOR_MS = 5000;
 const FINAL = ['COMPLETED', 'FAILED', 'CANCELLED'];
 // The docs leave these to the application (GP #lost-replies-and-one-way-links).
 /** Silence after which a Client resends a request that has no final status, identical and under the same key. */
-const RETRY_MS = 2500;
+export const RETRY_MS = 2500;
 /** When a request with no final status ends, with its outcome unknown. */
-const TIMEOUT_MS = 2 * VALID_FOR_MS;
+export const TIMEOUT_MS = 2 * VALID_FOR_MS;
 /** The round-trip allowance, and the bounded time that caps the probe backoff (GP #instance-changes gives 60 s as an example). */
-const ROUND_TRIP_MS = 1000;
-const BOUNDED_MS = 60000;
+export const ROUND_TRIP_MS = 1000;
+export const BOUNDED_MS = 60000;
 /** Silence after which the Client tells its operator that nothing comes back. The simulator's reading: three missed HEARTBEATs; GP sets no threshold. */
-const SILENCE_MS = 3000;
+export const SILENCE_MS = 3000;
 const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
 /** The stage and result pairs PAYLOAD_OPERATION_STAGE allows; a cancel's answer may also carry a refusal with a non-final stage. */
 const PAIRS: Record<string, string[]> = {

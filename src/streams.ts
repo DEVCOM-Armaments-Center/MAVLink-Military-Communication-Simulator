@@ -22,8 +22,8 @@ export const STREAM_RULES = {
   suspended: { text: 'When capacity falls the Payload Manager keeps its reserve and suspends whole rules, broader wildcards first and the most recently installed among equals, and resumes one only when its whole reservation fits, each with a STATUSTEXT.', href: `${GP}#querying-and-streaming-reports`, reading: BUDGET_READING },
 } satisfies Record<string, Rule>;
 
-const BUDGET_SHARE = 0.5;
-const REPLY_WINDOW_MS = 2000;
+export const BUDGET_SHARE = 0.5;
+export const REPLY_WINDOW_MS = 2000;
 const MAX_SELECTOR = 65534;
 const MAX_CORRELATION = 16777215;
 /** MAVLink 2 header and checksum; the simulator's links are unsigned. */

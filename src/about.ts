@@ -2,6 +2,7 @@
 // presets with their pinned sources. Each comes from the data the simulator runs on, so it cannot drift.
 import presets from '../presets.json';
 import { CATALOGUE_RULES } from './catalogue.ts';
+import { BOUNDED_MS, LEASE_PERIOD_MS, RETRY_MS, ROUND_TRIP_MS, SILENCE_MS, TIMEOUT_MS, VALID_FOR_MS } from './client.ts';
 import { DRIFT_PPM, ESTIMATE_LIFETIME_MS, PROBE_MS, REPORT_UNCERTAINTY_USEC, TOLERANCE_MS } from './clock.ts';
 import { BITS_PER_BYTE, DEFAULT_BPS } from './engine.ts';
 import { CURRENT_SEQUENCE_MS } from './events.ts';
@@ -12,7 +13,7 @@ import { INHIBIT_RENEW_MS, INHIBIT_RULES, INHIBIT_VALID_MS, MEASUREMENT_VALID_MS
 import { OBLIGATIONS, type Party, type Topic } from './obligations.ts';
 import type { Presets } from './project.ts';
 import { type Rule, RULES } from './rules.ts';
-import { STREAM_RULES } from './streams.ts';
+import { BUDGET_SHARE, REPLY_WINDOW_MS, STREAM_RULES } from './streams.ts';
 import { VALIDATION_RULES } from './validation.ts';
 
 const el = (tag: string, props: Record<string, unknown> = {}, ...children: (Node | string)[]) => {
@@ -61,8 +62,14 @@ const NUMBERS: [string, string][] = [
   ['Renewals after a function leaves a kept-current state', `${3 * VALID_MS} ms (three validity periods)`],
   ['PAYLOAD_INHIBIT validity and renewal', `${INHIBIT_VALID_MS} ms, renewed every ${INHIBIT_RENEW_MS} ms`],
   ['PAYLOAD_MEASUREMENT validity', `${MEASUREMENT_VALID_MS} ms`],
-  ['Reply window for a query', `${REPLY_WAIT_MS} ms`],
-  ['Periodic budget and reserve', 'half the link each'],
+  ['Reply window for a query, at the Payload Manager and the Client', `${REPLY_WINDOW_MS} ms, ${REPLY_WAIT_MS} ms`],
+  ['Periodic budget for stream rules', `${BUDGET_SHARE * 100}% of the link; the reserve has the rest`],
+  ['valid_for_msec on a Client’s request', `${VALID_FOR_MS} ms`],
+  ['Client resends a request with no final status after', `${RETRY_MS} ms of silence`],
+  ['Client treats the outcome as unknown after', `${TIMEOUT_MS} ms`],
+  ['Round-trip allowance, and the bounded time for epoch probes', `${ROUND_TRIP_MS} ms, ${BOUNDED_MS} ms`],
+  ['Client tells its operator nothing comes back after', `${SILENCE_MS} ms (three missed HEARTBEATs)`],
+  ['Inventory lease verification period', `${LEASE_PERIOD_MS} ms`],
   ['Link speed when the Project sets none', `${DEFAULT_BPS} bit/s, ${BITS_PER_BYTE} bits a byte`],
   ['Clock error a Payload Manager tolerates', `${TOLERANCE_MS} ms`],
   ['time_uncertainty_usec on reports', `${REPORT_UNCERTAINTY_USEC} µs`],
