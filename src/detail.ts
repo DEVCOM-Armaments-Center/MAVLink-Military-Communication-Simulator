@@ -27,9 +27,11 @@ export const part = (title: string, ...body: Node[]) => {
   return d;
 };
 
+/** An enum name may break after each underscore, and nowhere else inside a word: PAYLOAD_OPERATION_ / STAGE_COMPLETED. */
+const breakable = (v: string) => v.split(/(?<=_)/).flatMap((part, i) => (i ? [el('wbr'), part] : [part]));
 const fieldTable = (head: [string, string], rows: [string, string][], look: string[] = []) => el('table', { className: 'fields' },
   el('tr', {}, el('th', { textContent: head[0] }), el('th', { textContent: head[1] })),
-  ...rows.map(([k, v]) => el('tr', { className: look.includes(k) ? 'look' : '' }, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', { textContent: v })))));
+  ...rows.map(([k, v]) => el('tr', { className: look.includes(k) ? 'look' : '' }, el('td', {}, el('code', { textContent: k })), el('td', {}, el('code', {}, ...breakable(v))))));
 
 export interface MessageContext {
   project: Project;

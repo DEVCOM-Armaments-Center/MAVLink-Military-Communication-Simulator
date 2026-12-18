@@ -18,6 +18,8 @@
     "vite": "8.4.4"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
     "blockly": "13.5.1"
   }
 }

@@ -6,6 +6,10 @@
     <link rel="icon" href="data:," />
     <title>About the Payload Connector Simulator</title>
     <link rel="stylesheet" href="./src/tokens.css" />
+    <script>
+      // The theme the visitor chose (main.ts), before the first paint; none follows the system.
+      try { const t = localStorage.getItem('payload-connector-sim:theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+    </script>
     <style>
       /* Prose at a readable measure; tables may use the full width. */
       body { max-width: 72rem; }

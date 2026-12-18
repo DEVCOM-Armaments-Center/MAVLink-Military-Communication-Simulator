@@ -49,9 +49,10 @@ const width = (font: string) => (t: string) => {
   canvas.font = font;
   return canvas.measureText(t).width;
 };
-const plain = width('13px system-ui, sans-serif');
-const strong = width('600 12px system-ui, sans-serif');
-const small = width('11px system-ui, sans-serif');
+const SANS = "'IBM Plex Sans', system-ui, sans-serif"; // as --sans in tokens.css
+const plain = width(`13px ${SANS}`);
+const strong = width(`600 12px ${SANS}`);
+const small = width(`11px ${SANS}`);
 
 export interface DiagramInput {
   shown: LogEntry[];

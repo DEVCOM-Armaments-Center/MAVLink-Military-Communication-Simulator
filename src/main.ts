@@ -531,7 +531,19 @@ tablist([$('tab-diagram'), $('tab-requirements')], () => {});
 /** A link to a Project or an Example opens Build; any other visit opens Learn. */
 const linked = /(^#|&)(url|example|project)=/.test(location.hash);
 
+// Theme: System follows the computer's setting; the inline script in index.html applies a kept choice before the first paint.
+const THEME = 'payload-connector-sim:theme';
+const themeSelect = $('theme') as HTMLSelectElement;
+themeSelect.value = store.get(THEME) ?? '';
+themeSelect.onchange = () => {
+  if (themeSelect.value) document.documentElement.dataset.theme = themeSelect.value;
+  else delete document.documentElement.dataset.theme;
+  store.set(THEME, themeSelect.value);
+};
+
 try {
+  // The diagram measures its labels in the site's font: wait for it, but never longer than a second.
+  await Promise.race([Promise.all(['13px', '600 12px', '11px'].map((f) => document.fonts.load(`${f} "IBM Plex Sans"`))), new Promise((r) => setTimeout(r, 1000))]);
   await mavlinkReady();
   exampleSelect.onchange = () => {
     const chosen = examples.get(exampleSelect.value);
