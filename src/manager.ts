@@ -59,7 +59,9 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   let revision = 1;
   let catalogue = new Uint8Array();
   let published: any; // the catalogue as now published
-  const publish = () => { if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!)); };
+  const publish = () => {
+    if (decl.catalogue) catalogue = fileBytes(published = catalogueDocument(decl, payloads, revision, managerEpoch, (id) => epochs.get(id)!, descriptorOf));
+  };
   // A manager whose declared functions bind profile events lists, serves and sends them (events.ts).
   // shortcut: an attached payload's events are served and sent, but only a manager that declared some at startup lists the file.
   const hasEvents = boundEvents(decl.payloads).length > 0;
@@ -136,7 +138,9 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   /** Whether the payload is known replaced since `epoch` (GP #stops, step 8 for a generic stop). */
   const replacedSince = (payloadId: number, epoch: bigint) =>
     epoch !== 0n && epoch !== epochs.get(payloadId) && (retired.has(`${payloadId}/${epoch}`) || (restarted && !decl.sameEquipmentAcrossRestarts));
-  const descriptorRevision = 1;
+  /** Each function's descriptor_revision, by `payload/function`; 1 until a redescription raises it. */
+  const descriptors = new Map<string, number>();
+  const descriptorOf = (payloadId: number, functionId: number) => descriptors.get(`${payloadId}/${functionId}`) ?? 1;
   const records = recordStore(clk);
   publish();
 
@@ -231,7 +235,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
 
   const payloadInfo = ({ p, f }: Fn, rule: Rule) =>
     io.send('PAYLOAD_INFO', {
-      ...clock(), instance_epoch: epochs.get(p.payloadId)!, descriptor_revision: descriptorRevision,
+      ...clock(), instance_epoch: epochs.get(p.payloadId)!, descriptor_revision: descriptorOf(p.payloadId, f.functionId),
       capability_flags: f.capabilityFlags.reduce((bits, flag) => bits | enumValue(flag), 0),
       payload_id: p.payloadId, function_id: f.functionId, function_type: enumValue(f.type), ...ids,
       payload_category: enumValue(p.category), activation_pattern: enumValue(f.activationPattern),
@@ -387,7 +391,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       systemId: decl.systemId, componentId: decl.componentId, nowMs: io.now, records,
       clock: clk, control: control(), authorised: decl.authorisedSystems,
       lookup: () => fn && {
-        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision, profiles: fn.f.profiles ?? [],
+        traits: fn.traits, instanceEpoch: epochs.get(fn.p.payloadId)!, descriptorRevision: descriptorOf(fn.p.payloadId, fn.f.functionId), profiles: fn.f.profiles ?? [],
         replacedSince: (epoch) => replacedSince(fn.p.payloadId, epoch),
       },
     });
@@ -604,6 +608,18 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     },
     linkChanged: () => queries.capacityChanged(),
     change(c: InventoryChange) {
+      if ('redescribe' in c) {
+        const fn = find(c.redescribe.payloadId, c.redescribe.functionId);
+        if (!fn) return;
+        const key = `${fn.p.payloadId}/${fn.f.functionId}`;
+        descriptors.set(key, descriptorOf(fn.p.payloadId, fn.f.functionId) + 1);
+        if (c.redescribe.label) fn.f.label = c.redescribe.label;
+        // An accepted request runs on to its real outcome; a new one must name the new descriptor.
+        revision++;
+        publish();
+        if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change);
+        return payloadInfo(fn, RULES.redescribed);
+      }
       if ('attach' in c) {
         const attached = structuredClone(c.attach);
         payloads.push(attached);

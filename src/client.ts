@@ -838,6 +838,8 @@ export function client(decl: ClientDecl): Party {
           if (refusal) return;
         }
         Object.assign(r, { stage: s.stage, result: s.result });
+        // The simulator's reading: a PROFILE_MISMATCH means the description it holds is old, so it reads PAYLOAD_INFO again.
+        if (s.result === 'PROFILE_MISMATCH') request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_INFO, [m.payload_id, m.function_id]);
         if (s.output_len) r.output = f.output as string;
         if (s.result === 'PREEMPTED' && known.manifest === 'supported') {
           r.preempting = s.preempting_system_id ? `${s.preempting_system_id}/${s.preempting_component_id} by ${s.preempting_change_source}` : `${s.preempting_change_source}`;

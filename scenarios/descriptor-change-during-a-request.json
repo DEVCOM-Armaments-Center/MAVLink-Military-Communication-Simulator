@@ -1,0 +1,30 @@
+{
+  "name": "Descriptor Change During a Request",
+  "description": "The specification's Descriptor Change During a Request. The gripper moves to a new descriptor while a grip is executing. The accepted grip runs to its real outcome. The new PAYLOAD_INFO is lost here, so the Client's next grip still names descriptor 1 and is rejected PROFILE_MISMATCH. The simulator's reading: the Client then reads PAYLOAD_INFO again, and the operator's next grip names descriptor 2 and completes. The simulator's descriptor revisions are 1 and 2 where the diagram shows 4 and 5.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#descriptor-change-during-a-request",
+  "example": "gripper",
+  "untilMs": 14000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 9000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } },
+    { "atMs": 11000, "client": "gcs", "payloadId": 30, "functionId": 1, "profile": { "action": 1, "input": { "grip_force_n": 80 } } }
+  ],
+  "inventoryChanges": [
+    { "atMs": 5600, "manager": "manager", "redescribe": { "payloadId": 30, "functionId": 1 } }
+  ],
+  "faults": [
+    { "atMs": 5590, "fault": "drop", "direction": "downlink", "message": "PAYLOAD_INFO" }
+  ],
+  "checkpoints": [
+    { "label": "The Client requests the grip under descriptor 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 3, "operation": "PAYLOAD_OPERATION_PROFILE", "descriptor_revision": 1, "action_id": 1 } } },
+    { "label": "The grip is EXECUTING", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "The function moves to descriptor 2: its PAYLOAD_INFO(descriptor_revision=2) is lost", "message": { "name": "PAYLOAD_INFO", "from": "manager", "lost": true, "fields": { "descriptor_revision": 2 } } },
+    { "label": "The accepted grip runs to its real outcome: COMPLETED, SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 3, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } },
+    { "label": "The next grip still names descriptor 1", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 5, "descriptor_revision": 1 } } },
+    { "label": "Step 10: REJECTED with PROFILE_MISMATCH, before any side effect", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 5, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_PROFILE_MISMATCH" } } },
+    { "label": "The Client reads PAYLOAD_INFO again: descriptor 2", "message": { "name": "PAYLOAD_INFO", "from": "manager", "fields": { "function_id": 1, "descriptor_revision": 2 } } },
+    { "label": "The Client holds descriptor 2", "belief": { "client": "gcs", "expect": { "1/25": { "functions": { "30/1": { "descriptorRevision": 2 } } } } } },
+    { "label": "The operator's next grip names descriptor 2", "message": { "name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": { "request_id": 7, "descriptor_revision": 2 } } },
+    { "label": "It completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "request_id": 7, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}

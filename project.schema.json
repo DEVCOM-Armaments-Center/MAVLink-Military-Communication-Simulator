@@ -617,9 +617,9 @@
         },
         "inventoryChanges": {
           "type": "array",
-          "description": "A payload attached to a Payload Manager, or a function removed from it (every function of the payload when functionId is absent), at virtual times.",
+          "description": "A payload attached to a Payload Manager, a function removed from it (every function of the payload when functionId is absent), or a function moved to a new descriptor, at virtual times.",
           "items": {
-            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }], "additionalProperties": false,
+            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }, { "required": ["redescribe"] }], "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0 },
               "manager": { "$ref": "#/$defs/id" },
@@ -627,6 +627,11 @@
               "remove": {
                 "type": "object", "required": ["payloadId"], "additionalProperties": false,
                 "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" } }
+              },
+              "redescribe": {
+                "type": "object", "required": ["payloadId", "functionId"], "additionalProperties": false,
+                "description": "The function moves to a new descriptor: its descriptor_revision rises, with a new label when one is given.",
+                "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" }, "label": { "type": "string", "minLength": 1 } }
               }
             }
           }

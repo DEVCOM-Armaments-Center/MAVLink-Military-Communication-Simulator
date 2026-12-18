@@ -195,8 +195,13 @@ export interface Scenario {
   faults?: ConnectorFault[];
 }
 
-/** A payload attached to a Payload Manager, or a function (all of a payload's when functionId is absent) removed. */
-export type InventoryChange = { atMs: number; manager: string } & ({ attach: PayloadDecl } | { remove: { payloadId: number; functionId?: number } });
+/** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
+export type InventoryChange = { atMs: number; manager: string } & (
+  | { attach: PayloadDecl }
+  | { remove: { payloadId: number; functionId?: number } }
+  /** The function moves to a new descriptor (a new descriptor_revision), with a new label when one is given. */
+  | { redescribe: { payloadId: number; functionId: number; label?: string } }
+);
 /**
  * A Connector Fault, or an event of the payload side: a Payload Manager restart, a payload replaced behind it (hot-swap),
  * or the payload pulled off the Connector with its Payload Manager (demate) and put back (mate).
