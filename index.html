@@ -60,6 +60,9 @@
       /* Earlier arrows stay visible but step back; the current one is highlighted. */
       .diagram:has(.row.selected) .row:not(.selected) { opacity: 0.55; }
       .bubble { position: absolute; z-index: 2; width: min(26rem, calc(100% - 2 * var(--s2))); padding: var(--s3); background: var(--page); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--small); line-height: 1.5; }
+      /* Scrolled into view with a gap under it, not flush with the edge of the pane: ::after makes room to scroll. */
+      .bubble { scroll-margin-bottom: var(--s2); }
+      .bubble::after { content: ''; position: absolute; top: 100%; left: 0; width: 1px; height: var(--s2); }
       .bubble::before { content: ''; position: absolute; top: -7px; left: var(--tip, 24px); width: 12px; height: 12px; background: var(--page); border-left: 1px solid var(--accent); border-top: 1px solid var(--accent); transform: rotate(45deg); }
       .bubble-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s2); }
       .bubble-head strong { overflow-wrap: anywhere; }
@@ -70,7 +73,7 @@
       @media (prefers-reduced-motion: no-preference) { .bubble { animation: bubble-in 150ms ease-out; } }
       @keyframes bubble-in { from { opacity: 0; } }
       /* Quiz mode: the question waits below the last arrow, where the next message will be. */
-      .quiz-mode { margin-top: var(--s2); }
+      .lesson-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
       .quiz-mode .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; }
       .quiz { margin: var(--s3) var(--s2); max-width: 40rem; padding: var(--s4); border: 1px solid var(--accent); border-radius: var(--radius); background: var(--page); font-size: var(--small); }
       .quiz fieldset { border: 0; margin: 0; padding: 0; }
@@ -126,7 +129,7 @@
       .watch .tabs { margin-right: auto; }
       #diagram-panel { flex: 3 1 0; min-height: 12rem; }
       #requirements-panel { flex: 3 1 0; min-height: 12rem; overflow: auto; }
-      #detail-pane { flex: 2 1 0; min-height: 8rem; overflow: auto; }
+      #detail-pane { flex: 1 1 0; min-height: 6rem; overflow: auto; } /* the Bubble explains; the details are one click away */
       #beliefs-pane[open] { flex: 2 1 0; max-height: none; }
       #beliefs-pane { flex: 0 0 auto; overflow: auto; }
       #beliefs-pane > summary { cursor: pointer; }

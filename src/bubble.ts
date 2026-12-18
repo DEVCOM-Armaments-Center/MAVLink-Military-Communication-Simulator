@@ -35,4 +35,5 @@ export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'l
   b.style.top = `${row.getBoundingClientRect().bottom - frame.top + box.scrollTop + 6}px`;
   b.style.setProperty('--tip', `${Math.max(12, Math.min(b.offsetWidth - 24, at.left + at.width / 2 - frame.left - left - 6))}px`);
   b.scrollIntoView({ block: 'nearest' });
+  row.scrollIntoView({ block: 'nearest' }); // a Bubble taller than the pane never hides its arrow under the lane names
 }

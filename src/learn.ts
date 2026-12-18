@@ -26,7 +26,7 @@ const STORE = 'payload-connector-sim:learn';
 const ARRIVED = location.hash;
 
 /** `tryInBuild` opens a Lesson's Project in Build. */
-export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[], tryInBuild: (lesson: string, project: Project) => void) {
+export function learn(examples: Map<string, Project>, scenarios: (Scenario & { example: string; key: string })[], tryInBuild: (project: Project) => void) {
   const box = $('learn-diagram');
   let player: Playback | undefined;
   let draw = (_i: number, _ask?: HTMLElement) => {};
@@ -49,7 +49,8 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     if (!quiz.checked && player?.held) { draw(player.index); player.held = false; controls.update(); }
   } });
   showScore();
-  $('lesson-heading').after(controls.node, el('div', { className: 'group quiz-mode' }, el('label', {}, quiz, 'Quiz'), score));
+  // A row of its own under the title, so that a long title never moves the controls.
+  $('lesson-heading').parentElement!.after(el('div', { className: 'lesson-controls' }, controls.node, el('div', { className: 'group quiz-mode' }, el('label', {}, quiz, 'Quiz'), score)));
 
   const label = (l: Keyed) => (l.order ? `${MAIN.indexOf(l) + 1}. ${l.title}` : `More cases of ${parentOf(l)!.title}: ${l.title}`);
   const buttons = new Map(ALL.map((l) => [l.key, el('button', { type: 'button', onclick: () => open(l) },
@@ -59,6 +60,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     el('summary', { textContent: `More cases (${CASES.get(m.key)!.length})` }), el('ol', {}, ...CASES.get(m.key)!.map((c) => el('li', {}, buttons.get(c.key)!))))]));
   $('lessons').replaceChildren(...MAIN.map((m) => el('li', {}, buttons.get(m.key)!, ...(more.has(m.key) ? [more.get(m.key)!] : []))));
   /** The outline: the Lesson on show, with its More cases open, and the finished Lessons with their mark. */
+  let shown = '';
   function outline(current: string) {
     for (const l of ALL) {
       const b = buttons.get(l.key)!;
@@ -68,6 +70,9 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       b.lastElementChild!.toggleAttribute('hidden', !done);
       if (l.key === current && l.parent) more.get(l.parent)!.open = true;
     }
+    // A Lesson opened from a link or a return visit can be below the fold of the outline.
+    if (current !== shown) buttons.get(current)!.scrollIntoView({ block: 'nearest' });
+    shown = current;
   }
 
   /** Opens `lesson` at step `at` (from 1) and plays on from there; `hold` opens it paused. */
@@ -84,7 +89,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
     $('lesson-heading').textContent = lesson.order ? label(lesson) : `More cases: ${lesson.title}`;
     $('lesson-description').textContent = lesson.description ?? '';
     // "Try it in Build" opens the Scenario on show (it shows on the last step): one Project holds one Example.
-    $('try-in-build').onclick = () => { const { project, scenario } = steps[player!.index]; tryInBuild(lesson.title, forBuild(project, scenario)); };
+    $('try-in-build').onclick = () => { const { project, scenario } = steps[player!.index]; tryInBuild(forBuild(project, scenario)); };
     let farthest = 0; // the arrows that played stay on show while an earlier one has the Bubble again
     const passed = new Set<number>(); // questions answered or skipped while this Lesson is open
     /** Step i, or with `ask`, the arrows before it and its question. */

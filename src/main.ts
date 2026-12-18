@@ -550,10 +550,9 @@ try {
     open(kept && typeof kept === 'object' ? kept : structuredClone(examples.get(FIRST_EXAMPLE) ?? examples.values().next().value!), true);
   }
   steps.loadBlocks();
-  lessons = learn(examples, scenarios, (lesson, p) => {
+  lessons = learn(examples, scenarios, (p) => {
     if (!mayReplace('The Project of the Lesson')) return;
     open(p);
-    notice(`The simulator opened the Project of the Lesson "${lesson}". Push Play to see its run. Then change the blocks.`);
     $('tab-build').focus(); // the button goes with Learn: keep the keyboard's place
     showTab($('tab-build'));
   });
