@@ -122,8 +122,15 @@ export function run(declared: Project, scenario: Scenario): Result {
     queue.sort((a, b) => a.t - b.t || a.n - b.n);
   };
   const busyUntil = new Map<string, number>();
-  const beliefs = () =>
-    Object.fromEntries(parties.filter((p) => p.belief).map((p) => [p.id, structuredClone(p.belief!(now))]));
+  // Most entries leave a Client's belief as it was: share the last copy then, not one copy per entry.
+  // Beliefs are plain JSON (no Map, bigint or undefined), so equal text is an equal belief.
+  const lastBelief = new Map<string, { json: string; copy: unknown }>();
+  const beliefs = () => Object.fromEntries(parties.filter((p) => p.belief).map((p) => {
+    const json = JSON.stringify(p.belief!(now));
+    const last = lastBelief.get(p.id);
+    if (last?.json !== json) lastBelief.set(p.id, { json, copy: JSON.parse(json) });
+    return [p.id, lastBelief.get(p.id)!.copy];
+  }));
   const note = (from: string, to: string[], name: string, fields: Fields, rule: Rule) =>
     log.push({ sentMs: now, receivedMs: now, from, to, name, fields, frame: [], rule, beliefs: beliefs() });
 
