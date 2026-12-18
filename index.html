@@ -45,9 +45,12 @@
       .learn > .pane { min-height: 0; overflow: auto; }
       .learn .messages { height: auto; overflow: hidden; }
       .outline ol { list-style: none; padding: 0; margin: var(--s2) 0 0; font-size: var(--small); }
-      .outline button { width: 100%; text-align: left; border-color: transparent; display: grid; grid-template-columns: 1.5rem 1fr; align-items: center; }
+      .outline button { width: 100%; text-align: left; border-color: transparent; display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; }
       .outline button[aria-current='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-      #lesson-progress { font-variant-numeric: tabular-nums; }
+      .outline .done { color: var(--good); font-weight: 700; }
+      /* Playback controls: Pause and Play are the same width, so that the row does not move. */
+      .playback .toggle { min-width: 4.5rem; }
+      .playback .count { font-size: var(--small); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 6.5rem; }
       /* Earlier arrows stay visible but step back; the current one is highlighted. */
       .learn .row:not(.selected) { opacity: 0.55; }
       .bubble { position: absolute; z-index: 2; width: min(26rem, calc(100% - 2 * var(--s2))); padding: var(--s3); background: var(--page); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: var(--shadow); font-size: var(--small); line-height: 1.5; }
@@ -241,7 +244,6 @@
       <section class="pane messages" aria-labelledby="lesson-heading">
         <div class="pane-head">
           <h2 id="lesson-heading">Lesson</h2>
-          <span id="lesson-progress" class="muted small"></span>
         </div>
         <div id="learn-diagram" class="diagram">The MAVLink library loads…</div>
       </section>
