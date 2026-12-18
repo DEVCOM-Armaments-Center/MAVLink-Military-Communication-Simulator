@@ -581,6 +581,7 @@ function renderBeliefs(beliefs: Record<string, any>) {
         // The Client tells its operator and offers each stop; only the operator's choice sends one.
         body.push(el('div', { className: 'alert small' },
           el('strong', { textContent: `Nothing back from manager ${key} for ${(m.noReturnPath.silentForMs / 1000).toFixed(1)} s. ` }),
+          'The simulator shows this after 3 s; the specification sets no time. ',
           m.noReturnPath.offers.length ? 'Last reported not safe; choose whether to stop each:' : 'No Function was last reported not safe.',
           el('br'),
           ...m.noReturnPath.offers.map((o) => {

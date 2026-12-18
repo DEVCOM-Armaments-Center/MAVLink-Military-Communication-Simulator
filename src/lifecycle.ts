@@ -32,7 +32,8 @@ export const stopOf = (op: Operation, t: Traits | undefined): Stop | undefined =
 /**
  * PAYLOAD_STATE.self_activation: a SELF_ACTIVATING function may activate without a further request
  * from ARMED, or from INACTIVE if it cannot be armed. A function without the flag always reports DISABLED.
- * shortcut: every arming enables it; none releases only on command.
+ * shortcut: every arming enables it, and a release never disarms itself after its last unit (GP #multiple-use-operation reports
+ * that as COMPLETED at once); add a Device setting for both when a Scenario needs a release that disarms itself.
  */
 export const selfActivation = (state: State, t: Traits) =>
   !t.flags.has('SELF_ACTIVATING') ? 'DISABLED' : state === 'UNKNOWN' ? 'UNKNOWN' : state === (canReportArmed(t) ? 'ARMED' : 'INACTIVE') ? 'ENABLED' : 'DISABLED';
@@ -107,6 +108,8 @@ export function precondition(op: Operation, state: State, t: Traits, othersOutst
       return state === (armable ? 'ARMED' : 'INACTIVE') ? 'met' : 'wrong-state';
     case 'RESET':
     case 'RUN_SELF_TEST': {
+      // The simulator's reading: RESET never settles a unit whose fate is unknown, since GP lets only a PAYLOAD_RESOURCE
+      // report replenish; a Device units event settles it (operations.ts unitsEvent).
       if (state === 'UNKNOWN' && armable) return 'wrong-state';
       // A protective function that can report ARMED may still hold its arming while COMPLETED.
       const counted = state === 'COMPLETED' && armable && t.flags.has('PROTECTIVE') ? 'ARMED' : state;

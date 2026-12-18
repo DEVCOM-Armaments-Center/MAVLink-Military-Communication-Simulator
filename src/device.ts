@@ -1,5 +1,5 @@
-// The Device behind a Payload Manager, scripted by Device Behaviours (Project data; ticket 18
-// builds them from blocks). The device interface is not defined by the protocol (GP:71), so
+// The Device behind a Payload Manager, scripted by Device Behaviours (Project data, also built
+// from blocks). The device interface is not defined by the protocol (GP:71), so
 // the Device here only takes one command at a time per function and answers after a duration.
 import type { DeviceAnswer, DeviceBehaviour } from './project.ts';
 

@@ -114,7 +114,7 @@ const TIMEOUT_MS = 2 * VALID_FOR_MS;
 /** The round-trip allowance, and the bounded time that caps the probe backoff (GP #instance-changes gives 60 s as an example). */
 const ROUND_TRIP_MS = 1000;
 const BOUNDED_MS = 60000;
-/** Silence after which the Client tells its operator that nothing comes back: three missed HEARTBEATs. */
+/** Silence after which the Client tells its operator that nothing comes back. The simulator's reading: three missed HEARTBEATs; GP sets no threshold. */
 const SILENCE_MS = 3000;
 const NOT_SAFE = ['ARMING', 'ARMED', 'ACTIVATING', 'ACTIVE', 'DEACTIVATING'];
 /** The stage and result pairs PAYLOAD_OPERATION_STAGE allows; a cancel's answer may also carry a refusal with a non-final stage. */
@@ -143,7 +143,7 @@ export function client(decl: ClientDecl): Party {
   /** Each function's inventory, by `payload/function`, from the last catalogue validated from each manager. */
   const inventories: Record<string, Record<string, Inventory>> = {};
   const recordsOf = (prefix: string) => Object.fromEntries(Object.entries(records).filter(([k]) => k.startsWith(prefix)).map(([k, r]) => [k.slice(prefix.length), r]));
-  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
+  const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); give each Client run a fresh one when a Scenario restarts a Client
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
   const sent = new Map<number, { to: string; fields: Fields; heard: number; first: number; probe?: boolean; cancelMsec?: number; cancelTime?: bigint }>();
@@ -222,7 +222,7 @@ export function client(decl: ClientDecl): Party {
     if (a === undefined) return adopted.set(k, e), clockProbe(io, key), 'use';
     if (e === a) return 'use';
     if (e === 0n || (e < a && !forgotten.has(k))) return 'discard'; // the later instance is the one adopted most recently
-    // shortcut: observation times never order two epochs; ticket 06 brings clocks that can.
+    // shortcut: observation times never order two epochs; compare them when a Scenario has two epochs observed out of order.
     if (current) return adopt(io, key, from, m.payload_id, e), 'use';
     pending.set(k, e);
     probeEpoch(io, key, from, m.payload_id);

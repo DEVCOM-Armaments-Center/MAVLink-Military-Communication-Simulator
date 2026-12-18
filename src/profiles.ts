@@ -55,8 +55,8 @@ export const memberKey = (instanceKey: string, actionKey: string) => `${instance
 /**
  * The groups of actions that may not execute concurrently: the mutually-exclusive-actions constraints of a
  * catalogue and of each bound profile, whose members are then that binding's own (PM #constraints).
- * shortcut: requires-state, shared-resource-limit and configuration-owner name their observation in plain
- * language, so none of them refuses a request here; give them machine-readable conditions to evaluate them.
+ * The simulator's reading: requires-state, shared-resource-limit and configuration-owner name their observation
+ * in plain language (PM #constraints), so the simulator cannot evaluate them and none of them refuses a request.
  */
 export function exclusiveGroups(catalogue: any[] | undefined, bindings: { instanceKey: string; doc: any }[]): string[][] {
   const groups = (list: any[] | undefined, instanceKey?: string) => (list ?? []).filter((c) => c.kind === 'mutually-exclusive-actions')
