@@ -11,6 +11,8 @@ import { RULES } from './rules.ts';
 export interface Control { main: number; secondary: number[]; takeover: boolean }
 
 const STARTUP_MS = 50;
+/** CONTROL_STATUS is broadcast "at low rate (nominally 1 Hz)" (development.xml). */
+export const CONTROL_STATUS_MS = 1000;
 
 /** CONTROL_STATUS fields for `c`; `systemManager` sets the flag that makes it the whole system's. */
 export const statusFields = (c: Control, systemManager: boolean) => ({
@@ -34,9 +36,14 @@ export function systemManager(decl: OperatorControlDecl): Party {
   const control: Control = { main: decl.gcsMain, secondary: decl.gcsSecondary ?? [], takeover: decl.takeoverAllowed ?? true };
   return {
     id: s.id, name: s.name, role: 'System Manager', tx: endpoint(s.systemId, s.componentId),
-    // shortcut: CONTROL_STATUS is sent once, not streamed at 1 Hz; a Payload Manager keeps the latest anyway (GP #operator-control). Stream it when a Scenario changes the system's control over time.
     // It sends no HEARTBEAT, so the Clients do not try to discover payloads on it.
-    start(io) { io.after(STARTUP_MS, () => io.send('CONTROL_STATUS', statusFields(control, true), RULES.systemControl)); },
+    start(io) {
+      const stream = () => {
+        io.send('CONTROL_STATUS', statusFields(control, true), RULES.systemControl);
+        io.after(CONTROL_STATUS_MS, stream);
+      };
+      io.after(STARTUP_MS, stream);
+    },
     receive() {},
   };
 }
