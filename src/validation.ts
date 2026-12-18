@@ -24,13 +24,16 @@ export const VALIDATION_RULES = {
     reading: 'The simulator’s reading: the specification treats a missing catalogue as a degraded state (the inventory is unknown), not as an invalid configuration. Here a Runtime-only Payload Manager cannot advertise INHIBIT or MEASUREMENT.',
   },
   clientIdentity: { text: 'A status is matched to its request by the requester’s system and component ID, so Clients that share one identity cannot tell their requests apart and must use distinct MAVLink component identities.', href: 'https://mavlink-m.dronecode.org/en/messages/military.html#PAYLOAD_OPERATION_STATUS' },
+  componentIdentity: { text: 'Each Payload Manager owns its own namespace under its MAVLink system and component ID, and a router delivers a message to the component its target names, so no two components may share an identity.', href: `${GP}#several-payload-managers-and-several-payloads` },
 } satisfies Record<string, Rule>;
 
 export function refusals(project: Project): { text: string; rule: Rule }[] {
   const out: { text: string; rule: Rule }[] = [];
-  project.clients.forEach((c, i) => {
-    for (const earlier of project.clients.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
-      out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each Client its own system or component ID.`, rule: VALIDATION_RULES.clientIdentity });
+  // Payload Managers first, so that a pair of Clients keeps the rule about telling their requests apart.
+  const components = [...project.payloadManagers.map((m) => ({ ...m, noun: 'component', rule: VALIDATION_RULES.componentIdentity })), ...project.clients.map((c) => ({ ...c, noun: 'Client', rule: VALIDATION_RULES.clientIdentity }))];
+  components.forEach((c, i) => {
+    for (const earlier of components.slice(0, i).filter((e) => e.systemId === c.systemId && e.componentId === c.componentId)) {
+      out.push({ text: `${earlier.name} and ${c.name} both use MAVLink identity ${c.systemId}/${c.componentId}. Give each ${earlier.noun} its own system or component ID.`, rule: earlier.rule });
     }
   });
   for (const m of project.payloadManagers) for (const p of m.payloads) for (const f of p.functions) {

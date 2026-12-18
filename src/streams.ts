@@ -4,6 +4,7 @@
 // Renewals are not here: they come from the reserve (manager.ts), so no rule change stops them.
 // GP #querying-and-streaming-reports, #command-results.
 import { BITS_PER_BYTE } from './engine.ts';
+import { INHIBIT_RULES } from './inhibitions.ts';
 import { mavlink20 } from './mavlink.ts';
 import { type Rule, RULES } from './rules.ts';
 
@@ -28,21 +29,33 @@ const MAX_CORRELATION = 16777215;
 /** MAVLink 2 header and checksum; the simulator's links are unsigned. */
 const FRAME_OVERHEAD = 12;
 
-/** Reports a Runtime-only Payload Manager can query and stream, and what one record of each is. */
-export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_RESOURCE' | 'PAYLOAD_CATALOGUE_STATUS';
-const REPORTS: Report[] = ['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_RESOURCE', 'PAYLOAD_CATALOGUE_STATUS'];
+/** Reports a Payload Manager can query and stream, and what one record of each is. PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need a catalogue. */
+export type Report = 'PAYLOAD_INFO' | 'PAYLOAD_STATE' | 'PAYLOAD_RESOURCE' | 'PAYLOAD_INHIBIT' | 'PAYLOAD_MEASUREMENT' | 'PAYLOAD_CATALOGUE_STATUS';
+const REPORTS: Report[] = ['PAYLOAD_INFO', 'PAYLOAD_STATE', 'PAYLOAD_RESOURCE', 'PAYLOAD_INHIBIT', 'PAYLOAD_MEASUREMENT', 'PAYLOAD_CATALOGUE_STATUS'];
+/** The reports with a record selector besides payload_id and function_id. */
+const RECORDED: Report[] = ['PAYLOAD_RESOURCE', 'PAYLOAD_INHIBIT', 'PAYLOAD_MEASUREMENT'];
+const REPLY_RULES: Partial<Record<Report, Rule>> = {
+  PAYLOAD_INFO: RULES.payloadInfo, PAYLOAD_RESOURCE: RULES.resourceQuery, PAYLOAD_INHIBIT: INHIBIT_RULES.inhibitQuery, PAYLOAD_MEASUREMENT: INHIBIT_RULES.measurementQuery,
+};
 
-/** `resourceId`: set for a function that reports a resource; PAYLOAD_RESOURCE has one record for each. */
-export interface Target { payloadId: number; functionId: number; resourceId?: number }
+/**
+ * One current function. `resourceId`: set for a function that reports a resource; PAYLOAD_RESOURCE has one record for each.
+ * `inhibitIds` and `measurementIds`: its catalogue inventory.
+ */
+export interface Target { payloadId: number; functionId: number; resourceId?: number; inhibitIds?: number[]; measurementIds?: number[] }
+/** One record of a report: a function, and for a recorded report its record selector. */
+export interface Rec { payloadId: number; functionId: number; recordId?: number }
 
 export interface StreamHost {
   now(): number;
   bitsPerSecond(): number;
   /** The current functions. shortcut: also the maximum inventory, as a Runtime-only manager's inventory is fixed; ticket 08 brings changes. */
   functions(): Target[];
+  /** Whether the manager publishes a catalogue, which PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need. */
+  catalogue?: boolean;
   ack(result: number, rule: Rule): void;
   /** Sends one new report of a function, or of the manager when `target` is absent; `correlation` answers a catalogue-status query. */
-  report(message: Report, target: Target | undefined, rule: Rule, correlation?: { request_id: number; session_id: number }): void;
+  report(message: Report, target: Rec | undefined, rule: Rule, correlation?: { request_id: number; session_id: number }): void;
   statustext(text: string, rule: Rule): void;
   after(ms: number, action: () => void): void;
 }
@@ -71,13 +84,17 @@ export function streams(host: StreamHost) {
   let generation = 0;
 
   const budget = () => (host.bitsPerSecond() / BITS_PER_BYTE) * BUDGET_SHARE; // bytes/s
-  const matches = ([p, f, r]: number[], t: Target) => (!p || p === t.payloadId) && (!f || f === t.functionId) && (!r || r === t.resourceId);
-  /** The functions that have a record of a report: for PAYLOAD_RESOURCE, those with a resource. */
-  const inventory = (message: Report) => host.functions().filter((t) => message !== 'PAYLOAD_RESOURCE' || t.resourceId);
+  const matches = ([p, f, r]: number[], t: Rec) => (!p || p === t.payloadId) && (!f || f === t.functionId) && (!r || r === t.recordId);
+  /** Every record of a report: one per function, or for a recorded report one per resource, inhibition or measurement. */
+  const inventory = (message: Report): Rec[] => host.functions().flatMap((t) => {
+    const ids = message === 'PAYLOAD_RESOURCE' ? (t.resourceId ? [t.resourceId] : [])
+      : message === 'PAYLOAD_INHIBIT' ? t.inhibitIds ?? [] : message === 'PAYLOAD_MEASUREMENT' ? t.measurementIds ?? [] : [undefined];
+    return ids.map((recordId) => ({ payloadId: t.payloadId, functionId: t.functionId, recordId }));
+  });
   /** Each record a report covers, keyed, with the rules that match it. */
   const records = (message: Report, active: StreamRule[]) =>
     (message === 'PAYLOAD_CATALOGUE_STATUS' ? [undefined] : inventory(message)).map((t) => ({
-      key: `${message}:${t ? `${t.payloadId}/${t.functionId}` : 'manager'}`, target: t,
+      key: `${message}:${t ? `${t.payloadId}/${t.functionId}/${t.recordId ?? ''}` : 'manager'}`, target: t,
       intervalMs: Math.min(...active.filter((r) => r.message === message && (!t || matches(r.selectors, t))).map((r) => r.intervalMs)),
     }));
   /** Worst-case load of a schedule in bytes/s: every record at its shortest matching interval. */
@@ -135,7 +152,7 @@ export function streams(host: StreamHost) {
       const query = m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE;
       if (!query && m.command !== mavlink20.MAV_CMD_SET_MESSAGE_INTERVAL) return host.ack(UNSUPPORTED, RULES.unsupported);
       const message = mavlink20.map[m.param1] && (new mavlink20.map[m.param1].type()._name as Report);
-      if (!REPORTS.includes(message)) {
+      if (!REPORTS.includes(message) || (!host.catalogue && ['PAYLOAD_INHIBIT', 'PAYLOAD_MEASUREMENT'].includes(message))) {
         // PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT need a catalogue.
         return Number.isInteger(m.param1) ? host.ack(UNSUPPORTED, RULES.unsupported) : host.ack(DENIED, STREAM_RULES.denied);
       }
@@ -149,16 +166,16 @@ export function streams(host: StreamHost) {
       const valid = catalogue
         ? s1 === 0 && s2 === 0 && (query ? whole(s3, MAX_CORRELATION) && s3 > 0 && whole(u1, MAX_CORRELATION) && u1 > 0 && u2 === 0 : s3 === 0 && u1 === 0)
         // A nonzero function_id needs a nonzero payload_id (the XML); the results table names no row for it, so the simulator reads it as out of range.
-        // PAYLOAD_RESOURCE alone has a record selector, resource_id, which needs both of the others.
+        // A recorded report has a record selector (resource_id, inhibit_id, measurement_id), which needs both of the others.
         : whole(s1, MAX_SELECTOR) && whole(s2, MAX_SELECTOR) && !(s2 && !s1) && u1 === 0 && u2 === 0
-          && (message === 'PAYLOAD_RESOURCE' ? whole(s3, MAX_SELECTOR) && !(s3 && !s2) : s3 === 0);
+          && (RECORDED.includes(message) ? whole(s3, MAX_SELECTOR) && !(s3 && !s2) : s3 === 0);
       const interval = m.param2;
       if (!valid || m.param7 !== 0 || (!query && !(Number.isInteger(interval) && interval >= -1))) return host.ack(DENIED, STREAM_RULES.denied);
 
-      const selectors = message === 'PAYLOAD_RESOURCE' ? [s1, s2, s3] : [s1, s2];
+      const selectors = RECORDED.includes(message) ? [s1, s2, s3] : [s1, s2];
       const fns = host.functions();
       const named = (!s1 || fns.some((t) => t.payloadId === s1)) && (!s2 || fns.some((t) => t.payloadId === s1 && t.functionId === s2))
-        && (!s3 || catalogue || fns.some((t) => t.payloadId === s1 && t.functionId === s2 && t.resourceId === s3));
+        && (!s3 || catalogue || inventory(message).some((t) => t.payloadId === s1 && t.functionId === s2 && t.recordId === s3));
       if (!catalogue && !named && (query || interval !== -1)) return host.ack(FAILED, STREAM_RULES.failed);
       if (query) {
         if (catalogue) {
@@ -172,7 +189,7 @@ export function streams(host: StreamHost) {
         if (targets.length && (spare <= 0 || finish > host.now() + REPLY_WINDOW_MS)) return host.ack(TEMPORARILY_REJECTED, STREAM_RULES.overBudget);
         if (targets.length) repliesUntil = finish;
         host.ack(ACCEPTED, RULES.accepted);
-        for (const t of targets) host.report(message, t, message === 'PAYLOAD_INFO' ? RULES.payloadInfo : message === 'PAYLOAD_RESOURCE' ? RULES.resourceQuery : RULES.stateQuery);
+        for (const t of targets) host.report(message, t, REPLY_RULES[message as Report] ?? RULES.stateQuery);
         return;
       }
 

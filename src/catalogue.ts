@@ -64,11 +64,18 @@ function payloadEntry(p: PayloadDecl): any {
       ...((flagged(f, 'INHIBIT') || flagged(f, 'MEASUREMENT')) && {
         serviceBindings: [...(flagged(f, 'INHIBIT') ? [{ service: 'payload-inhibit' }] : []), ...(flagged(f, 'MEASUREMENT') ? [{ service: 'payload-measurement' }] : [])],
       }),
-      // shortcut: one placeholder record per inventory; ticket 15 brings forms to declare them.
+      // shortcut: one placeholder record per inventory, for the visitor to edit in the catalogue's form.
       ...(flagged(f, 'INHIBIT') && { inhibitions: [{ inhibitId: 1, label: 'Inhibition 1', description: 'Placeholder added with the catalogue: describe the condition.', prevents: ['activate'] }] }),
       ...(flagged(f, 'MEASUREMENT') && { measurements: [{ measurementId: 1, measurementKind: 1, label: 'Temperature', description: 'Placeholder added with the catalogue: describe the part measured.' }] }),
     })),
   };
+}
+
+/** A function's catalogue entry, from the catalogue section or made from its declarations; undefined for a Runtime-only manager. */
+export function functionEntry(m: PayloadManagerDecl, p: PayloadDecl, functionId: number): any {
+  if (!m.catalogue) return undefined;
+  const entry = m.catalogue.payloads?.find((e: any) => e.payloadId === p.payloadId) ?? payloadEntry(p);
+  return entry.functions.find((f: any) => f.functionId === functionId);
 }
 
 /**

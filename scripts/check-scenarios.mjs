@@ -1,4 +1,4 @@
-// CI check: every shipped Example and built-in Scenario is valid against project.schema.json,
+// CI check: every shipped Example, built-in Scenario and preset is valid against project.schema.json,
 // and replays with every checkpoint met. The engine refuses a catalogue section that fails the
 // dialect's catalogue schema (release/payloads.schema.json), so a refused Example fails here. Usage: node scripts/check-scenarios.mjs
 import './node-mavlink.mjs';
@@ -24,6 +24,8 @@ const validate = (file, doc, ref) => {
   for (const e of ok ? [] : ajv.errors) errors.push(`${file}${e.instancePath}: ${e.message}`);
   return ok;
 };
+
+validate('presets.json', read('presets.json'), 'project#/$defs/presets');
 
 const examples = new Map();
 for (const { file, key, doc } of folder('examples')) {

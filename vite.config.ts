@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   base: './', // GitHub Pages serves the site under /<repository>/
+  build: { rollupOptions: { input: ['index.html', 'about.html'] } },
   resolve: {
     alias: {
       // v2.0.js has require("jspack") in its Node-only branch. It never runs in a

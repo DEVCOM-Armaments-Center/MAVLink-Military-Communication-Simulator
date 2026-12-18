@@ -74,4 +74,11 @@ export const RULES = {
     text: 'Only a stop may carry the UNKNOWN basis with request_time_usec 0; any other request is rejected EXPIRED.', href: `${GP}#processing-order`,
     reading: 'The simulator’s reading: the specification lets a Client without a usable time basis stamp only a stop, and shows no other request from it. The simulated Client sends the operator’s request anyway, on the UNKNOWN basis, so that the rejection can be seen.',
   },
+  routing: { text: 'A router forwards a message that names a target on the link where it has heard that component, and a message that names none on every other link. It forwards the frame unchanged, so the packet source stays the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
+  routerBroadcast: { text: 'A router that cannot decode this dialect cannot read a PAYLOAD_* message’s target, so it forwards the message on every link. Every Payload Manager behind it ignores a request not addressed to it, and every Client receives every report and status.', href: `${GP}#several-payload-managers-and-several-payloads` },
+  routerDrop: {
+    text: 'This Router drops a frame whose message ID it cannot decode. HEARTBEAT and the other upstream messages still pass, so a command can be acknowledged while the report it asks for never arrives.',
+    href: `${GP}#several-payload-managers-and-several-payloads`,
+    reading: 'Not a rule of the specification, which has a router that cannot decode this dialect forward on every link. Dropping is what the ArduPilot source shows for a link with its default options: read on 2026-12-17, not tested in SITL.',
+  },
 } satisfies Record<string, Rule>;

@@ -6,13 +6,14 @@ import { CATALOGUE_RULES, CATALOGUE_TYPE, crc32 } from './catalogue.ts';
 import { type Fields, display, endpoint, named, values } from './codec.ts';
 import type { Io, Party } from './engine.ts';
 import { ftpDownload } from './ftp.ts';
+import { INHIBIT_RULES, type Inventory, REPLY_WAIT_MS, inhibitionsView, measurementsView } from './inhibitions.ts';
 import { type Operation, canReportArmed, stopOf, traitsOf } from './lifecycle.ts';
 import { mavlink20 } from './mavlink.ts';
 import type { ClientAction, ClientDecl, ReportCommand } from './project.ts';
 import { IO_BYTES, binding, canonical, declaring, profileKey, sha256, utf8 } from './profiles.ts';
 import { MANIFEST_SHA256 } from './release.ts';
 import { shownWith } from './protective.ts';
-import { RULES } from './rules.ts';
+import { type Rule, RULES } from './rules.ts';
 
 export interface ManagerBelief {
   manifest: 'supported' | 'unsupported' | 'unknown';
@@ -60,6 +61,10 @@ export interface FunctionBelief {
   state?: ReturnType<typeof view | typeof frozen>;
   /** PAYLOAD_RESOURCE as the Client shows it, for a function that advertises RESOURCE. */
   resource?: ReturnType<typeof resourceView>;
+  /** Each PAYLOAD_INHIBIT the catalogue lists or that arrived, for a function that advertises INHIBIT. */
+  inhibitions?: ReturnType<typeof inhibitionsView>;
+  /** Each PAYLOAD_MEASUREMENT the catalogue lists or that arrived, for a function that advertises MEASUREMENT. */
+  measurements?: ReturnType<typeof measurementsView>;
 }
 
 /** The Client's verification period for the catalogue lease, also each poll's response timeout. The simulator's choice. */
@@ -98,6 +103,12 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const belief: Record<string, ManagerBelief> = {};
   const states: Record<string, StateBelief> = {}; // keyed by `manager/payload/function`
   const resources: Record<string, Fields> = {}; // the newest PAYLOAD_RESOURCE, keyed alike
+  /** The newest PAYLOAD_INHIBIT and PAYLOAD_MEASUREMENT of each record, and when one last arrived, keyed by `manager/payload/function/message/id`. */
+  const records: Record<string, Fields> = {};
+  const arrived: Record<string, number> = {};
+  /** Each function's inventory, by `payload/function`, from the last catalogue validated from each manager. */
+  const inventories: Record<string, Record<string, Inventory>> = {};
+  const recordsOf = (prefix: string) => Object.fromEntries(Object.entries(records).filter(([k]) => k.startsWith(prefix)).map(([k, r]) => [k.slice(prefix.length), r]));
   const SESSION = 7; // shortcut: one fixed session per run, the same for every Client (their requester IDs tell their requests apart); restarts (ticket 08) need fresh ones
   let requestId = 0;
   /** Every operation request sent, by request_id, so that a resend is identical. */
@@ -196,6 +207,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const report = held.get(`${key}/${fk}`);
       held.delete(`${key}/${fk}`);
       delete resources[`${key}/${fk}`]; // the new instance's units are rediscovered with it
+      for (const k of Object.keys(records)) if (k.startsWith(`${key}/${fk}/`)) delete records[k];
       // A report kept in view outlasts the change; the newest held report of the new instance starts the new view.
       if (report?.instance_epoch === e) observe((states[`${key}/${fk}`] ??= {}), report, traits(f));
       delete b.functions[fk];
@@ -268,15 +280,64 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const operatorQueries = new Set<number>();
   /** The stream rules the Client installed, by `manager/message/selectors`, to reinstall after a restart. */
   const installed = new Map<string, Fields>();
-  /** The operator's query or stream command, to the first manager discovered. */
-  const command = (io: Io, c: ReportCommand) => {
-    const key = Object.keys(belief)[0];
-    if (!key) return;
+  /**
+   * The Client's outstanding queries for reports, by manager, and those it sends next, one at a time, since a
+   * COMMAND_ACK does not repeat the selectors. shortcut: the next REQUEST_MESSAGE ack from that manager is taken as its answer.
+   */
+  const queries: Record<string, { now?: { message: string; selectors: number[]; sentMs: number }; next: { message: string; selectors: number[]; rule: Rule }[] }> = {};
+  const query = (io: Io, key: string, message: string, selectors: number[], rule: Rule) => {
+    const q = (queries[key] ??= { next: [] });
+    if (q.now) return void q.next.push({ message, selectors, rule });
+    const [system, component] = key.split('/').map(Number);
+    q.now = { message, selectors, sentMs: io.now };
+    io.send('COMMAND_LONG', {
+      target_system: system, target_component: component, command: mavlink20.MAV_CMD_REQUEST_MESSAGE,
+      param1: mavlink20[`MAVLINK_MSG_ID_${message}`], param2: selectors[0], param3: selectors[1], param4: selectors[2] ?? 0,
+    }, rule);
+  };
+  /** A query's COMMAND_ACK: a wildcard too large is narrowed to each function, and an accepted one checked against the inventory. */
+  const answered = (io: Io, key: string, result: number) => {
+    const q = queries[key];
+    const asked = q.now!;
+    q.now = undefined;
+    const [p, f, r] = asked.selectors;
+    const flag = ({ PAYLOAD_INHIBIT: 'INHIBIT', PAYLOAD_MEASUREMENT: 'MEASUREMENT', PAYLOAD_RESOURCE: 'RESOURCE' } as Record<string, string>)[asked.message];
+    if (result === mavlink20.MAV_RESULT_TEMPORARILY_REJECTED && !f) {
+      for (const [fk, fn] of Object.entries(belief[key].functions)) {
+        const [pid, fid] = fk.split('/').map(Number);
+        if ((!p || p === pid) && (!flag || fn.capabilityFlags.includes(`PAYLOAD_CAPABILITY_FLAGS_${flag}`))) q.next.push({ message: asked.message, selectors: [pid, fid, 0], rule: INHIBIT_RULES.narrowed });
+      }
+    }
+    const sendNext = () => {
+      const next = q.next.shift();
+      if (next) query(io, key, next.message, next.selectors, next.rule);
+    };
+    if (result !== mavlink20.MAV_RESULT_ACCEPTED) return sendNext();
+    // The next query waits for this one's replies, so that their reply windows do not add up.
+    io.after(REPLY_WAIT_MS, () => {
+      const missing: typeof q.next = [];
+      if ((flag === 'INHIBIT' || flag === 'MEASUREMENT') && !r) {
+        for (const [fk, inv] of Object.entries(inventories[key] ?? {})) {
+          const [pid, fid] = fk.split('/').map(Number);
+          if ((p && p !== pid) || (f && f !== fid)) continue;
+          const ids = flag === 'INHIBIT' ? inv.inhibitions.map((i) => i.inhibitId) : inv.measurements.map((m) => m.measurementId);
+          for (const id of ids) if (!(arrived[`${key}/${fk}/${asked.message}/${id}`] >= asked.sentMs)) missing.push({ message: asked.message, selectors: [pid, fid, id], rule: INHIBIT_RULES.missing });
+        }
+      }
+      q.next.unshift(...missing);
+      if (!q.now) sendNext();
+    });
+  };
+
+  /** The operator's query or stream command, to the manager at `key`. */
+  const command = (io: Io, c: ReportCommand, key: string) => {
+    if (!belief[key]) return;
     // Without a supported manifest it could interpret no answer, so it sends no query (RULES.stopOnly's reading).
     if (belief[key].manifest !== 'supported') return void (belief[key].withheld ??= []).push(`${c.name} for ${c.message}`);
     const [system, component] = key.split('/').map(Number);
     const id = mavlink20[`MAVLINK_MSG_ID_${c.message}`];
     const selectors = [c.payloadId ?? 0, c.functionId ?? 0, c.recordId ?? 0];
+    if (c.name === 'MAV_CMD_REQUEST_MESSAGE' && c.message !== 'PAYLOAD_CATALOGUE_STATUS') return query(io, key, c.message, selectors, RULES.operatorCommand);
     // A catalogue-status query carries the Client's request and session instead of selectors.
     const params = c.name === 'MAV_CMD_SET_MESSAGE_INTERVAL' ? [c.intervalUs ?? 0, ...selectors]
       : c.message === 'PAYLOAD_CATALOGUE_STATUS' ? [0, 0, operatorQueries.add(++requestId) && requestId, SESSION] : selectors;
@@ -324,6 +385,10 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       if (valid && c.status && fileKey(c.status) === c.downloading) {
         b.catalogueFile = { revision: s.catalogue_revision as number, crc: s.catalogue_file_crc as number, bytes: bytes.length };
         c.doc = doc;
+        inventories[key] = Object.fromEntries(doc.payloads.flatMap((p: any) => p.functions.map((f: any) => [`${p.payloadId}/${f.functionId}`, {
+          inhibitions: (f.inhibitions ?? []).map(({ inhibitId, label }: any) => ({ inhibitId, label })),
+          measurements: (f.measurements ?? []).map(({ measurementId, label }: any) => ({ measurementId, label })),
+        }])));
       }
       c.downloading = undefined;
       fetchProfiles(io, to, b);
@@ -409,26 +474,34 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
 
   return {
     id: decl.id, name: decl.name, role: 'Client', tx: endpoint(decl.systemId, decl.componentId),
-    belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => [key, {
+    belief: (nowMs) => Object.fromEntries(Object.entries(belief).map(([key, b]) => {
+      const lease = b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease;
+      return [key, {
       ...b,
       time: clocks[key].basis === 'UNIX_UTC' ? 'trusted UTC' as const
         : Object.entries(b.functions).some(([fk, f]) => timeOn(key, clocks[key].basis, nowMs, fk.split('/')[0], f.instanceEpoch)) ? 'TIMESYNC estimate' as const : 'no usable basis' as const,
-      lease: b.lease === 'held' && nowMs > catalogues[key].leaseFromMs! + 3 * LEASE_PERIOD_MS ? 'expired' : b.lease,
+      lease,
       functions: Object.fromEntries(Object.entries(b.functions).map(([fk, f]) => {
         const now = (r: Report) => timeOn(key, r.time_basis, nowMs, r.payload_id, r.instance_epoch);
         const state = view(states[`${key}/${fk}`] ?? {}, now);
         if (b.manifest !== 'supported') return [fk, { ...f, state: frozen(state) }];
+        // A missing or stale catalogue leaves the inventory unknown.
+        const inventory = lease === 'held' ? inventories[key]?.[fk] : undefined;
+        const measured = recordsOf(`${key}/${fk}/PAYLOAD_MEASUREMENT/`);
         return [fk, {
           ...f, state: { ...state, ...shownWith(state, traits(f), landedState(nowMs)) },
           ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_RESOURCE') ? { resource: resourceView(resources[`${key}/${fk}`], now) } : {}),
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_INHIBIT') ? { inhibitions: inhibitionsView(recordsOf(`${key}/${fk}/PAYLOAD_INHIBIT/`), measured, inventory, lease === 'held', now) } : {}),
+          ...(f.capabilityFlags.includes('PAYLOAD_CAPABILITY_FLAGS_MEASUREMENT') ? { measurements: measurementsView(measured, inventory, now) } : {}),
         }];
       })),
       ...noReturnPath(key, b, nowMs),
       ...pendingOf(key),
-    }])),
+    }];
+    })),
     start() {},
-    act(action: ClientAction, io) {
-      if ('command' in action) return command(io, action.command);
+    act(action: ClientAction, io, manager = Object.keys(belief)[0]) {
+      if ('command' in action) return command(io, action.command, manager);
       if ('cancel' in action) return cancel(io, action.cancel);
       if ('resend' in action) {
         const earlier = sent.get(action.resend);
@@ -436,8 +509,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (earlier) earlier.heard = io.now;
         return;
       }
-      // shortcut: the operator addresses the first manager the Client discovered; ticket 12 brings several.
-      const [key, b] = Object.entries(belief)[0] ?? [];
+      const [key, b] = [manager, belief[manager]];
       if (!b) return;
       if ('profile' in action) return profileRequest(io, key, b, action);
       const fk = `${action.payloadId}/${action.functionId}`;
@@ -485,6 +557,8 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         if (m.result === mavlink20.MAV_RESULT_ACCEPTED) awaitingGeneral.add(key);
         // No general metadata: catalogue support is unknown, but the status still names the release.
         else request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
+      } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && queries[key]?.now) {
+        answered(io, key, m.result);
       } else if (m._name === 'COMPONENT_METADATA' && awaitingGeneral.delete(key)) {
         // The general metadata file is always read over MAVLink FTP (PM #catalogue-retrieval).
         catalogues[key].ftp = ftpDownload(io, me, { system: from.srcSystem, component: from.srcComponent }, String(f.uri).slice('mftp://'.length), (bytes) => {
@@ -550,6 +624,12 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       } else if (m._name === 'PAYLOAD_RESOURCE') {
         const k = `${key}/${m.payload_id}/${m.function_id}`;
         if (known.functions[`${m.payload_id}/${m.function_id}`] && epoch(io, key, from, m, false) === 'use') resources[k] = observeResource(resources[k], named(m));
+      } else if (m._name === 'PAYLOAD_INHIBIT' || m._name === 'PAYLOAD_MEASUREMENT') {
+        const fk = `${m.payload_id}/${m.function_id}`;
+        if (!known.functions[fk] || epoch(io, key, from, m, false) !== 'use') return;
+        const k = `${key}/${fk}/${m._name}/${m._name === 'PAYLOAD_INHIBIT' ? m.inhibit_id : m.measurement_id}`;
+        records[k] = observeResource(records[k], named(m));
+        arrived[k] = io.now;
       } else if (m._name === 'PAYLOAD_STATE') {
         const fk = `${m.payload_id}/${m.function_id}`;
         const fn = known.functions[fk];

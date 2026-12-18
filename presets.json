@@ -1,0 +1,29 @@
+{
+  "$schema": "./project.schema.json#/$defs/presets",
+  "routers": [
+    {
+      "id": "dialect",
+      "name": "Built with the dialect",
+      "router": { "behaviour": "route-by-target" },
+      "provenance": "Not a firmware reading. A router whose MAVLink library is generated from military.xml decodes every message, so it routes each one by its target."
+    },
+    {
+      "id": "ardupilot-default",
+      "name": "ArduPilot, default link options",
+      "router": { "behaviour": "drop-undecodable" },
+      "provenance": "Read from ArduPilot's source on 2026-12-17, not tested in SITL. A frame with a message ID that ArduPilot is not built with is forwarded only when bit 3 (value 8) is set in the options parameter (MAVn_OPTIONS) of the link it arrives on. The default is 0, so the frame is dropped. HEARTBEAT and common messages pass. Board-specific defaults are not verified."
+    },
+    {
+      "id": "ardupilot-forward-undecodable",
+      "name": "ArduPilot, MAVn_OPTIONS bit 3 set",
+      "router": { "behaviour": "broadcast-undecodable" },
+      "provenance": "Read from ArduPilot's source on 2026-12-17, not tested in SITL. With bit 3 (value 8) set in the options parameter (MAVn_OPTIONS) of the link a frame arrives on, which takes effect after a reboot, ArduPilot forwards a frame with a message ID it is not built with, as a broadcast on its other links."
+    },
+    {
+      "id": "px4-unsigned",
+      "name": "PX4, unsigned link",
+      "router": { "behaviour": "broadcast-undecodable" },
+      "provenance": "Read from PX4's source on 2026-12-17, not tested in SITL. PX4 forwards a MAVLink 2 frame with a message ID it is not built with when the link it arrives on has no signing. What it does with such a frame on a signed link is not verified."
+    }
+  ]
+}
