@@ -1,11 +1,11 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Incomplete wildcard query",
-  "description": "A reply to a query for all records is lost. The Client compares the replies with the catalogue and asks again for the missing record only.",
+  "description": "A reply to a query for all records is lost. The Client compares the replies with the catalogue and requests only the missing record again.",
   "scenario": "incomplete-wildcard-query",
   "parent": "discovery",
   "messages": [
-    {"name": "PAYLOAD_MEASUREMENT", "from": "manager", "nth": 5, "what": "PAYLOAD_MEASUREMENT for measurement 2 is lost on the Connector.", "why": "The query asked for all measurements of the hook release. The Client does not know yet that one reply is missing.", "lookAt": ["measurement_id"]},
-    {"name": "COMMAND_LONG", "from": "gcs", "nth": 9, "what": "MAV_CMD_REQUEST_MESSAGE asks for measurement 2 with its full selectors.", "why": "After the reply window, the catalogue inventory shows that measurement 2 did not come. The Client asks for that record only.", "lookAt": ["param1", "param2", "param3", "param4"]}
+    {"name": "PAYLOAD_MEASUREMENT", "from": "manager", "nth": 5, "what": "PAYLOAD_MEASUREMENT for measurement 2 is lost on the Connector.", "why": "The query requested all measurements of the hook release. The Client does not know yet that one reply is missing.", "lookAt": ["measurement_id"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 9, "what": "MAV_CMD_REQUEST_MESSAGE requests measurement 2 with its full selectors.", "why": "After the reply window, the catalogue inventory shows that measurement 2 did not arrive. The Client requests that record only.", "lookAt": ["param1", "param2", "param3", "param4"]}
   ]
 }

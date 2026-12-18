@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Function that activates without a request",
-  "description": "An armed parachute can release on its own. Crash detection releases it, and no request or status occurs.",
+  "description": "An armed parachute can release without a request. Crash detection releases it, and no request or status occurs.",
   "scenario": "function-that-activates-without-a-request",
   "parent": "stops-and-protective-functions",
   "messages": [

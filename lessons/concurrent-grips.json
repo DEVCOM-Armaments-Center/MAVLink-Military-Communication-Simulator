@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Concurrent grips",
-  "description": "Two Clients ask for different grip forces at the same time. The Payload Manager rejects the second grip, so one force never replaces the other.",
+  "description": "Two Clients request different grip forces at the same time. The Payload Manager rejects the second grip, so one force never replaces the other.",
   "scenario": "concurrent-grips",
   "parent": "catalogue-and-profile-actions",
   "messages": [

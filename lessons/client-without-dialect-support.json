@@ -5,7 +5,7 @@
   "scenario": "client-without-dialect-support",
   "parent": "discovery",
   "messages": [
-    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "second", "what": "The second station sends a generic DEACTIVATE to stop the light.", "why": "A stop does not need the dialect definitions. The request names no descriptor revision, and the Client stamps it from its TIMESYNC estimate.", "lookAt": ["operation", "descriptor_revision", "time_basis"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "second", "what": "The second station sends a generic DEACTIVATE to stop the light.", "why": "A stop does not use the dialect definitions. The request names no descriptor revision, and the Client stamps it from its TIMESYNC estimate.", "lookAt": ["operation", "descriptor_revision", "time_basis"]},
     {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "to": "second", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the DEACTIVATE of the second station is COMPLETED with SUCCESS.", "why": "The Payload Manager does the stop for a Client that does not support the dialect. The light is off.", "lookAt": ["stage", "result"]}
   ]
 }

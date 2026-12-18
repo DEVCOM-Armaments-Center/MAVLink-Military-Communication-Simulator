@@ -1,11 +1,11 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Payload event",
-  "description": "An EVENT that tells why the recorder stopped is lost. The Client finds the gap and asks for the event again.",
+  "description": "An EVENT that tells why the recorder stopped is lost. The Client finds the gap and requests the event again.",
   "scenario": "payload-event",
   "parent": "catalogue-and-profile-actions",
   "messages": [
     {"name": "CURRENT_EVENT_SEQUENCE", "from": "manager", "nth": 5, "what": "CURRENT_EVENT_SEQUENCE names sequence 0.", "why": "The last event of the Client was 65535. Thus the Client knows that it did not receive event 0.", "lookAt": ["sequence"]},
-    {"name": "REQUEST_EVENT", "from": "gcs", "what": "REQUEST_EVENT asks for event 0 again.", "why": "The Payload Manager sends the same EVENT again without changes.", "lookAt": ["first_sequence", "last_sequence"]}
+    {"name": "REQUEST_EVENT", "from": "gcs", "what": "REQUEST_EVENT requests event 0 again.", "why": "The Payload Manager sends the same EVENT again without changes.", "lookAt": ["first_sequence", "last_sequence"]}
   ]
 }

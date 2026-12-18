@@ -5,7 +5,7 @@
   "scenario": "catalogue-change",
   "parent": "catalogue-and-profile-actions",
   "messages": [
-    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_CATALOGUE_STATUS: revision 2, sent without a request.", "why": "Payload 16 is attached. A different revision makes the lease of the Client stale at once.", "lookAt": ["catalogue_revision", "request_id"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 4, "what": "PAYLOAD_CATALOGUE_STATUS: revision 2, sent without a request.", "why": "Payload 16 is attached. A different revision makes the lease of the Client stale immediately.", "lookAt": ["catalogue_revision", "request_id"]},
     {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 5, "what": "PAYLOAD_CATALOGUE_STATUS: revision 2, for request 3.", "why": "The Client validated the new file. This solicited reply renews the lease.", "lookAt": ["catalogue_revision", "request_id"]}
   ]
 }

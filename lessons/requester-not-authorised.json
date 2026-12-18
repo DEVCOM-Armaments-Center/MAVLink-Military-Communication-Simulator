@@ -6,6 +6,6 @@
   "parent": "second-station-and-router",
   "messages": [
     {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "unlisted", "what": "PAYLOAD_OPERATION_STATUS: the ARM of the unlisted station is REJECTED with DENIED.", "why": "System 253 is not on the list. Step 5 rejects the request.", "lookAt": ["stage", "result"]},
-    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "unlisted", "nth": 2, "what": "PAYLOAD_OPERATION_STATUS: the DISARM of the unlisted station is DENIED.", "why": "A stop gets no exception from authorisation. The light stays ARMED.", "lookAt": ["stage", "result"]}
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "router", "to": "unlisted", "nth": 2, "what": "PAYLOAD_OPERATION_STATUS: the DISARM of the unlisted station is DENIED.", "why": "No exception from authorisation applies to a stop. The light stays ARMED.", "lookAt": ["stage", "result"]}
   ]
 }

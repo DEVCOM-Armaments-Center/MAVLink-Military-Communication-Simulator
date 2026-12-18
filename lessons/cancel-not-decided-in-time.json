@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Cancel not decided in time",
-  "description": "The winch needs 2 s to decide if it can stop. At the 500 ms limit, the Payload Manager refuses the cancel. Then the winch stops.",
+  "description": "The winch uses 2 s to decide if it can stop. At the 500 ms limit, the Payload Manager refuses the cancel. Then the winch stops.",
   "scenario": "cancel-not-decided-in-time",
   "parent": "catalogue-and-profile-actions",
   "messages": [

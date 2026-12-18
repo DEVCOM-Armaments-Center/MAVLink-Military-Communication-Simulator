@@ -1,7 +1,7 @@
 {
   "$schema": "../lesson.schema.json",
   "title": "Download that races a change",
-  "description": "The catalogue changes during a download. The CRC check fails, and the Client asks for the status again.",
+  "description": "The catalogue changes during a download. The CRC check fails, and the Client requests the status again.",
   "scenario": "download-that-races-a-change",
   "parent": "catalogue-and-profile-actions",
   "messages": [

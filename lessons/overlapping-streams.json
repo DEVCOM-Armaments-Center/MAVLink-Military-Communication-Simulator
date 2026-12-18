@@ -5,7 +5,7 @@
   "scenario": "overlapping-streams",
   "parent": "discovery",
   "messages": [
-    {"name": "COMMAND_LONG", "from": "gcs", "nth": 8, "what": "MAV_CMD_SET_MESSAGE_INTERVAL asks for PAYLOAD_STATE of function 2 every 100 ms.", "why": "A rule for all functions of payload 10 is already installed at 1 s. Function 2 now has two rules, and it uses the shorter interval.", "lookAt": ["command", "param1", "param2"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 8, "what": "MAV_CMD_SET_MESSAGE_INTERVAL requests PAYLOAD_STATE of function 2 every 100 ms.", "why": "A rule for all functions of payload 10 is installed at 1 s before this step. Function 2 now has two rules, and it uses the shorter interval.", "lookAt": ["command", "param1", "param2"]},
     {"name": "COMMAND_LONG", "from": "gcs", "nth": 9, "what": "MAV_CMD_SET_MESSAGE_INTERVAL with interval -1 removes the 100 ms rule.", "why": "After the removal, function 2 uses the wildcard rule again: one PAYLOAD_STATE each second.", "lookAt": ["param2"]}
   ]
 }
