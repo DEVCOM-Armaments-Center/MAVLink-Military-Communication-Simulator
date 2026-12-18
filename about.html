@@ -64,8 +64,11 @@
     <h2 id="routers">Router presets</h2>
     <p>
       The Router select puts the drone between the Clients and the Payload Managers. Each preset is one of the three
-      behaviours above, and states how that behaviour is known. Nothing is claimed for PX4 on a signed link or for
-      ArduPilot board-specific defaults: neither was verified.
+      behaviours above, and states how that behaviour is known: the firmware release and commit read, the source lines,
+      and the exact parameter on each link. Every firmware preset was read from source and not tested in SITL. On a
+      signed link the behaviour is unknown: do not rely on it. Neither ArduPilot Copter 4.7.3 nor PX4 v1.18.0 sends
+      <code>CONTROL_STATUS</code> as the system manager, so on those autopilots no Payload Manager receives operator
+      control from the vehicle. Board-specific defaults were not checked.
     </p>
     <dl id="presets"></dl>
 

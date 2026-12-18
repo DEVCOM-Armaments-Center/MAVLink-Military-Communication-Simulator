@@ -9,21 +9,78 @@
     },
     {
       "id": "ardupilot-default",
-      "name": "ArduPilot, default link options",
+      "name": "ArduPilot Copter 4.7.3, MAVn_OPTIONS bit 3 clear (default)",
       "router": { "behaviour": "drop-undecodable" },
-      "provenance": "Read from ArduPilot's source on 2026-12-17, not tested in SITL. A frame with a message ID that ArduPilot is not built with is forwarded only when bit 3 (value 8) is set in the options parameter (MAVn_OPTIONS) of the link it arrives on. The default is 0, so the frame is dropped. HEARTBEAT and common messages pass. Board-specific defaults are not verified."
+      "provenance": "Read from source, not tested in SITL. The parser has no CRC_EXTRA for a message ID ArduPilot is not built with, so it reports the frame as a bad CRC. The router forwards a bad-CRC frame only when bit 3 (FORWARD_BAD_CRC) is set in MAVn_OPTIONS of the link it arrives on. The default is 0, so the frame is dropped. HEARTBEAT and the common messages pass. CONTROL_STATUS is not in ArduPilot's definitions, so it is dropped too. Board-specific defaults were not checked.",
+      "source": {
+        "firmware": "ArduPilot Copter-4.7.3",
+        "commit": "d9c5097c3d8333435712ffed86bca8ce00c4bb46",
+        "parameter": "MAVn_OPTIONS (n is the MAVLink channel of the link a frame arrives on), bit 3 FORWARD_BAD_CRC, value 8. Default 0. Reboot required.",
+        "references": [
+          { "what": "A bad-CRC frame is forwarded only with FORWARD_BAD_CRC on the incoming link", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/MAVLink_routing.cpp#L110-L118" },
+          { "what": "The option bit", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/GCS.h#L537-L541" },
+          { "what": "The parameter, its default and reboot flag", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/GCS_MAVLink_Parameters.cpp#L211-L217" },
+          { "what": "An unknown message ID is parsed as a bad CRC (pymavlink at ArduPilot's pin)", "url": "https://github.com/ArduPilot/pymavlink/blob/ec06837a50688b5974094876c3c9d1b8bf86629d/generator/C/include_v2.0/mavlink_helpers.h#L748-L752" }
+        ],
+        "signedLinks": "Unknown, do not rely on it. The source shows no signature check before the drop, but this was not tested.",
+        "controlStatus": "ArduPilot does not send CONTROL_STATUS at this version: it is not in the definitions ArduPilot is built with."
+      }
     },
     {
       "id": "ardupilot-forward-undecodable",
-      "name": "ArduPilot, MAVn_OPTIONS bit 3 set",
+      "name": "ArduPilot Copter 4.7.3, MAVn_OPTIONS bit 3 set",
       "router": { "behaviour": "broadcast-undecodable" },
-      "provenance": "Read from ArduPilot's source on 2026-12-17, not tested in SITL. With bit 3 (value 8) set in the options parameter (MAVn_OPTIONS) of the link a frame arrives on, which takes effect after a reboot, ArduPilot forwards a frame with a message ID it is not built with, as a broadcast on its other links."
+      "provenance": "Read from source, not tested in SITL. With bit 3 (FORWARD_BAD_CRC, value 8) set in MAVn_OPTIONS of the link a frame arrives on, ArduPilot forwards a frame with a message ID it is not built with, unchanged, as a broadcast. It goes only to other links on which ArduPilot has already heard traffic, and never to or from a link with bit 1 (NO_FORWARD) set. Set the bit on every link that carries payload messages: the payload link and each ground station link.",
+      "source": {
+        "firmware": "ArduPilot Copter-4.7.3",
+        "commit": "d9c5097c3d8333435712ffed86bca8ce00c4bb46",
+        "parameter": "MAVn_OPTIONS bit 3 FORWARD_BAD_CRC (value 8) on each link that carries payload messages. Reboot required. Leave bit 1 NO_FORWARD clear on those links.",
+        "references": [
+          { "what": "Forwarding of a bad-CRC frame", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/MAVLink_routing.cpp#L110-L118" },
+          { "what": "A frame with no target is broadcast on links with a learned route", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/MAVLink_routing.cpp#L180-L245" },
+          { "what": "Private links (NO_FORWARD) get no forwarded frames", "url": "https://github.com/ArduPilot/ardupilot/blob/d9c5097c3d8333435712ffed86bca8ce00c4bb46/libraries/GCS_MAVLink/GCS_Common.cpp#L195-L197" },
+          { "what": "The forwarded frame keeps its bytes", "url": "https://github.com/ArduPilot/pymavlink/blob/ec06837a50688b5974094876c3c9d1b8bf86629d/generator/C/include_v2.0/mavlink_helpers.h#L866-L878" }
+        ],
+        "signedLinks": "Unknown, do not rely on it. The source suggests the frame is forwarded without its signature being checked, but this was not tested.",
+        "controlStatus": "ArduPilot does not send CONTROL_STATUS at this version. With bit 3 set it forwards one that another component sends, as a broadcast."
+      }
     },
     {
-      "id": "px4-unsigned",
-      "name": "PX4, unsigned link",
+      "id": "px4",
+      "name": "PX4 v1.18.0",
+      "router": { "behaviour": "drop-undecodable" },
+      "provenance": "Read from source, not tested in SITL. The parser reports a frame with a message ID PX4 is not built with as a bad CRC, and PX4's receiver acts only on frames that parse, so it drops the frame whatever MAV_n_FORWARD is. PX4's default build uses common.xml, so CONTROL_STATUS (development.xml) is dropped too, except on builds set to the development dialect.",
+      "source": {
+        "firmware": "PX4 v1.18.0",
+        "commit": "935addf1d6bec6e955b155494a52e7eb4b750eb3",
+        "parameter": "No parameter forwards an unknown message ID. MAV_n_FORWARD (instances 0, 1, 2; defaults 1, 0, 0; reboot required) must be 1 on both links for any forwarding, of upstream messages too.",
+        "references": [
+          { "what": "The receiver acts only on a frame that parses", "url": "https://github.com/PX4/PX4-Autopilot/blob/935addf1d6bec6e955b155494a52e7eb4b750eb3/src/modules/mavlink/mavlink_receiver.cpp#L3909-L3913" },
+          { "what": "MAV_n_FORWARD", "url": "https://github.com/PX4/PX4-Autopilot/blob/935addf1d6bec6e955b155494a52e7eb4b750eb3/src/modules/mavlink/module.yaml#L104-L117" },
+          { "what": "Forwarding between instances", "url": "https://github.com/PX4/PX4-Autopilot/blob/935addf1d6bec6e955b155494a52e7eb4b750eb3/src/modules/mavlink/mavlink_main.cpp#L610-L665" },
+          { "what": "The default dialect is common", "url": "https://github.com/PX4/PX4-Autopilot/blob/935addf1d6bec6e955b155494a52e7eb4b750eb3/src/modules/mavlink/Kconfig#L7-L12" },
+          { "what": "mavlink_parse_char returns 0 for a bad-CRC frame (pymavlink at PX4's pin)", "url": "https://github.com/ArduPilot/pymavlink/blob/5977f44504f01715a44bed44a4601e6c12cef92d/generator/C/include_v2.0/mavlink_helpers.h#L1004-L1021" }
+        ],
+        "signedLinks": "Unknown, do not rely on it. The source drops the frame before any signature check, but this was not tested.",
+        "controlStatus": "PX4 does not send CONTROL_STATUS at this version."
+      }
+    },
+    {
+      "id": "mavlink-router",
+      "name": "mavlink-router",
       "router": { "behaviour": "broadcast-undecodable" },
-      "provenance": "Read from PX4's source on 2026-12-17, not tested in SITL. PX4 forwards a MAVLink 2 frame with a message ID it is not built with when the link it arrives on has no signing. What it does with such a frame on a signed link is not verified."
+      "provenance": "Read from source, not tested. The specification's own example. mavlink-router leaves the target unset for a message ID it does not know, skips its CRC check, and accepts the message on every endpoint, so it forwards it as a broadcast.",
+      "source": {
+        "firmware": "mavlink-router",
+        "commit": "2362c620f483cef1edd574fb962a373a288e4b9e",
+        "parameter": "None: this is its default.",
+        "references": [
+          { "what": "The target is unset for an unknown message ID", "url": "https://github.com/mavlink-router/mavlink-router/blob/2362c620f483cef1edd574fb962a373a288e4b9e/src/endpoint.cpp#L410-L414" },
+          { "what": "A message with no target is accepted on every endpoint", "url": "https://github.com/mavlink-router/mavlink-router/blob/2362c620f483cef1edd574fb962a373a288e4b9e/src/endpoint.cpp#L562-L563" }
+        ],
+        "signedLinks": "Unknown, do not rely on it.",
+        "controlStatus": "A router; it sends no CONTROL_STATUS."
+      }
     }
   ]
 }

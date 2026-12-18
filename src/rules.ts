@@ -91,6 +91,6 @@ export const RULES = {
   routerDrop: {
     text: 'This Router drops a frame whose message ID it cannot decode. HEARTBEAT and the other upstream messages still pass, so a command can be acknowledged while the report it asks for never arrives.',
     href: `${GP}#several-payload-managers-and-several-payloads`,
-    reading: 'Not a rule of the specification, which has a router that cannot decode this dialect forward on every link. Dropping is what the ArduPilot source shows for a link with its default options: read on 2026-12-17, not tested in SITL.',
+    reading: 'Not a rule of the specification, which has a router that cannot decode this dialect forward on every link. Dropping is what the source of ArduPilot Copter 4.7.3 (default link options) and PX4 v1.18.0 shows: read, not tested in SITL. See the Router presets on the About page.',
   },
 } satisfies Record<string, Rule>;

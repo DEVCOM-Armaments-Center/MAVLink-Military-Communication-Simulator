@@ -60,7 +60,27 @@
               "id": { "$ref": "#/$defs/id" },
               "name": { "type": "string", "minLength": 1 },
               "router": { "$ref": "#/$defs/router" },
-              "provenance": { "type": "string", "minLength": 1, "description": "How the behaviour is known: where it was read, when, and whether it was tested." }
+              "provenance": { "type": "string", "minLength": 1, "description": "How the behaviour is known: where it was read, when, and whether it was tested." },
+              "source": {
+                "type": "object",
+                "description": "Where a firmware reading comes from, pinned so that it can be cited.",
+                "required": ["firmware", "commit", "parameter", "references", "signedLinks", "controlStatus"],
+                "additionalProperties": false,
+                "properties": {
+                  "firmware": { "type": "string", "minLength": 1, "description": "Firmware and release tag read." },
+                  "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+                  "parameter": { "type": "string", "minLength": 1, "description": "The exact per-link parameter and value this behaviour needs." },
+                  "references": {
+                    "type": "array", "minItems": 1,
+                    "items": {
+                      "type": "object", "required": ["what", "url"], "additionalProperties": false,
+                      "properties": { "what": { "type": "string", "minLength": 1 }, "url": { "type": "string", "pattern": "^https://github\\.com/.+/blob/[0-9a-f]{40}/.+#L\\d+" } }
+                    }
+                  },
+                  "signedLinks": { "type": "string", "minLength": 1 },
+                  "controlStatus": { "type": "string", "minLength": 1, "description": "Whether this firmware sends CONTROL_STATUS as the system manager." }
+                }
+              }
             }
           }
         }

@@ -48,7 +48,17 @@ export interface RouterDecl {
 
 /** presets.json: Router settings for named firmware, each stating how its behaviour is known. */
 export interface Presets {
-  routers: { id: string; name: string; router: RouterDecl; provenance: string }[];
+  routers: { id: string; name: string; router: RouterDecl; provenance: string; source?: FirmwareSource }[];
+}
+
+/** Where a firmware reading comes from, pinned so that a TDP can cite it. */
+export interface FirmwareSource {
+  firmware: string;
+  commit: string;
+  parameter: string;
+  references: { what: string; url: string }[];
+  signedLinks: string;
+  controlStatus: string;
 }
 
 /** How the Device behind one function answers each operation, and what it does by itself. */
