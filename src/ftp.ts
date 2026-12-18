@@ -110,7 +110,7 @@ export function ftpDownload(io: Io, me: Peer, server: Peer, path: string, done: 
       if (io.now - heardMs >= IDLE_MS) return fail();
       send(io, server, packet, FTP_RULES.transfer);
       resend();
-    });
+    }, 'timeout');
     resend();
   };
   const start = () => {
@@ -124,11 +124,11 @@ export function ftpDownload(io: Io, me: Peer, server: Peer, path: string, done: 
       if (!active || mine !== attempt) return;
       if (session >= 0) request({ opcode: OP.TerminateSession });
       fail();
-    });
+    }, 'timeout');
   };
   const fail = () => {
     active = false;
-    if (attempt < ATTEMPTS) io.after(BACKOFF_MS * 2 ** (attempt - 1), start);
+    if (attempt < ATTEMPTS) io.after(BACKOFF_MS * 2 ** (attempt - 1), start, 'timeout');
     else { finished = true; done(undefined); }
   };
   start();

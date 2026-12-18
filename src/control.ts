@@ -48,7 +48,7 @@ export function systemManager(decl: OperatorControlDecl | undefined, systemId: n
     // It sends no HEARTBEAT, so the Clients do not try to discover payloads on it.
     start(io) {
       const every = (ms: number, send: () => void) => {
-        const loop = () => { send(); io.after(ms, loop); };
+        const loop = () => { send(); io.after(ms, loop, 'renewal'); };
         io.after(STARTUP_MS, loop);
       };
       if (control) every(CONTROL_STATUS_MS, () => io.send('CONTROL_STATUS', statusFields(control, true), RULES.systemControl));
@@ -58,7 +58,7 @@ export function systemManager(decl: OperatorControlDecl | undefined, systemId: n
         if (state) io.send('EXTENDED_SYS_STATE', { vtol_state: mavlink20.MAV_VTOL_STATE_UNDEFINED, landed_state: mavlink20[state] }, RULES.landedState);
       };
       every(LANDED_STATE_MS, report);
-      for (const t of landed.changesMs) if (t >= STARTUP_MS) io.after(t, report);
+      for (const t of landed.changesMs) if (t >= STARTUP_MS) io.after(t, report, 'state change');
     },
     receive() {},
   };

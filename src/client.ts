@@ -166,7 +166,7 @@ export function client(decl: ClientDecl): Party {
       io.send('PAYLOAD_OPERATION_REQUEST', s.fields, RULES.resend);
       s.heard = io.now;
       watch(io, id);
-    });
+    }, 'timeout');
   /** The definition manifest digests in this Client's release configuration. */
   const supported = decl.dialectSupport === 'none' ? [] : [MANIFEST_SHA256];
   /** What the Client knows of each manager's clock, keyed like `belief`. */
@@ -178,7 +178,7 @@ export function client(decl: ClientDecl): Party {
     const [system, component] = key.split('/').map(Number);
     c.sent = { ts1: utcUsec(io.now) * 1000n, ms: io.now };
     io.send('TIMESYNC', { tc1: 0n, ts1: c.sent.ts1, target_system: system, target_component: component }, RULES.timesyncProbe);
-    io.after(PROBE_MS, () => { if (c.probes === n) probe(io, key); });
+    io.after(PROBE_MS, () => { if (c.probes === n) probe(io, key); }, 'renewal');
   };
   /**
    * The time now on a manager's clock of the given basis, for one payload instance: the Client's own
@@ -254,7 +254,7 @@ export function client(decl: ClientDecl): Party {
       if (probes.get(k) !== id || !pending.has(k)) return;
       probes.delete(k);
       probeEpoch(io, key, from, payloadId, Math.min(2 * wait, BOUNDED_MS));
-    });
+    }, 'timeout');
   };
 
   const operationFields = (io: Io, key: string, f: FunctionBelief | undefined, id: number, payloadId: number, functionId: number, operation: string): Fields => {
@@ -349,7 +349,7 @@ export function client(decl: ClientDecl): Party {
       }
       q.next.unshift(...missing);
       if (!q.now) sendNext();
-    });
+    }, 'timeout');
   };
 
   /** The operator's query or stream command, to the manager at `key`. */
@@ -404,7 +404,7 @@ export function client(decl: ClientDecl): Party {
         const failed = fileKey(s);
         return void io.after(LEASE_PERIOD_MS, () => {
           if (!c.downloading && !c.ftp && c.status && fileKey(c.status) === failed && b.catalogueFile?.crc !== s.catalogue_file_crc) download(io, to, b);
-        });
+        }, 'timeout');
       }
       // PM #validating-documents, checks 1, 3, 5 (without the per-entry match) and 6. shortcut: no schema check at the Client; the engine validates every published catalogue.
       let doc: any;
@@ -521,7 +521,7 @@ export function client(decl: ClientDecl): Party {
     watch(io, id);
     io.after(TIMEOUT_MS, () => {
       if (waiting(id)) Object.assign(b.requests[id], { stage: 'TIMED_OUT', result: 'UNKNOWN' }); // its outcome is unknown
-    });
+    }, 'timeout');
   };
 
   /** A profile operation, built only from a verified profile that the function's catalogue entry binds. */
@@ -566,7 +566,7 @@ export function client(decl: ClientDecl): Party {
     }, RULES.cancel);
     io.after((s.cancelMsec ?? TIMEOUT_MS) + ROUND_TRIP_MS, () => {
       if (s.cancelTime === time && b.requests[id].cancel === 'SENT') b.requests[id].cancel = 'UNKNOWN';
-    });
+    }, 'timeout');
   };
 
   /** The latest CONTROL_STATUS of each system's system manager, by system ID, and of each component about itself, by `system/component`. */
@@ -753,7 +753,7 @@ export function client(decl: ClientDecl): Party {
           if (validated && io.now - pollSentMs <= LEASE_PERIOD_MS) {
             known.lease = 'held';
             cat.leaseFromMs = pollSentMs;
-            io.after(pollSentMs + LEASE_PERIOD_MS - io.now, () => poll(io, from));
+            io.after(pollSentMs + LEASE_PERIOD_MS - io.now, () => poll(io, from), 'renewal');
           }
         }
         if (available && !validated && known.catalogueUri && known.manifest === 'supported' && cat.downloading !== fileKey(s)) {

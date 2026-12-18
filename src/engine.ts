@@ -47,7 +47,12 @@ export interface LogEntry {
   transfer?: number;
   /** Why the Connector lost it, or the Router did not forward it, when so. */
   lost?: string;
+  /** What made its sender send it: the log index of the message the sender was handling, else the kind of trigger. */
+  cause: number | Trigger;
 }
+
+/** What makes a party send a message that no received message caused. */
+export type Trigger = 'startup' | 'renewal' | 'state change' | 'timeout' | 'operator' | 'fault';
 
 /** One simulated MAVLink component. It sees only frames, and acts only through `io`. */
 export interface Party {
@@ -76,7 +81,8 @@ export interface Io {
   /** The Connector's current link speed. */
   bitsPerSecond: number;
   send(name: string, fields: Fields, rule: Rule): void;
-  after(ms: number, action: () => void): void;
+  /** Runs `action` after `ms`; what it sends has the cause of what set the timer, else `trigger` when given. */
+  after(ms: number, action: () => void, trigger?: Trigger): void;
   /** Logs a Device interface exchange between a Payload Manager and its Device; no frame crosses the Connector. */
   device(name: string, fields: Fields, rule: Rule, fromDevice?: boolean): void;
 }
@@ -114,12 +120,16 @@ export function run(declared: Project, scenario: Scenario): Result {
       landedStateAt(project, scenario, Infinity) ? { at: (ms) => landedStateAt(project, scenario, ms), changesMs: (scenario.landedStates ?? []).map((l) => l.atMs) } : undefined)] : []),
   ];
   const log: LogEntry[] = [];
-  const queue: { t: number; n: number; action: () => void }[] = [];
+  // While the run builds the log, a cause is the entry itself; the log indices are known only once it is sorted.
+  type Cause = LogEntry | Trigger;
+  let cause: Cause = 'startup';
+  const pending = () => cause as LogEntry['cause']; // an entry until the end of the run
+  const queue: { t: number; n: number; action: () => void; cause: Cause }[] = [];
   let now = 0;
   let n = 0;
   let bitsPerSecond = project.connector.bitsPerSecond ?? DEFAULT_BPS;
-  const at = (t: number, action: () => void) => {
-    queue.push({ t, n: n++, action });
+  const at = (t: number, action: () => void, why: Cause = cause) => {
+    queue.push({ t, n: n++, action, cause: why });
     queue.sort((a, b) => a.t - b.t || a.n - b.n);
   };
   const busyUntil = new Map<string, number>();
@@ -133,7 +143,7 @@ export function run(declared: Project, scenario: Scenario): Result {
     return [p.id, lastBelief.get(p.id)!.copy];
   }));
   const note = (from: string, to: string[], name: string, fields: Fields, rule: Rule) =>
-    log.push({ sentMs: now, receivedMs: now, from, to, name, fields, frame: [], rule, beliefs: beliefs() });
+    log.push({ sentMs: now, receivedMs: now, from, to, name, fields, frame: [], rule, beliefs: beliefs(), cause: pending() });
 
   // Connector Faults: which directions are down, and the drops, delays and duplicates still to apply.
   const down = { uplink: false, downlink: false };
@@ -177,7 +187,7 @@ export function run(declared: Project, scenario: Scenario): Result {
     for (let copy = 0; copy < copies; copy++) {
       const receivedMs = Math.max(now, busyUntil.get(line) ?? 0) + (frame.length * BITS_PER_BYTE * 1000) / bitsPerSecond + (copy ? 0 : delay);
       busyUntil.set(line, receivedMs);
-      const entry: LogEntry = { sentMs: now, receivedMs, from, to, name, fields: {}, frame, rule, beliefs: {} };
+      const entry: LogEntry = { sentMs: now, receivedMs, from, to, name, fields: {}, frame, rule, beliefs: {}, cause: pending() };
       log.push(entry);
       if (lost) {
         Object.assign(entry, { fields: sent, beliefs: beliefs(), lost });
@@ -186,8 +196,10 @@ export function run(declared: Project, scenario: Scenario): Result {
       at(receivedMs, () => {
         const message = parse(frame);
         entry.fields = display(message);
+        cause = entry;
         for (const r of onConnector) r.receive(message, io(r));
         entry.beliefs = beliefs();
+        cause = entry.cause as unknown as Cause; // the Router's forward is the same message, with the same cause
         arrived?.();
       });
     }
@@ -200,7 +212,7 @@ export function run(declared: Project, scenario: Scenario): Result {
     get bitsPerSecond() {
       return bitsPerSecond;
     },
-    after: (ms, action) => at(now + ms, action),
+    after: (ms, action, trigger) => at(now + ms, action, trigger),
     device(name, fields, rule, fromDevice = false) {
       const device = `${party.id}-device`;
       note(fromDevice ? device : party.id, [fromDevice ? party.id : device], name, fields, rule);
@@ -214,7 +226,7 @@ export function run(declared: Project, scenario: Scenario): Result {
       // With a Router each party has its own link to it; a Payload Manager's is the Connector.
       carry(party.id, frame, name, rule, [], managerSide ? 'downlink' : undefined, () => {
         const { to, rule: why, lost } = drone.forward(frame, party.id, parties.map((p) => p.id));
-        if (lost) return log.push({ sentMs: now, receivedMs: now, from: ROUTER, to: [], name, fields: display(parse(frame)), frame, rule: why, beliefs: beliefs(), lost });
+        if (lost) return log.push({ sentMs: now, receivedMs: now, from: ROUTER, to: [], name, fields: display(parse(frame)), frame, rule: why, beliefs: beliefs(), lost, cause: pending() });
         const onward = others.filter((p) => to.includes(p.id));
         // shortcut: one transmission to the Payload Managers and one to the Clients, so the links on a side share a queue; queue each link by itself if their load ever differs enough to show.
         const managers = onward.filter((p) => p.role === 'Payload Manager');
@@ -224,27 +236,30 @@ export function run(declared: Project, scenario: Scenario): Result {
     },
   });
 
-  for (const f of scenario.faults ?? []) at(f.atMs, () => apply(f));
+  for (const f of scenario.faults ?? []) at(f.atMs, () => apply(f), 'fault');
   for (const p of parties) p.start(io(p));
   for (const a of scenario.actions ?? []) {
     const party = parties.find((p) => p.id === a.client);
     const manager = project.payloadManagers.find((m) => m.id === a.manager);
     // A manager the Project does not have is no manager the Client knows: the action does nothing.
-    at(a.atMs, () => party?.act?.(a, io(party), a.manager === undefined ? undefined : manager ? componentKey(manager.systemId, manager.componentId) : ''));
+    at(a.atMs, () => party?.act?.(a, io(party), a.manager === undefined ? undefined : manager ? componentKey(manager.systemId, manager.componentId) : ''), 'operator');
   }
-  for (const c of scenario.inventoryChanges ?? []) at(c.atMs, () => parties.find((p) => p.id === c.manager)?.change?.(c));
+  for (const c of scenario.inventoryChanges ?? []) at(c.atMs, () => parties.find((p) => p.id === c.manager)?.change?.(c), 'state change');
   for (const l of scenario.linkSpeeds ?? []) {
     at(l.atMs, () => {
       bitsPerSecond = l.bitsPerSecond;
       for (const p of parties) p.linkChanged?.(io(p));
-    });
+    }, 'state change');
   }
   while (queue.length && queue[0].t <= scenario.untilMs) {
     const next = queue.shift()!;
     now = next.t;
+    cause = next.cause;
     next.action();
   }
   const shown = log.filter((e) => e.receivedMs <= scenario.untilMs).sort((a, b) => a.receivedMs - b.receivedMs);
+  const index = new Map(shown.map((e, i) => [e, i]));
+  for (const e of shown) if (typeof e.cause === 'object') e.cause = index.get(e.cause)!;
   const speedAt = (ms: number) => (scenario.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
     ?? project.connector.bitsPerSecond ?? DEFAULT_BPS;
   return {

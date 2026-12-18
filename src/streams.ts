@@ -7,6 +7,7 @@ import { INHIBIT_RULES } from './inhibitions.ts';
 import { mavlink20 } from './mavlink.ts';
 import { BITS_PER_BYTE, BUDGET_SHARE, REPLY_WINDOW_MS } from './numbers.ts';
 import { GP, type Rule, RULES, STREAM_RULES } from './rules.ts';
+import type { Trigger } from './engine.ts';
 
 
 const MAX_SELECTOR = 65534;
@@ -44,7 +45,7 @@ export interface StreamHost {
   /** Sends one new report of a function, or of the manager when `target` is absent; `correlation` answers a catalogue-status query. */
   report(message: Report, target: Rec | undefined, rule: Rule, correlation?: { request_id: number; session_id: number }): void;
   statustext(text: string, rule: Rule): void;
-  after(ms: number, action: () => void): void;
+  after(ms: number, action: () => void, trigger?: Trigger): void;
 }
 
 interface StreamRule {
@@ -119,9 +120,9 @@ export function streams(host: StreamHost) {
       const tick = () => {
         if (timers.get(key) !== timer) return;
         host.report(message, r.target, STREAM_RULES.scheduled);
-        host.after(timer.intervalMs, tick);
+        host.after(timer.intervalMs, tick, 'renewal');
       };
-      host.after(timer.intervalMs, tick);
+      host.after(timer.intervalMs, tick, 'renewal');
     }
   }
 

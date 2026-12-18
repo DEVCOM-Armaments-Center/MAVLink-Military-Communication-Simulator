@@ -50,7 +50,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       type: mavlink20.MAV_TYPE_ONBOARD_CONTROLLER, autopilot: mavlink20.MAV_AUTOPILOT_INVALID,
       system_status: mavlink20.MAV_STATE_ACTIVE,
     }, RULES.heartbeat);
-    io.after(1000, heartbeat);
+    io.after(1000, heartbeat, 'renewal');
   };
 
   // The current inventory, and its catalogue: republished as a complete file, under a new revision, at each change.
@@ -84,7 +84,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
   };
   const sequenceLoop = () => {
     currentSequence();
-    io.after(CURRENT_SEQUENCE_MS, sequenceLoop);
+    io.after(CURRENT_SEQUENCE_MS, sequenceLoop, 'renewal');
   };
   /** A profile event the Device triggered, sent as EVENT when a bound profile binds it to the events service. */
   const sendEvent = (fn: Fn, pe: { eventId: string; data?: Record<string, number> }) => {
@@ -187,7 +187,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
           io.device(`Device interface: ${ev.profileEvent.eventId}`, { ...at, ...ev.profileEvent.data }, RULES.device, true);
           sendEvent(fn, ev.profileEvent);
         }
-      });
+      }, 'state change');
     }
     // shortcut: a Device event for an inhibition or measurement the catalogue does not list is ignored.
     for (const ev of fn.behaviour?.inhibitions ?? []) {
@@ -202,7 +202,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
           role: ev.measurementRole ? short('PAYLOAD_INHIBIT_MEASUREMENT_ROLE_', ev.measurementRole) : rec.role,
         });
         reportInhibit(fn, rec, INHIBIT_RULES.reported);
-      });
+      }, 'state change');
     }
     for (const ev of fn.behaviour?.measurements ?? []) {
       io.after(ev.atMs, () => {
@@ -214,20 +214,20 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
         const moved = validity !== rec.validity || health !== rec.health;
         Object.assign(rec, { value: ev.value ?? NaN, validity, health });
         if (moved) measurementChanged(fn, rec); // a new value alone waits for a request or the schedule
-      });
+      }, 'state change');
     }
     const lostAt = fn.behaviour?.linkLostAtMs;
     if (lostAt !== undefined) {
       io.after(lostAt, () => {
         io.device('Device interface: link to the device lost', at, INHIBIT_RULES.deviceLost, true);
         fn.lost = true;
-      });
+      }, 'state change');
     }
     for (const ev of fn.behaviour?.resource?.events ?? []) {
       io.after(ev.atMs, () => {
         io.device(`Device interface: ${ev.change}`, { payload_id: fn.p.payloadId, function_id: fn.f.functionId, change_source: ev.changeSource }, RULES.device, true);
         fn.ops.unitsEvent(ev.change, short('PAYLOAD_CHANGE_SOURCE_', ev.changeSource));
-      });
+      }, 'state change');
     }
   };
   const find = (payloadId: number, functionId: number) => functions.find(({ p, f }) => p.payloadId === payloadId && f.functionId === functionId);
@@ -255,7 +255,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const generation = ++fn.generation;
     io.after(RENEW_MS, () => {
       if (fn.generation === generation && io.now <= fn.renewUntil) reportState(fn, RULES.renewal);
-    });
+    }, 'renewal');
   };
   /** A lifecycle change: renewed while kept current, then for three validity periods after leaving. */
   const changed = (fn: Fn) => {
@@ -288,7 +288,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       inhibit_id: rec.id, measurement_id: rec.measurementId, inhibit_state: rec.state, inhibit_reason: rec.reason, measurement_role: rec.role,
     }, rule);
     const generation = ++rec.generation;
-    io.after(INHIBIT_RENEW_MS, () => { if (rec.generation === generation) reportInhibit(fn, rec, INHIBIT_RULES.reported); });
+    io.after(INHIBIT_RENEW_MS, () => { if (rec.generation === generation) reportInhibit(fn, rec, INHIBIT_RULES.reported); }, 'renewal');
   };
   const reportInhibits = (fn: Fn) => fn.inhibits.forEach((rec) => reportInhibit(fn, rec, INHIBIT_RULES.reported));
   /** One new PAYLOAD_MEASUREMENT observation; its value is NaN unless VALID. */
@@ -355,7 +355,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     const send = () => {
       if (n !== ownStream || down) return;
       io.send('CONTROL_STATUS', statusFields(ownControl ?? { main: 0, secondary: [], takeover: true }, false), RULES.controlGranted);
-      if (ownControl?.main) io.after(CONTROL_STATUS_MS, send);
+      if (ownControl?.main) io.after(CONTROL_STATUS_MS, send, 'renewal');
     };
     send();
   };
@@ -567,7 +567,7 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       inhibitIds: inhibits.map((r) => r.id), measurementIds: measures.map((r) => r.id),
     })),
     catalogue: !!decl.catalogue,
-    after: (ms, action) => io.after(ms, action),
+    after: (ms, action, trigger) => io.after(ms, action, trigger),
     ack,
     report(message, target, rule, correlation) {
       const fn = target && find(target.payloadId, target.functionId)!;
