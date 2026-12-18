@@ -55,6 +55,11 @@ export const BLOCKS = [
     previousStatement: 'device', nextStatement: 'device',
   },
   {
+    type: 'device_profile_event', colour: DEVICE, tooltip: 'The Device triggers a profile event; the Payload Manager sends it as EVENT when a bound profile binds it to the events service. Its data is kept as entered in the JSON.',
+    message0: 'at %1 s, it triggers profile event %2', args0: [seconds('SECONDS'), { type: 'field_input', name: 'EVENT', text: 'event' }],
+    previousStatement: 'device', nextStatement: 'device',
+  },
+  {
     type: 'device_inhibition', colour: DEVICE, tooltip: 'An inhibition source the catalogue lists for the function sets or clears; every one starts CLEAR.',
     message0: 'at %1 s, inhibition %2 becomes %3', args0: [seconds('SECONDS'), id('INHIBIT', 1), dropdown('STATE', ['ACTIVE', 'CLEAR', 'UNKNOWN', 'FAULT'].map((v) => [v, `PAYLOAD_INHIBIT_STATE_${v}`]))],
     previousStatement: 'device', nextStatement: 'device',
@@ -170,7 +175,8 @@ const deviceBlock = (d: DeviceBehaviour): Block => ({
       ]),
       ...(d.events ?? []).map((e) => (e.activationState
         ? { type: 'device_event', ...rest(e, ['atMs', 'activationState', 'changeSource']), fields: { SECONDS: e.atMs / 1000, STATE: e.activationState, SOURCE: e.changeSource } }
-        : { type: 'device_health', ...rest(e, ['atMs', 'health']), fields: { SECONDS: e.atMs / 1000, HEALTH: e.health } })),
+        : e.health ? { type: 'device_health', ...rest(e, ['atMs', 'health']), fields: { SECONDS: e.atMs / 1000, HEALTH: e.health } }
+          : { type: 'device_profile_event', ...rest({ ...e, profileEvent: { ...e.profileEvent, eventId: undefined } }, ['atMs']), fields: { SECONDS: e.atMs / 1000, EVENT: e.profileEvent!.eventId } })),
       ...(d.inhibitions ?? []).map((i) => ({ type: 'device_inhibition', ...rest(i, ['atMs', 'inhibitId', 'inhibitState']), fields: { SECONDS: i.atMs / 1000, INHIBIT: i.inhibitId, STATE: i.inhibitState } })),
       ...(d.resource ? [{
         type: 'device_units', fields: { CAPACITY: d.resource.capacity }, ...rest(d.resource, ['capacity', 'events']),
@@ -193,6 +199,10 @@ function deviceOf(b: Block): DeviceBehaviour {
     if (s.type === 'device_unit_fate' && activate) activate.unit = g.UNIT as any; // shortcut: ignored without an ACTIVATE block; warn on the block if visitors trip on it
     if (s.type === 'device_event') events.push({ atMs: ms(g.SECONDS), activationState: String(g.STATE), changeSource: g.SOURCE as any, ...restOf(s) });
     if (s.type === 'device_health') events.push({ atMs: ms(g.SECONDS), health: String(g.HEALTH), ...restOf(s) });
+    if (s.type === 'device_profile_event') {
+      const { profileEvent, ...more } = restOf(s);
+      events.push({ atMs: ms(g.SECONDS), profileEvent: { eventId: String(g.EVENT), ...profileEvent }, ...more });
+    }
     if (s.type === 'device_inhibition') inhibitions.push({ atMs: ms(g.SECONDS), inhibitId: Number(g.INHIBIT), inhibitState: String(g.STATE), ...restOf(s) });
     if (s.type === 'device_units') {
       const unitEvents = unchain(s.inputs?.EVENTS).map((e) => ({ atMs: ms(e.fields!.SECONDS), change: e.fields!.CHANGE as any, changeSource: e.fields!.SOURCE as any }));

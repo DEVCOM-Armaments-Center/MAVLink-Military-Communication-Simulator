@@ -11,17 +11,13 @@
       "functionId": 2,
       "actions": [{ "actionId": 1, "durationMs": 600000, "outcome": "succeeds", "result": { "file_id": 44 } }],
       "events": [
-        {
-          "atMs": 8000,
-          "activationState": "PAYLOAD_ACTIVATION_STATE_INACTIVE",
-          "changeSource": "PAYLOAD_CHANGE_SOURCE_FUNCTION",
-          "profileEvent": { "eventId": "recording_stopped", "data": { "file_id": 44, "reason": 1 } }
-        }
+        { "atMs": 8000, "activationState": "PAYLOAD_ACTIVATION_STATE_INACTIVE", "changeSource": "PAYLOAD_CHANGE_SOURCE_FUNCTION" },
+        { "atMs": 8000, "profileEvent": { "eventId": "recording_stopped", "data": { "file_id": 44, "reason": 1 } } }
       ]
     }
   ],
   "actions": [{ "atMs": 6000, "client": "gcs", "payloadId": 12, "functionId": 2, "profile": { "action": 1, "input": { "channel": 2, "duration_s": 3600 } } }],
-  "faults": [{ "atMs": 7000, "fault": "drop", "direction": "downlink", "message": "EVENT", "count": 1 }],
+  "faults": [{ "atMs": 7000, "fault": "drop", "direction": "downlink", "message": "EVENT" }],
   "checkpoints": [
     {
       "label": "The Client has read the events metadata over MAVLink FTP, and it defines recording_stopped under its eventScope ID",
