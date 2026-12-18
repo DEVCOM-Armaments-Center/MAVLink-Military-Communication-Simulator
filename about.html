@@ -54,94 +54,99 @@
     <p>
       The simulator shows the MAVLink-M
       <a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html">generic payload service</a>
-      between Clients and Payload Managers across a drone-payload Connector. Every message is a real MAVLink 2 frame,
-      built with the library generated from the dialect. The specification stays the source of truth: the simulator
-      illustrates it, and does not test a real implementation for conformance.
+      between Clients and Payload Managers across a drone-payload Connector. Each message is a real MAVLink 2 frame.
+      The simulator makes each frame with the library that is generated from the dialect. The specification is the
+      reference. The simulator shows the specification. The simulator does not do a conformance test of a real
+      implementation.
     </p>
 
     <h2 id="compatibility">Compatibility</h2>
     <p>
-      The payload service uses only messages from <code>common.xml</code> and <code>minimal.xml</code>, and the dialect's
-      own messages, whose IDs lie in the block 53000 to 53999 that MAVLink reserves for the dialect. It reaches a Payload
-      Manager behind the drone on one condition:
+      The payload service uses only messages from <code>common.xml</code>, <code>minimal.xml</code> and the dialect. MAVLink
+      reserves IDs 53000 to 53999 for the dialect messages. The service can operate with a Payload Manager behind the
+      drone only if this condition is true:
     </p>
-    <p><strong>Every router between a Client and a Payload Manager must either be built with the dialect, or forward the frames it cannot decode.</strong></p>
+    <p><strong>Make sure that each router between a Client and a Payload Manager decodes the dialect, or forwards the frames that it cannot decode.</strong></p>
     <ul>
-      <li>A router built with the dialect reads each message's target and routes by it.</li>
+      <li>A router that decodes the dialect reads the target of each message. The router uses this target to route the message.</li>
       <li>
-        A router that forwards what it cannot decode sends every <code>PAYLOAD_*</code> message on every other link. Each
-        Payload Manager ignores a request not addressed to it, and each Client discards a status that names another
-        requester, so the service still works
+        A router that forwards the frames that it cannot decode sends all <code>PAYLOAD_*</code> messages on all other
+        links. Each Payload Manager ignores a request that has a different addressee. Each Client discards a status that
+        names a different requester. Thus the service operates correctly
         (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#several-payload-managers-and-several-payloads">Several Payload Managers and Several Payloads</a>).
       </li>
       <li>
-        A router that drops what it cannot decode still passes <code>HEARTBEAT</code>, <code>COMMAND_LONG</code> and
-        <code>COMMAND_ACK</code>. A Client finds the Payload Manager and has its commands acknowledged, and no
-        <code>PAYLOAD_*</code> message ever arrives. The service does not work across such a router, and nothing on the
-        link says why. The specification has no rule for this case; it comes from firmware source.
+        A router that drops the frames that it cannot decode still forwards <code>HEARTBEAT</code>,
+        <code>COMMAND_LONG</code> and <code>COMMAND_ACK</code>. The Client finds the Payload Manager and receives
+        <code>COMMAND_ACK</code> for its commands. But no <code>PAYLOAD_*</code> message arrives. The service does not
+        operate across this router, and the link does not show the cause. The specification has no rule for this
+        condition. This data comes from the firmware source code.
       </li>
     </ul>
     <p>
-      <strong>Operator control needs <code>development.xml</code> too.</strong> Where a system uses the operator control
-      protocol, the Payload Manager learns who is in control from <code>CONTROL_STATUS</code>, a
-      <code>development.xml</code> message, not an upstream common one. A router that cannot decode it forwards it on every
-      link or drops it, like any dialect message; dropped, the Payload Manager never applies operator control.
-      <code>MAV_CMD_REQUEST_OPERATOR_CONTROL</code> rides in <code>COMMAND_LONG</code> and passes either way
+      <strong>Operator control also uses <code>development.xml</code>.</strong> If a system uses the operator control
+      protocol, the Payload Manager finds the system in control from <code>CONTROL_STATUS</code>.
+      <code>CONTROL_STATUS</code> is a <code>development.xml</code> message, not a <code>common.xml</code> message. A
+      router that cannot decode it forwards it on all links or drops it, as with all dialect messages. If the router drops
+      it, the Payload Manager never applies operator control. <code>MAV_CMD_REQUEST_OPERATOR_CONTROL</code> is in
+      <code>COMMAND_LONG</code>. Both types of router forward it
       (<a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html#operator-control">Operator Control</a>).
-      Here a Router built with the dialect also decodes the <code>development.xml</code> revision the release pins.
+      In the simulator, a Router that decodes the dialect also decodes the <code>development.xml</code> revision that
+      this release uses.
     </p>
 
     <h2 id="routers">Router presets</h2>
     <p>
-      The Router select puts the drone between the Clients and the Payload Managers. Each preset is one of the three
-      behaviours above, and states how that behaviour is known: the firmware release and commit read, the source lines,
-      and the exact parameter on each link. Every firmware preset was read from source and not tested in SITL. On a
-      signed link the behaviour is unknown: do not rely on it. Neither ArduPilot Copter 4.7.3 nor PX4 v1.18.0 sends
-      <code>CONTROL_STATUS</code> as the system manager, so on those autopilots no Payload Manager receives operator
-      control from the vehicle. Board-specific defaults were not checked.
+      The Router select puts the drone between the Clients and the Payload Managers. Each preset uses one of the three
+      behaviours above. Each preset also gives the source of its data: the firmware release and commit, the source
+      lines, and the exact parameter on each link. Each firmware preset comes from the source code, not from a test in
+      SITL. Do not rely on a preset on a signed link. Its behaviour on a signed link is unknown. ArduPilot Copter 4.7.3
+      and PX4 v1.18.0 do not send <code>CONTROL_STATUS</code> as the system manager. Thus, on these autopilots, no
+      Payload Manager receives operator control from the vehicle. Nobody checked the defaults for specific boards.
     </p>
     <dl id="presets"></dl>
 
-    <h2 id="who-implements">Who implements what</h2>
+    <h2 id="who-implements">Requirements for each party</h2>
     <p>
-      The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. It
-      goes with the payload: demating the payload takes the Payload Manager and its link down, and mating one brings up
-      a Payload Manager with a new <code>manager_epoch</code>. The Router and the autopilot are on the aircraft side,
-      with the Clients beyond them.
+      The Payload Manager is on the payload side of the Connector, as the parent connector specification requires. The
+      Payload Manager moves with the payload. When you demate the payload, the Payload Manager and its link stop. When
+      you mate a payload, a Payload Manager starts with a new <code>manager_epoch</code>. The Router and the autopilot are
+      on the aircraft side. The Clients are behind them.
     </p>
     <p>
-      Each row comes from one bullet of the specification's "How to Implement" lists, or from the router rule above.
-      The requirements panel shows the Payload Manager's items for the Project you run, with sizes and rates.
+      Each row comes from one bullet of the "How to Implement" lists in the specification, or from the router rule
+      above. The "Requirements for the payload" panel shows the items of the Payload Manager for the Project that you
+      run, with sizes and rates.
     </p>
     <table id="responsibilities"></table>
 
-    <h2 id="simulator-readings">The simulator's readings</h2>
+    <h2 id="simulator-readings">Simulator interpretations</h2>
     <p>
-      Where the specification does not settle a point, the simulator decides, and marks the decision as a reading.
-      Each one below is a question for your TDP, or for the dialect upstream.
+      The specification does not give a rule for some points. For these points, the simulator makes a decision and
+      marks it as a simulator interpretation. Each item below is a question for your TDP, or for the upstream dialect.
     </p>
     <ul id="readings"></ul>
 
-    <h2 id="chosen-numbers">Numbers the simulator chose</h2>
+    <h2 id="chosen-numbers">Numbers that the simulator selected</h2>
     <p>
-      The specification gives examples of these values, or none. Your TDP must fix its own. These are the ones every
-      run here uses.
+      The specification gives examples of these values, or it gives no values. Your TDP must set its own values. All
+      runs in the simulator use the values below.
     </p>
     <table id="numbers"></table>
 
-    <h2 id="out-of-scope">What the simulator does not cover</h2>
+    <h2 id="out-of-scope">What the simulator does not include</h2>
     <ul>
-      <li>Gateways, and the rules for original system and component IDs. A Router forwards frames unchanged; a Gateway re-presents a payload under its own identity, and is not simulated.</li>
-      <li>Bound services: Camera, Gimbal v2, gripper, winch, parachute commands, distance sensor, storage information. Each Example names the service its real counterpart would use.</li>
-      <li>Camera and gimbal control: other MAVLink services and libraries cover them, so there is no camera or gimbal Example.</li>
-      <li>Store messages and ESAD-specific messages: <code>ESAD_ARMING</code>, <code>ESAD_STATE</code>, <code>ESAD_CONFIG</code>, the <code>esad</code> catalogue binding, <code>MAV_CMD_MAVLINK_M_STORE_SAFE</code> and the other store commands. The ESAD Example uses generic operations only.</li>
-      <li>Authentication. Every requester is authenticated here; step 2 of the processing order checks only that the requester IDs match the packet source.</li>
-      <li>MAVLink 2 signing. Links are unsigned here; real deployments must sign them.</li>
-      <li>Message reordering, and more than one path between two parties.</li>
-      <li>HTTPS hosting of the catalogue and profiles.</li>
-      <li>The ArduPilot dialect, and any dialect other than military, development, common, standard and minimal.</li>
-      <li>RAM estimates. The requirements list gives factual costs only.</li>
-      <li>Normative conformance testing of real implementations.</li>
+      <li>Gateways, and the rules for original system and component IDs. A Router forwards frames without changes. A Gateway shows a payload with the identity of the Gateway. The simulator does not include Gateways.</li>
+      <li>Bound services: Camera, Gimbal v2, gripper, winch, parachute commands, distance sensor, storage information. Each Example gives the name of the service that a real payload of this type uses.</li>
+      <li>Camera and gimbal control. Other MAVLink services and libraries do this control. Thus the simulator has no camera or gimbal Example.</li>
+      <li>Store messages and ESAD-specific messages: <code>ESAD_ARMING</code>, <code>ESAD_STATE</code>, <code>ESAD_CONFIG</code>, the <code>esad</code> catalogue binding, <code>MAV_CMD_MAVLINK_M_STORE_SAFE</code> and the other store commands. The ESAD Example uses only generic operations.</li>
+      <li>Authentication. The simulator accepts all requesters as authenticated. Step 2 of the processing order only checks that the requester IDs are the same as the packet source.</li>
+      <li>MAVLink 2 signing. <strong>WARNING: Sign all MAVLink 2 links in a real system.</strong> The simulator does not sign frames.</li>
+      <li>Messages that arrive out of sequence, and more than one path between two parties.</li>
+      <li>The catalogue and profiles on an HTTPS server.</li>
+      <li>The ArduPilot dialect, and all dialects other than military, development, common, standard and minimal.</li>
+      <li>RAM estimates. The requirements list gives only calculated costs.</li>
+      <li>Conformance tests of real implementations.</li>
       <li>Phone and tablet layouts. The simulator is for desktop browsers.</li>
     </ul>
     <script type="module" src="/src/about.ts"></script>

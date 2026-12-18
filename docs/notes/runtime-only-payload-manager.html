@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Operating a payload without a catalogue</title>
+    <title>How to operate a payload without a catalogue</title>
     <style>
       body { font: 16px/1.5 system-ui, sans-serif; color: #0f172a; max-width: 50rem; margin: 0 auto; padding: 16px; }
       h1 { font-size: 20px; } h2 { font-size: 16px; } a { color: #1d4ed8; }
@@ -14,81 +14,84 @@
   </head>
   <body>
     <p><a href="../../about.html">About the simulator</a> · <a href="../../">Back to the simulator</a></p>
-    <h1>Operating a payload without a catalogue</h1>
+    <h1>How to operate a payload without a catalogue</h1>
     <p>
-      <strong>This is the simulator's reading, not a rule of the dialect.</strong> The dialect does not define a
-      Runtime-only tier. Until the dialect or your connector specification states it, a Client written strictly to the
-      specification is not guaranteed to discover such a Payload Manager completely.
+      <strong>Simulator interpretation:</strong> This page is not a rule of the dialect. The dialect does not define a
+      Runtime-only tier. Until the dialect or your connector specification states it, a Client that follows only the
+      specification can fail to find all payloads and functions of this Payload Manager.
     </p>
     <p>
-      A <strong>Runtime-only Payload Manager</strong> presents its payload functions through the MAVLink-M generic
-      payload protocol without publishing a payload catalogue, so it needs no MAVLink FTP server and no metadata files.
-      Clients can still discover, monitor, arm, disarm, activate, and deactivate its functions.
+      A <strong>Runtime-only Payload Manager</strong> shows its payload functions through the MAVLink-M generic
+      payload protocol. It does not publish a payload catalogue. Thus a MAVLink FTP server and metadata files are not
+      necessary. Clients can still find, monitor, arm, disarm, activate and deactivate its functions.
     </p>
     <p>
-      References are to the
+      The references are to the
       <a href="https://mavlink-m.dronecode.org/en/services/generic_payload.html">generic payload guide</a> ("GP") and the
       <a href="https://mavlink-m.dronecode.org/en/services/payload_metadata.html">payload catalogue guide</a> ("PM").
     </p>
 
-    <h2>How it works</h2>
+    <h2>How it operates</h2>
     <ol>
-      <li><strong>The manager names its dialect release.</strong> It sends <code>PAYLOAD_CATALOGUE_STATUS</code> after
-        startup, on every change, and on request, with state <code>UNAVAILABLE</code>, its real
-        <code>definition_manifest_sha256</code>, zero catalogue revision and CRC, and payload and function counts 65535
-        (unknown). The digest is how a Client learns which release's meanings the payload uses. A Client that supports
+      <li><strong>The manager identifies its dialect release.</strong> The manager sends
+        <code>PAYLOAD_CATALOGUE_STATUS</code> after startup, after each change, and when a Client queries it. The message
+        has these values: state <code>UNAVAILABLE</code>, the real <code>definition_manifest_sha256</code>, zero for the
+        catalogue revision and CRC, and 65535 (unknown) for the payload and function counts. From the digest, a Client
+        finds which release gives the meanings of the payload values. A Client that supports
         that release "interprets the payload messages, with or without the catalogue" (PM, Versions).</li>
-      <li><strong>Functions describe themselves at runtime.</strong> <code>PAYLOAD_INFO</code> carries each function's
-        identity, type, activation pattern, and capability flags. The flags list the generic operations the function
-        accepts (GP, Discovery).</li>
-      <li><strong>Generic operations need no metadata.</strong> A Client sends <code>PAYLOAD_OPERATION_REQUEST</code>
+      <li><strong>Each function gives its description at runtime.</strong> <code>PAYLOAD_INFO</code> contains the
+        identity, type, activation pattern and capability flags of each function. The flags list the generic operations
+        that the function accepts (GP, Discovery).</li>
+      <li><strong>Generic operations do not use metadata.</strong> A Client sends <code>PAYLOAD_OPERATION_REQUEST</code>
         with the generic operation (<code>ARM</code>, <code>DISARM</code>, <code>ACTIVATE</code>,
-        <code>DEACTIVATE</code>, <code>RESET</code>, <code>RUN_SELF_TEST</code>) and the profile fields zero. The manager
-        answers with <code>PAYLOAD_OPERATION_STATUS</code> after the same processing order as any request.</li>
-      <li><strong>State is reported as usual.</strong> <code>PAYLOAD_STATE</code>, and <code>PAYLOAD_RESOURCE</code> for
-        a function with finite uses, are queried, streamed, and renewed as for any Payload Manager.</li>
-      <li><strong>Component Metadata is not offered.</strong> A request for <code>COMPONENT_METADATA</code> is answered
-        <code>UNSUPPORTED</code>.</li>
+        <code>DEACTIVATE</code>, <code>RESET</code>, <code>RUN_SELF_TEST</code>) and zero in the profile fields. The manager
+        uses the same processing order as for all requests. Then it answers with <code>PAYLOAD_OPERATION_STATUS</code>.</li>
+      <li><strong>The manager reports the state as usual.</strong> Clients query and stream <code>PAYLOAD_STATE</code>,
+        and <code>PAYLOAD_RESOURCE</code> for a function with finite uses, as for all Payload Managers. The manager renews
+        these reports in the usual way.</li>
+      <li><strong>The manager does not supply Component Metadata.</strong> The manager answers <code>UNSUPPORTED</code>
+        to a query for <code>COMPONENT_METADATA</code>.</li>
     </ol>
 
-    <h2>What the manager must still implement</h2>
+    <h2>Requirements for the manager</h2>
     <ul>
-      <li><code>HEARTBEAT</code>, so that Clients find it and routers deliver messages addressed to it.</li>
-      <li><code>PAYLOAD_CATALOGUE_STATUS</code> with the manifest digest. Without it, a Client interprets no payload
+      <li><code>HEARTBEAT</code>, so that Clients find the manager, and routers send its messages to it.</li>
+      <li><code>PAYLOAD_CATALOGUE_STATUS</code> with the manifest digest. Without this message, a Client interprets no payload
         values and sends only stops (PM, Versions).</li>
-      <li><code>PAYLOAD_INFO</code>, advertising <code>DISARM</code> for any function that can report
-        <code>ARMED</code>, and <code>DEACTIVATE</code> for any function that can report <code>ACTIVE</code> or whose
-        activations can be stopped while they run.</li>
-      <li>A <code>TIMESYNC</code> responder on the clock used for <code>INSTANCE_MONOTONIC</code> requests, whatever
-        basis its reports use. A Client with neither an estimate of that clock nor trusted UTC can send only stops.</li>
-      <li>The full runtime behaviour: the processing order, request records and repeat handling, the stop exceptions,
-        and renewal of non-safe states.</li>
+      <li><code>PAYLOAD_INFO</code>. It must advertise <code>DISARM</code> for each function that can report
+        <code>ARMED</code>. It must advertise <code>DEACTIVATE</code> for each function that can report
+        <code>ACTIVE</code>, or whose activations can be stopped while they run.</li>
+      <li>A <code>TIMESYNC</code> responder on the clock that <code>INSTANCE_MONOTONIC</code> requests use. The manager
+        must have this responder for all time bases of its reports. A Client that has no estimate of that clock and no
+        trusted UTC can send only stops.</li>
+      <li>The full runtime behaviour: the processing order, the request records, the procedure for repeated requests,
+        the stop exceptions, and the renewal of non-safe states.</li>
     </ul>
 
-    <h2>What is given up</h2>
+    <h2>Limits of this mode</h2>
     <ul>
-      <li><strong>Discovery completeness and the inventory lease.</strong> The payload and function counts are 65535,
-        so a Client cannot check a wildcard query's replies against the inventory (GP, Incomplete Exchanges), and holds
-        no inventory lease (PM, Catalogue Status and the Inventory Lease). A lost <code>PAYLOAD_INFO</code> hides a
-        function, armed or not, and nothing shows the gap.</li>
+      <li><strong>Complete discovery and the inventory lease.</strong> The payload and function counts are 65535. Thus
+        a Client cannot compare the replies to a wildcard query with the inventory (GP, Incomplete Exchanges). The Client
+        also has no inventory lease (PM, Catalogue Status and the Inventory Lease). A lost <code>PAYLOAD_INFO</code>
+        hides a function, also an armed function. Nothing shows that the function is missing.</li>
       <li><strong>Inhibitions and measurements.</strong> The <code>INHIBIT</code> and <code>MEASUREMENT</code> capability
-        flags require the catalogue's inventories, so the function cannot set them.</li>
-      <li><strong>Profile operations and events.</strong> Payload-specific actions, properties, and bound events are
-        declared only in a catalogue.</li>
-      <li><strong>Cancelling generic operations.</strong> Cancellability is declared in the catalogue's
-        <code>genericOperations</code> entry (GP, Cancellation), so a cancel is answered <code>UNSUPPORTED</code>. An arm
-        or activate cannot be cancelled, only stopped with <code>DISARM</code> or <code>DEACTIVATE</code>, which always
-        remain available.</li>
+        flags are valid only with the inventories of the catalogue. Thus the function cannot set these flags.</li>
+      <li><strong>Profile operations and events.</strong> Only a catalogue declares the actions, properties and bound
+        events that are specific to a payload.</li>
+      <li><strong>Cancellation of generic operations.</strong> The <code>genericOperations</code> entry of the catalogue
+        declares if a Client can cancel an operation (GP, Cancellation). Thus the manager answers
+        <code>UNSUPPORTED</code> to a cancel. A Client cannot cancel an arm or activate. The Client can only stop it with
+        <code>DISARM</code> or <code>DEACTIVATE</code>. These two operations are always available.</li>
       <li><strong>Longer labels and descriptions.</strong> Clients show only the short labels in
         <code>PAYLOAD_INFO</code>.</li>
     </ul>
 
     <h2>Status in the dialect</h2>
     <p>
-      The dialect does not say whether a Payload Manager must publish a catalogue. GP's definition of a Payload Manager
-      includes publishing the catalogue, and <code>PAYLOAD_CATALOGUE_STATUS</code> has no state meaning "this manager
-      never has a catalogue"; <code>UNAVAILABLE</code> is the closest. The behaviour above follows the dialect's rules
-      for a catalogue that is unavailable. A connector specification that adopts this mode should state it, for
+      The dialect does not say if a Payload Manager must publish a catalogue. In GP, the definition of a Payload Manager
+      includes the publication of the catalogue. <code>PAYLOAD_CATALOGUE_STATUS</code> has no state for "this manager
+      never has a catalogue". <code>UNAVAILABLE</code> is the nearest state. The behaviour above follows the rules of the
+      dialect for a catalogue that is unavailable. A connector specification that adopts this mode should state it. For
       example:
     </p>
     <blockquote>

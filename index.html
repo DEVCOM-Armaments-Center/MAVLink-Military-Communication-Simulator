@@ -195,7 +195,7 @@
   <body>
     <header class="top">
       <h1>Payload Connector Simulator</h1>
-      <p class="lead">The MAVLink messages between a drone’s Clients and its payloads, message by message. Watch an Example, then build your own.</p>
+      <p class="lead">The MAVLink messages between the Clients of a drone and its payloads, one by one. Run an Example. Then make your own Project.</p>
     </header>
     <div id="notice" class="notice" role="status" hidden></div>
 
@@ -217,7 +217,7 @@
         <span id="link-state" class="chip bad" role="status" hidden></span>
       </fieldset>
       <details id="more" class="more">
-      <summary>Link, vehicle, faults</summary>
+      <summary>Link, vehicle and Connector Faults</summary>
       <div class="more-body">
       <fieldset class="group">
         <legend>Connector and vehicle</legend>
@@ -233,12 +233,12 @@
           <option value="MAV_LANDED_STATE_LANDING">Landing</option>
         </select></label>
         <label>Router <select id="router"></select></label>
-        <details class="info"><summary>About these settings</summary><p>A change of link speed or landed state is replayed from the current time. The landed state is a setting each Client reads in place of EXTENDED_SYS_STATE: the simulator has no autopilot party. A change shows from the next message a Client receives. A Router puts the drone between the Clients and the Payload Managers; it is part of the Project, so the run starts again. <a href="about.html#routers">Router presets</a></p></details>
+        <details class="info"><summary>About these settings</summary><p>When you change the link speed or the landed state, the simulator replays the run from the current time. Each Client reads the landed state from this setting, and not from EXTENDED_SYS_STATE. The simulator has no autopilot party. The Client shows the change after it receives the next message. A Router puts the drone between the Clients and the Payload Managers. The Router is part of the Project. When you change it, the run starts again. <a href="about.html#routers">Router presets</a></p></details>
       </fieldset>
       <fieldset class="group">
-        <legend>Faults</legend>
+        <legend>Connector Faults</legend>
         <label>Connector Fault <select id="fault"></select></label>
-        <button id="apply-fault" type="button">Apply fault</button>
+        <button id="apply-fault" type="button">Start the fault</button>
       </fieldset>
       </div>
       </details>
@@ -248,20 +248,20 @@
       <section class="pane messages" aria-labelledby="diagram-heading">
         <div class="pane-head">
           <h2 id="diagram-heading">Messages on the Connector</h2>
-          <details class="info"><summary>How to read</summary><p>One column per party, one row per message, in order of receipt with the time of receipt. On a direct Connector every party receives every message; with a Router, each message goes to the Router and on from it. The arrow points at the party it is addressed to, or at the first receiver when it names none; a circle marks each other party that receives it. A dotted arrow has no MAVLink frame: it happens off the Connector.</p></details>
+          <details class="info"><summary>How to read</summary><p>Each column shows one party. Each row shows one message. The rows are in the sequence of receipt, with the time of receipt. On a direct Connector, all parties receive all messages. With a Router, each message goes to the Router, and the Router forwards it. The arrow points to the addressee of the message. If the message has no addressee, the arrow points to the first receiver. A circle shows each other party that receives the message. A dotted arrow shows an event that has no MAVLink frame. This event occurs outside the Connector.</p></details>
         </div>
         <div id="diagram"></div>
       </section>
       <div class="side">
         <section class="pane" id="detail-pane" aria-labelledby="detail-heading">
           <h2 id="detail-heading" class="muted small">Detail</h2>
-          <div id="detail">Loading the MAVLink library…</div>
+          <div id="detail">The MAVLink library loads…</div>
         </section>
         <section class="pane" id="checkpoints-section">
           <details id="checkpoints-panel"><summary><h2>Checkpoints</h2> <span id="checkpoints-count" class="chip"></span></summary><ul id="checkpoints"></ul></details>
         </section>
         <section class="pane" id="beliefs-pane" aria-labelledby="beliefs-heading">
-          <h2 id="beliefs-heading">What each Client believes</h2>
+          <h2 id="beliefs-heading">Data that each Client has</h2>
           <div id="beliefs"></div>
         </section>
       </div>
@@ -271,7 +271,7 @@
       <section class="pane" id="project" aria-labelledby="project-heading">
         <div class="pane-head">
           <h2 id="project-heading">Project</h2>
-          <details class="info"><summary>About Projects</summary><p>Build your Project in four steps, with blocks that nest the way the protocol's objects do: a Payload Manager holds its Payloads, a Payload its Functions, a Function its Device. A block accepts only what belongs inside it; select a block to edit its other settings below the blocks. The run and the requirements update as you edit. Your Project is kept in this browser.</p></details>
+          <details class="info"><summary>About Projects</summary><p>Make your Project in four steps. Put blocks into other blocks, as the protocol does with its objects. A Payload Manager contains its Payloads. A Payload contains its Functions. A Function contains its Device. A block accepts only the blocks that can go into it. To change the other settings of a block, select the block. The settings are below the blocks. The run and the requirements change when you edit the Project. This browser keeps your Project.</p></details>
         </div>
         <ol class="steps" id="steps" aria-label="Steps">
           <li><button type="button" data-step="1"><span class="n">1</span><span>Payload Manager</span><span class="chip bad"></span></button></li>
@@ -291,7 +291,7 @@
           <h3 id="cannot-run-title">Cannot run yet</h3>
           <ul id="step-problems" class="items"></ul>
         </div>
-        <div id="blocks">Loading blocks…</div>
+        <div id="blocks">The blocks load…</div>
         <div id="block-settings" class="settings"></div>
         <details class="files">
           <summary class="small">Export, import and share</summary>
@@ -308,12 +308,12 @@
         </details>
         <div id="io-status" role="status" class="small"></div>
         <details id="advanced" class="files">
-          <summary class="small">Full form (advanced): every field on one page</summary>
+          <summary class="small">Full form: all fields on one page</summary>
           <div id="editor"></div>
         </details>
       </section>
       <section class="pane" aria-labelledby="requirements-heading">
-        <h2 id="requirements-heading">What the payload must implement</h2>
+        <h2 id="requirements-heading">Requirements for the payload</h2>
         <div id="requirements"></div>
       </section>
     </div>
