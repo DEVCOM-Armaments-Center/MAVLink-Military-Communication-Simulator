@@ -7,7 +7,7 @@ import { describe } from './ftp.ts';
 export interface Row { name: string; cue?: string; bad?: boolean }
 
 const short = (v: unknown) => String(v).replace(/^(MAV_RESULT|MAV_CMD|PAYLOAD_[A-Z]+_(STATE|STAGE|RESULT|SOURCE)|PAYLOAD_OPERATION)_/, '');
-const BAD = /^(DENIED|FAILED|UNSUPPORTED|TEMPORARILY_REJECTED|REJECTED|CANCELLED|TIMED_OUT|EXPIRED|PREEMPTED|STALE_INSTANCE|WRONG_STATE)$/;
+const BAD = /^(DENIED|FAILED|UNSUPPORTED|TEMPORARILY_REJECTED|REJECTED|TIMED_OUT|EXPIRED|PREEMPTED|STALE_INSTANCE|WRONG_STATE)$/;
 
 export function row(e: LogEntry): Row {
   if (e.lost) return { ...row({ ...e, lost: undefined }), cue: `lost: ${e.lost}`, bad: true };
@@ -21,7 +21,8 @@ export function row(e: LogEntry): Row {
     case 'COMMAND_ACK': return cue(f.result);
     case 'PAYLOAD_OPERATION_REQUEST': return cue(f.operation);
     case 'PAYLOAD_OPERATION_STATUS': {
-      const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' ? '' : `, ${short(f.result)}`;
+      // A cancel ends CANCELLED, CANCELLED: one word, and not a failure, since only the Client's cancel leads there.
+      const result = f.result === 'PAYLOAD_OPERATION_RESULT_UNKNOWN' || short(f.result) === short(f.stage) ? '' : `, ${short(f.result)}`;
       return { ...cue(`${short(f.stage)}${result}`), bad: BAD.test(short(f.stage)) || (!!result && !result.endsWith('SUCCESS')) };
     }
     case 'PAYLOAD_OPERATION_CANCEL': return cue(`request ${f.request_id}`, false);
@@ -41,8 +42,22 @@ export function row(e: LogEntry): Row {
     case 'RESPONSE_EVENT_ERROR': return cue(`seq ${f.sequence} unavailable`, true);
     case 'STATUSTEXT': return cue(String(f.text).length > 28 ? `${String(f.text).slice(0, 27)}…` : f.text, false);
   }
-  if (e.name.startsWith('Connector Fault')) return { name: e.name, cue: f.direction };
+  if (e.name.startsWith('Connector Fault: ')) return { name: 'Connector Fault', cue: fault(e.name.slice(17), f) };
   return { name: e.name };
+}
+
+/** A Connector Fault in the words of the control that applies it. */
+function fault(kind: string, f: Record<string, any>) {
+  const to = f.direction === 'uplink' ? 'the Payload Manager' : f.direction === 'downlink' ? 'the Client' : 'either side';
+  const link = !f.direction || f.direction === 'both' ? 'both directions' : f.direction;
+  switch (kind) {
+    case 'drop': case 'delay': case 'duplicate': return `${kind} the next message to ${to}`;
+    case 'link-down': return `${link} down`;
+    case 'link-up': return `${link} up`;
+    case 'restart': return 'Payload Manager restarts';
+    case 'hot-swap': return `payload ${f.payloadId} hot-swapped`;
+  }
+  return kind;
 }
 
 /** One line for the row's accessible name and tooltip. */
