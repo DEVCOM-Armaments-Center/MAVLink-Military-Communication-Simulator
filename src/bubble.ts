@@ -1,16 +1,29 @@
 // The Bubble: the one explanation on the diagram, anchored under the arrow of the selected row.
 import { el } from './dom.ts';
+import type { Result } from './engine.ts';
 import type { Step } from './lesson.ts';
+import { row, rowText } from './view.ts';
 
-/** Shows the Bubble for `step` under the selected row of the diagram in `box`; `name` is the row's message name. */
-export function showBubble(box: HTMLElement, step: Step, name: string, details: () => void) {
+/** The simulated time since the last step, as the Bubble shows it. */
+export const sinceLast = (ms: number) => (ms < 1000 ? `+${Math.round(ms)} ms` : `+${(ms / 1000).toFixed(1)} s`);
+
+/** What the Bubble names: the row's message, a MAVLink FTP transfer, or a group of messages. */
+function title(step: Step, { log, transfers }: Pick<Result, 'log' | 'transfers'>) {
+  const e = log[step.entries[0]];
+  if (e.transfer !== undefined) return `MAVLink FTP ${transfers[e.transfer].path}`;
+  return step.entries.length > 1 ? `${step.entries.length} messages` : rowText(row(e));
+}
+
+/** Shows the Bubble for `step` of `result` under the selected row of the diagram in `box`. */
+export function showBubble(box: HTMLElement, step: Step, result: Pick<Result, 'log' | 'transfers'>, details: () => void) {
   box.querySelector('.bubble')?.remove();
   const row = box.querySelector('.row.selected');
   if (!row) return;
+  const name = title(step, result);
   const at = (row.querySelector('line') ?? row.querySelector('text:not(.time)'))!.getBoundingClientRect();
   const frame = box.getBoundingClientRect();
   const b = el('div', { className: `bubble${step.brief ? ' brief' : ''}`, role: 'region', ariaLabel: `About ${name}` },
-    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), el('span', { className: 'chip', title: 'Simulated time since the previous message', textContent: `+${(step.deltaMs / 1000).toFixed(3)} s` })),
+    el('div', { className: 'bubble-head' }, el('strong', { textContent: name }), el('span', { className: 'chip', title: 'Simulated time since the previous message', textContent: sinceLast(step.deltaMs) })),
     ...(step.what ? [el('p', { textContent: step.what })] : []),
     ...(step.why ? [el('p', { className: 'why', textContent: step.why })] : []),
     ...(step.brief ? [] : [el('button', { type: 'button', className: 'link', textContent: 'Details', onclick: details })]),

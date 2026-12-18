@@ -1,6 +1,6 @@
 // The Build tour: four pointers, one at a time, each beside the part of Build that it explains.
 // A modal <dialog>: the browser keeps the keyboard in it, closes it on Escape, and puts the focus back.
-import { $ } from './dom.ts';
+import { $, store } from './dom.ts';
 
 const SEEN = 'payload-connector-sim:build-tour';
 /** Each pointer: the part of Build that it shows, its title and its text. */
@@ -12,10 +12,7 @@ const POINTERS: [part: string, title: string, text: string][] = [
 ];
 const GAP = 8;
 
-let seen = false;
-try {
-  seen = localStorage.getItem(SEEN) !== null;
-} catch {} // site data blocked: the tour shows on the first entry of each visit
+let seen = store.get(SEEN) !== null; // not kept: the tour shows on the first entry of each visit
 
 const dialog = $('tour') as HTMLDialogElement;
 const back = $('tour-back') as HTMLButtonElement;
@@ -63,8 +60,6 @@ addEventListener('resize', () => { if (dialog.open) place(); });
 export function tour(firstEntry = false) {
   if (firstEntry && seen) return;
   seen = true;
-  try {
-    localStorage.setItem(SEEN, '1');
-  } catch {} // site data blocked: see above
+  store.set(SEEN, '1');
   show(0);
 }

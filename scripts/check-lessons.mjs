@@ -34,7 +34,7 @@ for (const f of lessons) {
       continue;
     }
     const result = run(project, scenario);
-    const { steps, problems } = lessonSteps(part, result);
+    const { steps, problems } = lessonSteps(result, part);
     if (part === lessonParts(lesson).at(-1)) {
       const built = forBuild(project, scenario);
       for (const e of schemaErrors(built)) problems.push(`the Project for Build${e.path}: ${e.message}`);

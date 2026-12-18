@@ -40,11 +40,14 @@ const MS_PER_WORD = 170;
 const words = (t = '') => t.split(/\s+/).filter(Boolean).length;
 const firstSentence = (t: string) => t.match(/^.*?\.(?=\s|$)/)?.[0] ?? t;
 
-/** The steps to play for one Scenario of a Lesson, and the Lesson text that points at nothing in its run. */
-export function lessonSteps(lesson: LessonPart, { log }: Pick<Result, 'log'>) {
+/**
+ * The steps to play for a run, with the text of one Scenario of a Lesson, and the Lesson text that points at
+ * nothing in the run. Without a Lesson (Build), every step has the rule text.
+ */
+export function lessonSteps({ log }: Pick<Result, 'log'>, lesson?: LessonPart) {
   const problems: string[] = [];
   const written = new Map<number, MessageText>();
-  for (const m of lesson.messages) {
+  for (const m of lesson?.messages ?? []) {
     const nth = m.nth ?? 1;
     const at = log.map((e, i) => [e, i] as const).filter(([e]) => e.name === m.name && e.from === m.from && (!m.to || e.to[0] === m.to))[nth - 1]?.[1];
     const which = `${m.name} #${nth} from ${m.from}${m.to ? ` to ${m.to}` : ''}`;

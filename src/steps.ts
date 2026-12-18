@@ -30,6 +30,8 @@ export interface StepsContext {
   formEdited(): void;
   /** Opens a refusal's rule in the detail area. */
   showRule(key: string, title: string, rule: Rule): void;
+  /** Step 4's Next: the focus goes to Play. */
+  toRun(): void;
 }
 
 export function stepsEditor(ctx: StepsContext) {
@@ -122,7 +124,7 @@ export function stepsEditor(ctx: StepsContext) {
   $('step-back').onclick = () => setStep(stepNo - 1, true);
   $('step-next').onclick = () => {
     if (stepNo < 4) return setStep(stepNo + 1, true);
-    document.querySelector<HTMLElement>('#build .playback .toggle')!.focus({ focusVisible: true } as FocusOptions); // a ring, though the visitor clicked
+    ctx.toRun();
   };
   ($('advanced') as HTMLDetailsElement).ontoggle = () => renderForm();
 

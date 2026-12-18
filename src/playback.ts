@@ -1,21 +1,17 @@
 // Step playback: shows one step, holds it for its hold time, then shows the next. No clock-driven playback.
+import { store } from './dom.ts';
 
 const PACE = 'payload-connector-sim:pace';
 /** How much longer Slow holds each step. */
 const SLOW = 2;
-let slow = false;
-try {
-  slow = localStorage.getItem(PACE) === 'slow';
-} catch {} // site data blocked: Normal
+let slow = store.get(PACE) === 'slow';
 
 /** The pace of every playback on the site, kept in the browser. */
 export const pace = {
   get slow() { return slow; },
   set slow(v: boolean) {
     slow = v;
-    try {
-      localStorage.setItem(PACE, v ? 'slow' : 'normal');
-    } catch {} // site data blocked: the pace holds for this visit
+    store.set(PACE, v ? 'slow' : 'normal'); // not kept: the pace holds for this visit
   },
 };
 
@@ -24,7 +20,7 @@ export type Playback = ReturnType<typeof playback>;
 /** Plays `steps` through `show`; `go(i)` shows step i and, unless paused, plays on from there. */
 export function playback(steps: { holdMs: number }[], show: (i: number) => void) {
   let index = -1;
-  let paused = false;
+  let paused = true; // a playback waits for Play, or for `paused = false`
   let held = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stop = () => clearTimeout(timer);

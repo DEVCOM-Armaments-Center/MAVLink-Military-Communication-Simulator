@@ -10,7 +10,7 @@ import { type ConnectorFault, type Presets, type Project, type Scenario, situate
 import presets from '../presets.json';
 import { CATALOGUE_RULES, type Rule } from './rules.ts';
 import { schemaErrors } from './project-io.ts';
-import { $, el } from './dom.ts';
+import { $, el, store } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail, ruleBlock, secs } from './detail.ts';
 import { type Operation, beliefsView } from './beliefs-view.ts';
@@ -25,7 +25,6 @@ import { type Step, lessonSteps } from './lesson.ts';
 import { playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { showBubble } from './bubble.ts';
-import { row, rowText } from './view.ts';
 import { tour } from './tour.ts';
 
 declare const __COMMIT__: string;
@@ -74,8 +73,7 @@ let playhead = 0; // virtual ms of the newest message on show
 let selected = -1;
 /** The run as steps, one message (or MAVLink FTP transfer) each, with rule-text Bubbles: the same playback as Learn. */
 let runSteps: Step[] = [];
-let player = playback([], () => {});
-player.paused = true; // Build waits for Play
+let player = playback([], () => {}); // paused: Build waits for Play
 /** Back, Pause or Play, Next, the step count and the pace, as in Learn; in the top bar. */
 const controls = playbackControls(() => player);
 $('run-controls').replaceWith(controls.node);
@@ -101,6 +99,7 @@ const steps = stepsEditor({
   },
   formEdited: () => load(),
   showRule: (key, title, rule) => pin(key, () => [el('h3', { textContent: title }), ...ruleBlock(rule)]),
+  toRun: () => controls.toggle.focus({ focusVisible: true } as FocusOptions), // a ring, though the visitor clicked
 });
 const files = projectFiles({ project: () => project, open: (p) => open(p), openExample: (key, scenarioKey) => {
   const chosen = examples.get(key);
@@ -131,9 +130,7 @@ const changed = () => canonical(project) !== opened;
 
 /** After every change: keep the Project, check it, and replay it. */
 function load() {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(project));
-  } catch {} // site data blocked or full: the page still runs, and the next visit starts from the first Example
+  store.set(STORE, JSON.stringify(project)); // not kept: the next visit starts from the first Example
   const json = canonical(project);
   example = [...examples].find(([, p]) => canonical(p) === json)?.[0] ?? '';
   exampleSelect.value = example;
@@ -143,16 +140,7 @@ function load() {
     blockers = errors;
     steps.setProblems(blockers);
     result = NO_RUN;
-    setPlaying(false);
-    runSteps = [];
-    player = playback([], () => {});
-    setPlaying(false);
-    upto = 0;
-    checks = [];
-    playhead = 0;
-    selected = -1;
-    pinned = null;
-    shownDetail = '';
+    clear();
     renderRequirements();
     return render();
   }
@@ -180,18 +168,28 @@ function address() {
   history.replaceState(null, '', location.pathname + location.search + (example ? `#example=${example}${s}` : ''));
 }
 
-function start(s: Scenario, at = 0) {
-  scenario = s;
-  setPlaying(false);
+/** No run on show: an empty, paused playback, and nothing selected. */
+function clear() {
+  player.stop(); // the old run's next step must not show
   runSteps = [];
   player = playback([], () => {});
-  setPlaying(false);
+  controls.update();
   upto = 0;
+  checks = [];
+  playhead = 0;
+  selected = -1;
+  pinned = null;
+  shownDetail = '';
+  queued = null;
+}
+
+function start(s: Scenario, at = 0) {
+  scenario = s;
+  clear();
   try {
     result = run(project, scenario);
   } catch (e) {
     result = NO_RUN;
-    setPlaying(false);
     render();
     return $('requirements').replaceChildren(el('p', { textContent: `The simulator cannot run this Project: ${e}` }));
   }
@@ -199,15 +197,9 @@ function start(s: Scenario, at = 0) {
   blockers = result.refusals.map((r) => ({ path: r.at ?? '', message: r.text, rule: r.rule }));
   steps.setProblems(blockers);
   showRouter();
-  runSteps = lessonSteps({ scenario: '', messages: [] }, result).steps;
+  runSteps = lessonSteps(result).steps;
   player = playback(runSteps, show);
-  setPlaying(false);
-  upto = 0;
-  playhead = at;
-  selected = -1; // the detail area starts on the Scenario, not on a message
-  pinned = null;
-  shownDetail = '';
-  queued = null;
+  playhead = at; // the detail area starts on the Scenario, not on a message
   renderRequirements();
   // The first step, paused; a replay from `at` shows the last step before it, as it was on show.
   const back = runSteps.filter((s) => result.log[s.entries.at(-1)!].receivedMs <= at).length - 1; // steps are in time order
@@ -289,7 +281,7 @@ function replay(change: (s: Scenario, atMs: number) => Partial<Scenario>, what: 
   const atMs = Math.round(playhead);
   const wasPlaying = !player.paused;
   const keep = pinned;
-  const shownBefore = visible();
+  const shownBefore = upto;
   start({
     ...scenario,
     name: `${scenario.name.replace(/ \(your requests\)$/, '')} (your requests)`,
@@ -383,8 +375,6 @@ const linkAt = (ms: number) =>
   (scenario?.linkSpeeds ?? []).filter((l) => l.atMs <= ms).sort((a, b) => a.atMs - b.atMs).at(-1)?.bitsPerSecond
   ?? project.connector.bitsPerSecond ?? DEFAULT_BPS;
 
-const visible = () => upto;
-
 /** Plays the run on from the step on show, or pauses it with the Bubble open. */
 function setPlaying(on: boolean) {
   player.paused = !on;
@@ -396,7 +386,7 @@ const beliefs = beliefsView({
   result: () => result,
   operate,
   item,
-  queued: () => (queued && player.paused && visible() === queued[0] ? queued[1] : null),
+  queued: () => (queued && player.paused && upto === queued[0] ? queued[1] : null),
 });
 
 /** Before any message is selected: what this run shows and what to do first. */
@@ -433,7 +423,7 @@ function render() {
   const blocked = blockers.length > 0;
   for (const id of ['apply-fault', 'fault', 'link', 'landed']) ($(id) as HTMLButtonElement).disabled = blocked;
   renderClock();
-  const shown = result.log.slice(0, visible());
+  const shown = result.log.slice(0, upto);
   const name = (id: string) => partyName(result, id);
   renderDiagram($('diagram'), {
     shown, result, selected: pinned ? -1 : selected, expanded, empty: emptyDiagram(),
@@ -445,8 +435,7 @@ function render() {
     },
   });
   const k = pinned ? -1 : stepOfEntry(selected);
-  const e0 = result.log[selected];
-  if (k >= 0) showBubble($('diagram'), runSteps[k], e0.transfer === undefined ? rowText(row(e0)) : `MAVLink FTP ${result.transfers[e0.transfer].path}`, () => $('detail-pane').focus());
+  if (k >= 0) showBubble($('diagram'), runSteps[k], result, () => $('detail-pane').focus());
 
   // Checkpoints, marked met once the playhead has passed the message that met them; a met one selects its message.
   let met = 0;
@@ -556,7 +545,7 @@ try {
   if (!project) {
     let kept;
     try {
-      kept = JSON.parse(localStorage.getItem(STORE) ?? 'null');
+      kept = JSON.parse(store.get(STORE) ?? 'null');
     } catch {} // a damaged store: start from the Example
     open(kept && typeof kept === 'object' ? kept : structuredClone(examples.get(FIRST_EXAMPLE) ?? examples.values().next().value!), true);
   }

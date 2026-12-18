@@ -14,3 +14,19 @@ export const svg = (tag: string, attrs: Record<string, string | number>, text?: 
   if (text) e.textContent = text;
   return e;
 };
+
+/** Site data kept in the browser. Blocked or full, a read gives null and a write does nothing: the page still runs. */
+export const store = {
+  get(key: string) {
+    try {
+      return localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+    } catch {}
+  },
+};

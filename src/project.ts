@@ -225,15 +225,15 @@ export interface Situation {
 
 /** The key that identifies an entry of each list a Situation changes. */
 const SITUATION_KEYS: Record<string, string> = { clients: 'id', payloadManagers: 'id', payloads: 'payloadId', functions: 'functionId' };
-const changed = (base: any, change: any): any => ({ ...base, ...Object.fromEntries(Object.entries(change).map(([k, v]: [string, any]) => {
+const merge = (base: any, change: any): any => ({ ...base, ...Object.fromEntries(Object.entries(change).map(([k, v]: [string, any]) => {
   const key = SITUATION_KEYS[k];
   if (!key) return [k, v];
   const had: any[] = base[k] ?? [];
   // An entry the list has is changed in its place; a new one goes last.
-  return [k, [...had.map((b) => changed(b, v.find((c: any) => c[key] === b[key]) ?? {})), ...v.filter((c: any) => !had.some((b) => b[key] === c[key]))]];
+  return [k, [...had.map((b) => merge(b, v.find((c: any) => c[key] === b[key]) ?? {})), ...v.filter((c: any) => !had.some((b) => b[key] === c[key]))]];
 })) });
 /** The Project a Scenario runs on: the Project with the Scenario's Situation applied. Applying it again changes nothing. */
-export const situated = (project: Project, scenario: Scenario): Project => (scenario.situation ? changed(project, scenario.situation) : project);
+export const situated = (project: Project, scenario: Scenario): Project => (scenario.situation ? merge(project, scenario.situation) : project);
 
 /**
  * The Project that "Try it in Build" opens: the Example with the Scenario's Situation applied, and the Scenario

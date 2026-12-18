@@ -28,5 +28,5 @@ export function playbackControls(player: () => Playback | undefined) {
   update();
   const node = el('fieldset', { className: 'group playback' },
     el('legend', { className: 'sr', textContent: 'Playback' }), back, toggle, next, count, el('label', {}, 'Pace', select));
-  return { node, update };
+  return { node, update, toggle };
 }

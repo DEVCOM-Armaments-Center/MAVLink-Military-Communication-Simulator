@@ -2,7 +2,7 @@
 // decoded fields in the details. The explanations come from the Lesson steps (lesson.ts).
 import { type Result, run } from './engine.ts';
 import { type Project, type Scenario, forBuild, situated } from './project.ts';
-import { $, el } from './dom.ts';
+import { $, el, store } from './dom.ts';
 import { partyName, renderDiagram } from './diagram.ts';
 import { messageDetail } from './detail.ts';
 import { type Lesson, lessonParts, lessonSteps } from './lesson.ts';
@@ -10,7 +10,6 @@ import { showBubble } from './bubble.ts';
 import { type Playback, playback } from './playback.ts';
 import { playbackControls } from './controls.ts';
 import { lessonAddress, parseAddress, readProgress, startAt } from './progress.ts';
-import { row, rowText } from './view.ts';
 import { quizCard, quizScore } from './quiz.ts';
 
 type Keyed = Lesson & { key: string };
@@ -32,17 +31,9 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
   let player: Playback | undefined;
   let draw = (_i: number, _ask?: HTMLElement) => {};
   let asking: HTMLElement | undefined; // the question card on show
-  let kept: string | null = null;
-  try {
-    kept = localStorage.getItem(STORE);
-  } catch {} // site data blocked: each visit is a first visit
-  const progress = readProgress(kept);
+  const progress = readProgress(store.get(STORE)); // not kept: each visit is a first visit
   const controls = playbackControls(() => player);
-  const save = () => {
-    try {
-      localStorage.setItem(STORE, JSON.stringify(progress));
-    } catch {} // site data blocked: the Lesson still plays
-  };
+  const save = () => store.set(STORE, JSON.stringify(progress));
   // Quiz mode: off by default; the score counts the answered questions of every Lesson.
   const total = MAIN.flatMap((l) => lessonParts(l).flatMap((p) => p.messages)).filter((m) => m.quiz).length;
   const score = el('span', { className: 'count' });
@@ -88,7 +79,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       const project = examples.get(scenario.example)!;
       const result: Result = run(project, scenario);
       const name = (id: string) => partyName(result, id);
-      return lessonSteps(part, result).steps.map((step) => ({ ...step, scenario, project, result, name }));
+      return lessonSteps(result, part).steps.map((step) => ({ ...step, scenario, project, result, name }));
     });
     $('lesson-heading').textContent = lesson.order ? label(lesson) : `More cases: ${lesson.title}`;
     $('lesson-description').textContent = lesson.description ?? '';
@@ -101,7 +92,6 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
       const step = steps[i];
       const { scenario, project, result, name } = step;
       const e = result.log[step.entries[0]];
-      const label = e.transfer === undefined ? rowText(row(e)) : `MAVLink FTP ${result.transfers[e.transfer].path}`;
       asking = ask;
       if (ask) {
         const fresh = !ask.isConnected;
@@ -111,7 +101,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
           ask.scrollIntoView({ block: 'nearest' });
           ask.querySelector('input')!.focus({ preventScroll: true });
         }
-        $('learn-detail').replaceChildren(el('p', { className: 'muted small', textContent: 'Answer the question, or skip it, to see the next message.' }));
+        $('learn-detail').replaceChildren(el('p', { className: 'muted small', textContent: 'Answer the question to see the next message. You can also continue without an answer.' }));
         return;
       }
       farthest = Math.max(farthest, i);
@@ -121,7 +111,7 @@ export function learn(examples: Map<string, Project>, scenarios: (Scenario & { e
         shown: result.log.slice(0, shownTo.entries.at(-1)! + 1), result, selected: step.entries[0], expanded: new Set(), empty: [],
         choose: (j) => player!.go(steps.findIndex((s) => s.result === result && s.entries.includes(j))), // another arrow: its Bubble again, and on from there
       });
-      showBubble(box, step, label, () => $('learn-detail-pane').focus());
+      showBubble(box, step, result, () => $('learn-detail-pane').focus());
       $('learn-detail').replaceChildren(...messageDetail(e, { project: situated(project, scenario), name, lookAt: step.lookAt }));
       $('learn-detail-pane').scrollTop = 0;
     };
