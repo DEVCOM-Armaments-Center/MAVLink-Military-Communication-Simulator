@@ -89,6 +89,8 @@
           "description": "trusted-utc: it has UTC that it and its Clients trust, reports on UNIX_UTC and evaluates requests on it. monotonic: it has a monotonic clock only, reports on INSTANCE_MONOTONIC, and answers TIMESYNC so that Clients can estimate that clock."
         },
         "payloads": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/payload" } },
+        "ownControl": { "type": "boolean", "default": true, "description": "Whether it supports control of its own component under the operator control protocol. false: it answers MAV_CMD_REQUEST_OPERATOR_CONTROL with UNSUPPORTED and applies only the system manager's CONTROL_STATUS." },
+        "authorisedSystems": { "type": "array", "items": { "$ref": "#/$defs/systemId" }, "uniqueItems": true, "description": "Its local authorisation policy: the requester system IDs it accepts requests and cancels from, besides its own system. A request from any other system is rejected DENIED at step 5, a stop too. Absent: every requester is authorised." },
         "sameEquipmentAcrossRestarts": { "type": "boolean", "default": false, "description": "Whether each payload and function stays on the same equipment across the manager's restarts, so that a generic stop naming a pre-restart instance_epoch still acts on it. Otherwise such a stop is rejected with STALE_INSTANCE." },
         "catalogue": {
           "type": "object",
@@ -576,6 +578,7 @@
         "resend": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request." },
         "cancel": { "type": "integer", "minimum": 1, "description": "request_id of the Client's earlier request, cancelled with PAYLOAD_OPERATION_CANCEL." },
         "control": { "enum": ["request", "release"], "description": "The operator's choice to request or release control of the Payload Manager with MAV_CMD_REQUEST_OPERATOR_CONTROL. A Client never sends it by itself." },
+        "allowTakeover": { "type": "boolean", "default": true, "description": "With control request: param2, whether a later request from another GCS is granted without asking this one." },
         "command": {
           "type": "object",
           "description": "Query reports once, or set a stream rule. A selector left out is 0, the wildcard.",

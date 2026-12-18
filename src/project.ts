@@ -130,6 +130,10 @@ export interface PayloadManagerDecl {
   payloads: PayloadDecl[];
   /** A document valid against the dialect's catalogue schema (release/payloads.schema.json), as at the manager's first startup. */
   catalogue?: Record<string, any>;
+  /** false: it does not support control of its own component, and applies only the system manager's control. Default true. */
+  ownControl?: boolean;
+  /** Its local authorisation policy: requester system IDs accepted besides its own system; absent, every requester is authorised. */
+  authorisedSystems?: number[];
   /** Whether each payload and function stays on the same equipment across the manager's restarts (GP #stops). */
   sameEquipmentAcrossRestarts?: boolean;
 }
@@ -214,7 +218,7 @@ export type ClientAction = { atMs: number; client: string; manager?: string } & 
   | { resend: number } // request_id
   | { cancel: number } // request_id
   | { command: ReportCommand }
-  | { control: 'request' | 'release' } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
+  | { control: 'request' | 'release'; allowTakeover?: boolean } // MAV_CMD_REQUEST_OPERATOR_CONTROL, to the Payload Manager
 );
 
 /** An action invoked, or a property read or written, by ID; input is any JSON value. */

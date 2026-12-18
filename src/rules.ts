@@ -82,9 +82,20 @@ export const RULES = {
     reading: 'The simulator’s choice of parameters: param2 1 (allow later takeover), param3 10 s, param4 the Client’s own system ID.',
   },
   controlGranted: {
-    text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or nobody holds control, acknowledges it, and publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag. Otherwise it uses the system manager’s.',
+    text: 'A Payload Manager that supports control of its own component grants a request for it when takeover is allowed or nobody holds control, acknowledges it, and publishes CONTROL_STATUS for its own controlling GCS, without the system manager flag, on each change and at about 1 Hz while that GCS holds control. Otherwise it uses the system manager’s.',
     href: `${GP}#operator-control`,
-    reading: 'The simulator’s reading: when takeover is not allowed the request is answered FAILED, and the GCS in control is not asked, as development.xml would have it.',
+    reading: 'The simulator’s choice of parameters: param2 1 (allow later takeover) unless the operator chooses otherwise, param3 10 s, param4 the Client’s own system ID; a single GCS, not a range.',
+  },
+  takeoverRefused: {
+    text: 'When takeover needs permission, the request for control is answered FAILED, and the same command goes to the GCS in control to tell it of the request. That GCS acknowledges it, and its operator may release control or request it again with takeover allowed.',
+    href: 'https://mavlink.io/en/messages/development.html#MAV_CMD_REQUEST_OPERATOR_CONTROL',
+    reading: 'The simulator’s reading: the notice goes to the gcs_main system, component 0, since the Payload Manager does not know the GCS component. The 10 s limit after the owner allows takeover is not simulated.',
+  },
+  ownControlUnsupported: { text: 'A Payload Manager need not support control of its own component. One that does not answers MAV_CMD_REQUEST_OPERATOR_CONTROL UNSUPPORTED and applies the system manager’s control only; a GCS then asks the system manager, which hands over the whole vehicle.', href: `${GP}#operator-control` },
+  denied: {
+    text: 'At step 5, a request from a requester the Payload Manager does not authorise is rejected DENIED, a stop too; a cancel from one is answered DENIED with the target’s current stage.',
+    href: `${GP}#processing-order`,
+    reading: 'The simulator’s reading: authorisation is a list of requester system IDs, set per Payload Manager; components of its own system are always authorised. The protocol leaves the policy to the application, and real authentication needs MAVLink 2 signing, which the simulator does not cover.',
   },
   routing: { text: 'A router forwards a message that names a target on the link where it has heard that component, and a message that names none on every other link. It forwards the frame unchanged, so the packet source stays the sender.', href: 'https://mavlink.io/en/guide/routing.html' },
   routerBroadcast: { text: 'A router that cannot decode this dialect cannot read a PAYLOAD_* message’s target, so it forwards the message on every link. Every Payload Manager behind it ignores a request not addressed to it, and every Client receives every report and status.', href: `${GP}#several-payload-managers-and-several-payloads` },

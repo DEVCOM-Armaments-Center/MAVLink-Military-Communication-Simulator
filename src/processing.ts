@@ -14,6 +14,8 @@ export interface Context {
   componentId: number;
   nowMs: number;
   clock: ManagerClock;
+  /** Its local authorisation policy: the other systems it accepts requests from; undefined, every requester is authorised. */
+  authorised?: number[];
   /** The operator control it applies (GP #operator-control); undefined while it applies none. */
   control?: Control;
   /** The function's current description and instance, or undefined when it does not exist. */
@@ -67,7 +69,8 @@ export function processRequest(r: Fields & { operation: Operation; time_basis: s
   if (!record && !stop) return { answer: 'reject', result: 'TEMPORARILY_REJECTED' };
   const reject = (result: string): Verdict => ({ answer: 'reject', result, record });
 
-  // 5. Authorisation and operator control. shortcut: every requester is authorised.
+  // 5. Authorisation, which applies to a stop too (GP #stops lists no exception), and operator control.
+  if (ctx.authorised && r.requester_system_id !== ctx.systemId && !ctx.authorised.includes(r.requester_system_id as number)) return reject('DENIED');
   // Never refused for control: its own system's components, stops, and property reads (cancels are another message).
   const read = r.operation === 'PROFILE' && !!r.property_id && !r.input_len;
   if (ctx.control && r.requester_system_id !== ctx.systemId && !stop && !read) {

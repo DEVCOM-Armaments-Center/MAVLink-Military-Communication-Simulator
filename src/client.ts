@@ -53,7 +53,7 @@ export interface ManagerBelief {
    * Who controls the manager, from the latest CONTROL_STATUS: its own while a GCS holds control of it, else its system manager's.
    * `request`: the result of the operator's latest MAV_CMD_REQUEST_OPERATOR_CONTROL to it.
    */
-  control?: { gcsMain: number; from: 'Payload Manager' | 'system manager'; takeoverAllowed: boolean; request?: string };
+  control?: { gcsMain: number; from: 'Payload Manager' | 'system manager'; takeoverAllowed: boolean; request?: string; takeoverAskedBy?: number };
 }
 export interface EventsBelief {
   /** The events metadata file, read over MAVLink FTP once the catalogue's profiles are. */
@@ -579,12 +579,17 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
   const ownControl = new Map<string, Control>();
   /** The result of the operator's latest control request to each manager. */
   const controlRequests = new Map<string, string>();
+  /** The GCS whose request for control of each manager was refused and passed to this one, shown to the operator. */
+  const takeoverAsks = new Map<string, number>();
   const controlOf = (key: string): Pick<ManagerBelief, 'control'> => {
     const own = ownControl.get(key);
     const system = systemControl.get(Number(key.split('/')[0]));
     const c = own?.main || !system ? own : system;
     if (!c && !controlRequests.has(key)) return {};
-    return { control: { gcsMain: c?.main ?? 0, from: c === own ? 'Payload Manager' : 'system manager', takeoverAllowed: c?.takeover ?? false, ...(controlRequests.has(key) && { request: controlRequests.get(key) }) } };
+    return { control: {
+      gcsMain: c?.main ?? 0, from: c === own ? 'Payload Manager' : 'system manager', takeoverAllowed: c?.takeover ?? false,
+      ...(controlRequests.has(key) && { request: controlRequests.get(key) }), ...(takeoverAsks.has(key) && { takeoverAskedBy: takeoverAsks.get(key) }),
+    } };
   };
 
   return {
@@ -628,7 +633,7 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
         controlRequests.set(manager, 'SENT');
         return io.send('COMMAND_LONG', {
           target_system: system, target_component: component, command: mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL,
-          param1: action.control === 'request' ? 1 : 0, param2: 1, param3: 10, param4: decl.systemId,
+          param1: action.control === 'request' ? 1 : 0, param2: action.allowTakeover === false ? 0 : 1, param3: 10, param4: decl.systemId,
         }, RULES.requestControl);
       }
       if ('resend' in action) {
@@ -661,10 +666,16 @@ export function client(decl: ClientDecl, landedState: (nowMs: number) => string 
       const key = `${from.srcSystem}/${from.srcComponent}`;
       const known = belief[key];
       heard.set(key, io.now);
+      if (m._name === 'COMMAND_LONG' && m.command === mavlink20.MAV_CMD_REQUEST_OPERATOR_CONTROL && m.target_system === decl.systemId && [0, decl.componentId].includes(m.target_component)) {
+        // A refused request for control of a component this GCS controls: acknowledged, and shown to the operator, who decides.
+        takeoverAsks.set(key, m.param4);
+        return io.send('COMMAND_ACK', { command: m.command, result: mavlink20.MAV_RESULT_ACCEPTED, target_system: from.srcSystem, target_component: from.srcComponent }, RULES.takeoverRefused);
+      }
       if (m._name === 'CONTROL_STATUS') {
         const s = readStatus(m);
         if (s.systemManager) systemControl.set(from.srcSystem, s.control);
         else ownControl.set(key, s.control);
+        if (s.control.takeover || s.control.main !== decl.systemId) takeoverAsks.delete(key); // answered: takeover allowed, or control gone
         return;
       }
       if (m._name === 'HEARTBEAT' && !known) {
