@@ -1,0 +1,16 @@
+{
+  "name": "Mutually Exclusive Actions",
+  "description": "The specification's Mutually Exclusive Actions: the two actuators of payload 13 share one drive, and the catalogue constraint dual-actuator-exclusive-motion names both move-to-position actions. While actuator A moves, the Payload Manager rejects B's move with UNAVAILABLE. The positions and request IDs are the simulator's.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#mutually-exclusive-actions",
+  "example": "linear-actuator",
+  "untilMs": 10000,
+  "actions": [
+    { "atMs": 5000, "client": "gcs", "payloadId": 13, "functionId": 1, "profile": { "action": 1, "input": { "position": 0.3, "speed": 0.05 } } },
+    { "atMs": 5500, "client": "gcs", "payloadId": 13, "functionId": 2, "profile": { "action": 1, "input": { "position": 0.1, "speed": 0.05 } } }
+  ],
+  "checkpoints": [
+    { "label": "Payload Manager passes A's move to the Device", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "function_id": 1, "stage": "PAYLOAD_OPERATION_STAGE_EXECUTING" } } },
+    { "label": "Payload Manager rejects B's move with UNAVAILABLE", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "function_id": 2, "stage": "PAYLOAD_OPERATION_STAGE_REJECTED", "result": "PAYLOAD_OPERATION_RESULT_UNAVAILABLE" } } },
+    { "label": "A's move completes with SUCCESS", "message": { "name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": { "function_id": 1, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS" } } }
+  ]
+}
