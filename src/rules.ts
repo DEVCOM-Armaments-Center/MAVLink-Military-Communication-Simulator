@@ -67,7 +67,6 @@ export const RULES = {
     text: 'The Payload Manager is on the payload side of the Connector. A demate removes the Payload Manager and its link together with the payload. Its HEARTBEAT and reports stop, and no message reaches it. After a mate, it powers on with a new manager_epoch and new instance epochs. It keeps no records or rules, and it announces itself. A Client continues to show the last report of an armed or active function, marked as not current, until a newer report replaces it.',
     href: `${GP}#report-renewal-and-display`,
   },
-  replaced: { text: 'A request that the replaced instance accepted, or that passed steps 1 to 12, ends FAILED with STALE_INSTANCE. The Payload Manager never does this request on the replacement. It announces the replacement with a greater instance_epoch.', href: `${GP}#instance-changes` },
   reinstall: { text: 'A restart can discard stream rules. A Client that finds a restart from manager_epoch reinstalls the rules that are necessary for it.', href: `${GP}#querying-and-streaming-reports` },
   probe: { text: 'A Client can receive a new instance_epoch that it cannot show as current. Then it probes with operation NONE. Step 6 rejects the probe without effect, and the status names the current epoch.', href: `${GP}#instance-changes` },
   timesyncProbe: {
