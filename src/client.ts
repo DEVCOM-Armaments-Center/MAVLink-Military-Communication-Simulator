@@ -706,6 +706,8 @@ export function client(decl: ClientDecl): Party {
       } else if (m._name === 'COMMAND_ACK' && forMe(m) && m.command === mavlink20.MAV_CMD_REQUEST_MESSAGE && queries[key]?.now) {
         answered(io, key, m.result);
       } else if (m._name === 'COMPONENT_METADATA' && awaitingGeneral.delete(key)) {
+        // Without MAVLink FTP it cannot read the file, so it finds no catalogue URI and goes on with the runtime messages.
+        if (decl.mavlinkFtp === false) return request(io, from, mavlink20.MAVLINK_MSG_ID_PAYLOAD_CATALOGUE_STATUS, [0, 0, ++requestId, SESSION]);
         // The general metadata file is always read over MAVLink FTP (PM #catalogue-retrieval).
         catalogues[key].ftp = ftpDownload(io, me, { system: from.srcSystem, component: from.srcComponent }, String(f.uri).slice('mftp://'.length), (bytes) => {
           catalogues[key].ftp = undefined;

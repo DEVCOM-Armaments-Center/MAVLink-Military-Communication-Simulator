@@ -7,7 +7,7 @@ import { range } from './inputs.ts';
 
 type Schema = Record<string, any>;
 
-const words = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replace(/\bid\b/g, 'ID').replace(/\btimesync\b/g, 'TIMESYNC').replace(/ ms$/, ' (ms)');
+const words = (k: string) => k.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().replace(/\bid\b/g, 'ID').replace(/\btimesync\b/g, 'TIMESYNC').replace(/\bmavlink ftp\b/g, 'MAVLink FTP').replace(/ ms$/, ' (ms)');
 const title = (k: string) => words(k).replace(/^./, (c) => c.toUpperCase());
 /** The prefix every enum entry shares, up to its last underscore: PAYLOAD_CATEGORY_ for categories. */
 const prefix = (values: string[]) => {

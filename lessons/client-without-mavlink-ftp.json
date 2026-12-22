@@ -1,0 +1,19 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "A Client without MAVLink FTP",
+  "description": "The Payload Manager has a catalogue, but the Client cannot read files over MAVLink FTP. The Client cannot grip, but it still uses the runtime reports and the generic operations.",
+  "scenario": "client-without-mavlink-ftp",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "what": "PAYLOAD_CATALOGUE_STATUS tells that a catalogue is AVAILABLE.", "why": "The Payload Manager sends only this status, not the file. The Client must download the file. This Client has no MAVLink FTP.", "lookAt": ["catalogue_state", "catalogue_revision", "catalogue_file_crc"]},
+    {"name": "COMPONENT_METADATA", "from": "manager", "what": "COMPONENT_METADATA gives the URI of the general metadata file.", "why": "The URI starts with mftp://, so only MAVLink FTP can read the file. That file tells where the catalogue is. The Client cannot read it, so it does not find the catalogue.", "lookAt": ["uri"]},
+    {"name": "COMMAND_LONG", "from": "gcs", "nth": 5, "what": "MAV_CMD_REQUEST_MESSAGE requests PAYLOAD_CATALOGUE_STATUS.", "why": "No download starts. The Client continues discovery with the runtime messages. No message tells the Payload Manager that the Client has no MAVLink FTP.", "lookAt": ["param1", "param4", "param5"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 2, "what": "PAYLOAD_CATALOGUE_STATUS answers the request of the Client.", "why": "The Client supports the manifest digest, so it can read the payload messages without the catalogue. It has no validated file, so no inventory lease starts.", "lookAt": ["definition_manifest_sha256", "request_id"]},
+    {"name": "PAYLOAD_INFO", "from": "manager", "nth": 4, "what": "PAYLOAD_INFO describes the Jaws of the Gripper.", "why": "The Jaws advertise only DEACTIVATE, a stop. Grip and release are actions of a capability profile, and the Client has no profile.", "lookAt": ["function_label", "capability_flags"]},
+    {"name": "PAYLOAD_INFO", "from": "manager", "nth": 6, "what": "PAYLOAD_INFO describes the Strobe of the searchlight.", "why": "The Strobe advertises ACTIVATE and DEACTIVATE. These are generic operations, which do not use the catalogue.", "lookAt": ["function_label", "capability_flags"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "what": "PAYLOAD_OPERATION_REQUEST requests a generic ACTIVATE of the Strobe.", "why": "Before this, the operator selected a grip. The Client did not send it, because it has no verified profile. The Strobe is different: PAYLOAD_INFO is sufficient for a generic operation.", "lookAt": ["operation", "payload_id", "function_id"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the ACTIVATE is COMPLETED with SUCCESS.", "why": "The Strobe is on. The Payload Manager does a generic operation in the same way for a Client with or without the catalogue.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 2, "what": "PAYLOAD_OPERATION_REQUEST requests a generic DEACTIVATE of the Strobe.", "why": "The operator switches off the Strobe. A stop also does not use the catalogue.", "lookAt": ["operation"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 6, "what": "PAYLOAD_OPERATION_STATUS: the DEACTIVATE is COMPLETED with SUCCESS.", "why": "The Strobe is off. The Client still has no lease, so it cannot know that it has found all functions and all inhibitions.", "lookAt": ["stage", "result"]}
+  ]
+}

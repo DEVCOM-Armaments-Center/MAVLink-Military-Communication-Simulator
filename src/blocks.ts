@@ -91,7 +91,7 @@ export const BLOCKS = [
     previousStatement: 'function_device',
   },
   {
-    type: 'client', colour: PARTY, tooltip: 'A Client is a ground station or software on the drone. The dialect support and TIMESYNC of the Client are in the settings of this block.',
+    type: 'client', colour: PARTY, tooltip: 'A Client is a ground station or software on the drone. The dialect support, TIMESYNC and MAVLink FTP of the Client are in the settings of this block.',
     message0: 'Client %1 id %2', args0: [text('NAME', 'Ground station'), text('ID', 'gcs')],
     message1: 'MAVLink system %1 component %2 (each 1 to 255)', args1: [integer('SYSTEM', 255, 1, 255), integer('COMPONENT', 190, 1, 255)],
     previousStatement: 'client', nextStatement: 'client',
