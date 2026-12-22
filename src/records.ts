@@ -63,9 +63,9 @@ export function records(clock: ManagerClock) {
       const input = (r: Fields) => String(r.input ?? "").slice(0, n);
       return fields.some(differs) || differs('input_len') || !same(input(rec.request), input(repeat)) ? 'duplicate' : 'identical';
     },
-    /** Records end with their instance epoch, or all at a restart; `keep` names those that outlive it. */
-    clear(keep: (r: RequestRecord) => boolean = () => false) {
-      for (const r of [...held.values()]) if (!keep(r)) held.delete(r.key);
+    /** Every record ends at a restart. */
+    clear() {
+      held.clear();
     },
   };
 }

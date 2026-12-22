@@ -316,7 +316,7 @@ function inject(fault: Record<string, unknown>) {
 }
 
 // Each control's label, and the Connector Fault it applies. The diagram's fault notes use the same words (view.ts).
-const FAULTS: [string, (manager: string, payloadId: number) => Record<string, unknown>][] = [
+const FAULTS: [string, (manager: string) => Record<string, unknown>][] = [
   ['Drop the next message to the Client', () => ({ fault: 'drop', direction: 'downlink' })],
   ['Drop the next message to the Payload Manager', () => ({ fault: 'drop', direction: 'uplink' })],
   ['Delay the next message to the Client by 1 s', () => ({ fault: 'delay', direction: 'downlink', delayMs: 1000 })],
@@ -325,7 +325,6 @@ const FAULTS: [string, (manager: string, payloadId: number) => Record<string, un
   ['Stop the uplink', () => ({ fault: 'link-down', direction: 'uplink' })],
   ['Start the downlink and the uplink', () => ({ fault: 'link-up', direction: 'both' })],
   ['Restart the Payload Manager', (manager) => ({ fault: 'restart', manager })],
-  ['Replace the payload behind the Payload Manager', (manager, payloadId) => ({ fault: 'hot-swap', manager, payloadId })],
   ['Demate the payload and its Payload Manager', (manager) => ({ fault: 'demate', manager })],
   ['Mate the payload and its Payload Manager', (manager) => ({ fault: 'mate', manager })],
 ];
@@ -335,7 +334,7 @@ $('apply-fault').onclick = () => {
   // A payload-side event is of the Payload Manager in the selected message, else of the first one.
   const e = result?.log[selected];
   const m = ran().payloadManagers.find((pm) => e && [e.from, ...e.to].some((id) => id === pm.id || id === `${pm.id}-device`)) ?? ran().payloadManagers[0];
-  inject(FAULTS[+faultSelect.value][1](m.id, m.payloads[0].payloadId));
+  inject(FAULTS[+faultSelect.value][1](m.id));
 };
 
 /** Which directions of the link are down at `ms`, from the run's link faults. */

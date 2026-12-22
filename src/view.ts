@@ -56,7 +56,6 @@ function fault(kind: string, f: Record<string, any>) {
     case 'link-down': return `${link} stopped`;
     case 'link-up': return `${link} started`;
     case 'restart': return 'Payload Manager restarts';
-    case 'hot-swap': return `payload ${f.payloadId} hot-swapped`;
   }
   return kind;
 }

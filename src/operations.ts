@@ -240,14 +240,6 @@ export function functionOperations(traits: Traits, behaviour: DeviceBehaviour | 
       }
       settleStops();
     },
-    /** The payload was replaced: every outstanding operation ends, and none is carried out on the replacement. */
-    retire(ending: Ending) {
-      for (const o of [...outstanding]) {
-        if (!outstanding.includes(o)) continue;
-        device.withdraw(o);
-        end(o, ending);
-      }
-    },
     /** The state the function rests in: where a command still on the Device started from. */
     resting(): State {
       const running = device.running();

@@ -69,11 +69,11 @@ export interface Party {
   act?(action: ClientAction, io: Io, manager?: string): void;
   /** What it believes at virtual time `nowMs` (Clients only). */
   belief?(nowMs: number): unknown;
-  /** Undergoes a restart or a payload hot-swap (Payload Managers only). */
+  /** Undergoes a restart, a demate or a mate (Payload Managers only). */
   fault?(fault: ConnectorFault): void;
   /** The Connector's link speed changed (`io.bitsPerSecond`). */
   linkChanged?(io: Io): void;
-  /** A payload is attached or a function removed (Payload Managers only). */
+  /** A function moves to a new descriptor (Payload Managers only). */
   change?(c: InventoryChange): void;
 }
 
@@ -90,7 +90,7 @@ export interface Io {
 
 /** The log name of each event of the payload side: none of them is a fault of the link. */
 const MANAGER_EVENTS: Record<string, string> = {
-  restart: 'Payload Manager restarts', 'hot-swap': 'Payload replaced behind the Payload Manager',
+  restart: 'Payload Manager restarts',
   demate: 'Payload and its Payload Manager demated', mate: 'Payload and its Payload Manager mated',
 };
 

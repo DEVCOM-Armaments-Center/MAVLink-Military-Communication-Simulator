@@ -128,15 +128,13 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
       ...ids, ...answer,
     }, decl.catalogue && (rule === RULES.announce || rule === RULES.catalogueStatus) ? CATALOGUE_RULES.status : rule);
 
-  // Each payload's instance epoch. Every new one, after a hot-swap or a restart, is greater than every earlier one.
+  // Each payload's instance epoch. Every new one, after a restart, is greater than every earlier one.
   const epochs = new Map(decl.payloads.map((p) => [p.payloadId, 1n]));
   let lastEpoch = 1n;
-  /** Epochs retired by a hot-swap since the last restart, as `payload/epoch`. */
-  const retired = new Set<string>();
   let restarted = false;
   /** Whether the payload is known replaced since `epoch` (GP #stops, step 8 for a generic stop). */
   const replacedSince = (payloadId: number, epoch: bigint) =>
-    epoch !== 0n && epoch !== epochs.get(payloadId) && (retired.has(`${payloadId}/${epoch}`) || (restarted && !decl.sameEquipmentAcrossRestarts));
+    epoch !== 0n && epoch !== epochs.get(payloadId) && restarted && !decl.sameEquipmentAcrossRestarts;
   /** Each function's descriptor_revision, by `payload/function`; 1 until a redescription raises it. */
   const descriptors = new Map<string, number>();
   const descriptorOf = (payloadId: number, functionId: number) => descriptors.get(`${payloadId}/${functionId}`) ?? 1;
@@ -497,7 +495,6 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     reportSequence = 0;
     restarted = true;
     down = true;
-    retired.clear();
     records.clear();
     for (const p of payloads) epochs.set(p.payloadId, ++lastEpoch);
     revision = 1; // a new manager epoch starts the catalogue revision again (PM #runtime-changes)
@@ -529,26 +526,6 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     down = true;
     for (const fn of functions) connect(fn); // cut off whatever its Device was doing
     queries.discard();
-  };
-
-  /** The Device replaces the payload: a new instance, in its initial state, and the old one's requests end. */
-  const hotSwap = (payloadId: number) => {
-    if (!epochs.has(payloadId)) return;
-    retired.add(`${payloadId}/${epochs.get(payloadId)}`);
-    epochs.set(payloadId, ++lastEpoch);
-    // A stop that carried epoch 0 keeps its record across replacements.
-    records.clear((r) => r.request.payload_id !== payloadId || (r.stop && r.request.instance_epoch === 0n));
-    io.device('Device interface: payload replaced', { payload_id: payloadId }, RULES.device, true);
-    const swapped = functions.filter((fn) => fn.p.payloadId === payloadId);
-    for (const fn of swapped) {
-      fn.ops.retire({ stage: 'FAILED', result: 'STALE_INSTANCE', rule: RULES.replaced });
-      connect(fn);
-    }
-    revision++;
-    publish();
-    if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change); // the new instance epoch is in the catalogue
-    for (const fn of swapped) payloadInfo(fn, RULES.replaced);
-    swapped.forEach(reportInhibits);
   };
 
   /** The COMMAND_LONG being answered. */
@@ -588,7 +565,6 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     id: decl.id, name: decl.name, role: 'Payload Manager', tx: endpoint(decl.systemId, decl.componentId),
     fault(f) {
       if (f.fault === 'restart') restart();
-      else if (f.fault === 'hot-swap') hotSwap(f.payloadId);
       else if (f.fault === 'demate') demate();
       else if (f.fault === 'mate') restart(true);
     },
@@ -607,46 +583,16 @@ export function payloadManager(decl: PayloadManagerDecl, behaviours: DeviceBehav
     },
     linkChanged: () => queries.capacityChanged(),
     change(c: InventoryChange) {
-      if ('redescribe' in c) {
-        const fn = find(c.redescribe.payloadId, c.redescribe.functionId);
-        if (!fn) return;
-        const key = `${fn.p.payloadId}/${fn.f.functionId}`;
-        descriptors.set(key, descriptorOf(fn.p.payloadId, fn.f.functionId) + 1);
-        if (c.redescribe.label) fn.f.label = c.redescribe.label;
-        // An accepted request runs on to its real outcome; a new one must name the new descriptor.
-        revision++;
-        publish();
-        if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change);
-        return payloadInfo(fn, RULES.redescribed);
-      }
-      if ('attach' in c) {
-        const attached = structuredClone(c.attach);
-        payloads.push(attached);
-        epochs.set(attached.payloadId, ++lastEpoch);
-        const added = track(attached);
-        functions.push(...added);
-        added.forEach(setUp);
-        revision++;
-        publish();
-        catalogueStatus(decl.catalogue ? CATALOGUE_RULES.change : RULES.announce);
-        for (const fn of added) payloadInfo(fn, RULES.announce);
-        added.forEach(reportInhibits);
-        return queries.capacityChanged();
-      }
-      const gone = functions.filter(({ p, f }) => p.payloadId === c.remove.payloadId && (c.remove.functionId === undefined || f.functionId === c.remove.functionId));
-      for (const fn of gone) {
-        fn.ops.fn.availability = 'NOT_PRESENT';
-        fn.renewUntil = -1;
-        for (const r of fn.inhibits) r.generation++; // silence never removes an inhibition; the next catalogue does
-        reportState(fn, CATALOGUE_RULES.removal);
-        functions.splice(functions.indexOf(fn), 1);
-        fn.p.functions = fn.p.functions.filter((f) => f !== fn.f);
-      }
-      for (const p of payloads.filter((p) => !p.functions.length)) payloads.splice(payloads.indexOf(p), 1);
+      const fn = find(c.redescribe.payloadId, c.redescribe.functionId);
+      if (!fn) return;
+      const key = `${fn.p.payloadId}/${fn.f.functionId}`;
+      descriptors.set(key, descriptorOf(fn.p.payloadId, fn.f.functionId) + 1);
+      if (c.redescribe.label) fn.f.label = c.redescribe.label;
+      // An accepted request runs on to its real outcome; a new one must name the new descriptor.
       revision++;
       publish();
-      catalogueStatus(decl.catalogue ? CATALOGUE_RULES.change : RULES.announce);
-      queries.capacityChanged(); // stops the schedules of removed functions; their rules stay installed
+      if (decl.catalogue) catalogueStatus(CATALOGUE_RULES.change);
+      payloadInfo(fn, RULES.redescribed);
     },
     receive(m) {
       if (down) return;
