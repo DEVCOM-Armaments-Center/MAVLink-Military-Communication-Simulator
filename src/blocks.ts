@@ -212,11 +212,6 @@ export const BLOCKS = [
     message0: 'at %1 s, manager %2 %3', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }, dropdown('FAULT', [['restarts', 'restart'], ['is demated', 'demate'], ['is mated', 'mate']])],
     previousStatement: 'fault', nextStatement: 'fault',
   },
-  {
-    type: 'fault_hot_swap', colour: FAULT, tooltip: 'A new payload replaces the payload. The new payload has a new instance epoch.',
-    message0: 'at %1 s, manager %2 hot-swaps payload %3', args0: [seconds('SECONDS'), { type: 'field_input', name: 'MANAGER', text: 'manager' }, id('PAYLOAD', 1)],
-    previousStatement: 'fault', nextStatement: 'fault',
-  },
 ];
 
 const chain = (blocks: Block[]) => blocks.reduceRight<{ block: Block } | undefined>((next, b) => ({ block: next ? { ...b, next } : b }), undefined);
@@ -254,7 +249,7 @@ export const SHOWN: Record<string, string[]> = {
   client: ['id', 'name', 'systemId', 'componentId'],
   scenario: ['name', 'untilMs', 'actions', 'faults', 'deviceBehaviours'],
 };
-const FAULT_SHOWN = ['atMs', 'fault', 'direction', 'message', 'count', 'delayMs', 'manager', 'payloadId'];
+const FAULT_SHOWN = ['atMs', 'fault', 'direction', 'message', 'count', 'delayMs', 'manager'];
 const ACTION_SHOWN = ['atMs', 'client', 'operation', 'profile', 'payloadId', 'functionId', 'resend', 'cancel', 'command', 'control'];
 for (const b of BLOCKS) {
   if (b.type.startsWith('fault_')) SHOWN[b.type] = FAULT_SHOWN;
@@ -387,7 +382,7 @@ function faultBlock(c: ConnectorFault): Block {
   if (c.fault === 'delay') return { type: 'fault_delay', ...kept, fields: { ...at(c), ...match, HOLD: (f.delayMs ?? 1000) / 1000 } };
   if (c.fault === 'link-down' || c.fault === 'link-up') return { type: 'fault_link', ...kept, fields: { ...at(c), FAULT: c.fault, DIRECTION: match.DIRECTION } };
   if (c.fault === 'restart' || c.fault === 'demate' || c.fault === 'mate') return { type: 'fault_manager', ...kept, fields: { ...at(c), MANAGER: c.manager, FAULT: c.fault } };
-  return { type: 'fault_hot_swap', ...kept, fields: { ...at(c), MANAGER: f.manager, PAYLOAD: f.payloadId } };
+  throw new Error(`No block for fault ${(c as ConnectorFault).fault}`);
 }
 function faultOf(b: Block): ConnectorFault | undefined {
   const f = b.fields!;
@@ -399,7 +394,6 @@ function faultOf(b: Block): ConnectorFault | undefined {
     if (b.type === 'fault_delay') return { atMs, fault: 'delay', ...match, ...omit({ delayMs: ms(f.HOLD) }, { delayMs: 1000 }) };
     if (b.type === 'fault_link') return { atMs, fault: f.FAULT, ...dir };
     if (b.type === 'fault_manager') return { atMs, fault: f.FAULT, manager: String(f.MANAGER) };
-    if (b.type === 'fault_hot_swap') return { atMs, fault: 'hot-swap', manager: String(f.MANAGER), payloadId: Number(f.PAYLOAD) };
   })();
   const kept = restOf(b);
   // A default written out stays only while the block still shows that default.

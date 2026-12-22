@@ -142,7 +142,6 @@ export const CATALOGUE_RULES = {
   },
   constraint: { text: 'Each member of a catalogue constraint names a capability-profile binding in this catalogue, and an action or property that its profile declares.', href: `${PM}#capability-profiles` },
   profile: { text: 'A capability profile validates against the supported schema. The profiles bound to one function do not use the same identifiers.', href: `${PM}#capability-profiles` },
-  removal: { text: 'If possible, the Payload Manager first reports PAYLOAD_STATE with availability NOT_PRESENT. Then it removes the entries from the next catalogue.', href: `${PM}#runtime-changes` },
 } satisfies Record<string, Rule>;
 
 export const FTP_RULES = {

@@ -68,7 +68,7 @@ A change that a Scenario makes to its Example's Project for that run only, such 
 _Avoid_: variant, override, mode
 
 **Connector Fault**:
-A degradation applied to the Connector: a dropped, delayed, or duplicated message, or the link going down. A restart, a demate or a payload replacement is not a Connector Fault: it happens to the Payload Manager or its payload, and the fault list names it so.
+A degradation applied to the Connector: a dropped, delayed, or duplicated message, or the link going down. A restart or a demate is not a Connector Fault: it happens to the Payload Manager and its payload, and the fault list names it so.
 _Avoid_: error, failure (alone)
 
 ## Guidance

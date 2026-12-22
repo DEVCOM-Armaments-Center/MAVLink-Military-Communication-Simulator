@@ -643,17 +643,12 @@
         },
         "inventoryChanges": {
           "type": "array",
-          "description": "At virtual times: a payload attached to a Payload Manager, a Function removed from it, or a Function moved to a new descriptor. If functionId is absent, all Functions of the payload are removed.",
+          "description": "At virtual times, a Function moves to a new descriptor.",
           "items": {
-            "type": "object", "required": ["atMs", "manager"], "oneOf": [{ "required": ["attach"] }, { "required": ["remove"] }, { "required": ["redescribe"] }], "additionalProperties": false,
+            "type": "object", "required": ["atMs", "manager", "redescribe"], "additionalProperties": false,
             "properties": {
               "atMs": { "type": "integer", "minimum": 0 },
               "manager": { "$ref": "#/$defs/id" },
-              "attach": { "$ref": "#/$defs/payload" },
-              "remove": {
-                "type": "object", "required": ["payloadId"], "additionalProperties": false,
-                "properties": { "payloadId": { "$ref": "#/$defs/logicalId" }, "functionId": { "$ref": "#/$defs/logicalId" } }
-              },
               "redescribe": {
                 "type": "object", "required": ["payloadId", "functionId"], "additionalProperties": false,
                 "description": "The Function moves to a new descriptor. Its descriptor_revision increases. If you set a label, the descriptor has this new label.",
@@ -688,19 +683,17 @@
       "additionalProperties": false,
       "properties": {
         "atMs": { "type": "integer", "minimum": 0 },
-        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "hot-swap", "demate", "mate"], "description": "restart, hot-swap, demate and mate are events on the payload side, not on the link. hot-swap replaces the payload behind a Payload Manager that continues to operate. demate removes the payload and its Payload Manager from the Connector. The Payload Manager then sends no messages. mate connects them again. The Payload Manager then switches on with a new manager_epoch, and its payload is in its initial state." },
+        "fault": { "enum": ["drop", "delay", "duplicate", "link-down", "link-up", "restart", "demate", "mate"], "description": "restart, demate and mate are events on the payload side, not on the link. demate removes the payload and its Payload Manager from the Connector. The Payload Manager then sends no messages. mate connects them again. The Payload Manager then switches on with a new manager_epoch, and its payload is in its initial state." },
         "direction": { "$ref": "#/$defs/direction" },
         "message": { "type": "string", "description": "The message name to match. If absent, all messages match." },
         "fields": { "type": "object", "description": "Decoded field values to match, with enum entries by name." },
         "count": { "type": "integer", "minimum": 1, "description": "The number of messages that match. Default 1." },
         "delayMs": { "type": "integer", "minimum": 1, "description": "The time that a delay keeps the message. Default 1000." },
-        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, whose payload is replaced, or that is demated or mated with its payload." },
-        "payloadId": { "$ref": "#/$defs/logicalId", "description": "The payload replaced by a hot-swap." }
+        "manager": { "$ref": "#/$defs/id", "description": "The Payload Manager that restarts, or that is demated or mated with its payload." }
       },
       "allOf": [
-        { "if": { "properties": { "fault": { "enum": ["restart", "hot-swap", "demate", "mate"] } } }, "then": { "required": ["manager"] } },
-        { "if": { "properties": { "fault": { "const": "hot-swap" } } }, "then": { "required": ["payloadId"] } },
-        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "hot-swap", "demate", "mate"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
+        { "if": { "properties": { "fault": { "enum": ["restart", "demate", "mate"] } } }, "then": { "required": ["manager"] } },
+        { "if": { "properties": { "fault": { "enum": ["link-down", "link-up", "restart", "demate", "mate"] } } }, "then": { "properties": { "message": false, "fields": false, "count": false, "delayMs": false } } }
       ]
     },
     "builtInScenario": {

@@ -202,7 +202,7 @@ export interface Scenario {
   deviceBehaviours?: DeviceBehaviour[];
   /** The Connector's link speed changes at virtual times. */
   linkSpeeds?: { atMs: number; bitsPerSecond: number }[];
-  /** Payloads attached to, or functions removed from, a Payload Manager at virtual times. */
+  /** Functions moved to a new descriptor at virtual times. */
   inventoryChanges?: InventoryChange[];
   /** The vehicle's landed state changes, at virtual times. */
   landedStates?: { atMs: number; landedState: string }[];
@@ -247,15 +247,10 @@ export function forBuild(example: Project, scenario: Scenario & { example?: stri
   return structuredClone({ ...project, scenarios: [own, ...(project.scenarios ?? [])] });
 }
 
-/** A payload attached to a Payload Manager, a function (all of a payload's when functionId is absent) removed, or a function redescribed. */
-export type InventoryChange = { atMs: number; manager: string } & (
-  | { attach: PayloadDecl }
-  | { remove: { payloadId: number; functionId?: number } }
-  /** The function moves to a new descriptor (a new descriptor_revision), with a new label when one is given. */
-  | { redescribe: { payloadId: number; functionId: number; label?: string } }
-);
+/** The function moves to a new descriptor (a new descriptor_revision), with a new label when one is given. */
+export type InventoryChange = { atMs: number; manager: string; redescribe: { payloadId: number; functionId: number; label?: string } };
 /**
- * A Connector Fault, or an event of the payload side: a Payload Manager restart, a payload replaced behind it (hot-swap),
+ * A Connector Fault, or an event of the payload side: a Payload Manager restart,
  * or the payload pulled off the Connector with its Payload Manager (demate) and put back (mate).
  * Uplink is Client to Payload Manager, downlink the reverse. drop, delay and
  * duplicate act on the next `count` matching messages sent from `atMs`; delay holds the message
@@ -265,7 +260,6 @@ export type ConnectorFault = { atMs: number } & (
   | { fault: 'drop' | 'delay' | 'duplicate'; direction?: Direction; message?: string; fields?: Record<string, unknown>; count?: number; delayMs?: number }
   | { fault: 'link-down' | 'link-up'; direction?: Direction }
   | { fault: 'restart' | 'demate' | 'mate'; manager: string }
-  | { fault: 'hot-swap'; manager: string; payloadId: number }
 );
 export type Direction = 'uplink' | 'downlink' | 'both';
 
