@@ -1,0 +1,22 @@
+{
+  "name": "A Payload Manager Without MAVLink FTP",
+  "description": "The Client can read files over MAVLink FTP, but the Payload Manager of the Flashlight is Runtime-only. It has no MAVLink FTP server and publishes no catalogue. It answers UNSUPPORTED to the request for COMPONENT_METADATA, so the Client starts no download. The Client finds the light from the runtime reports, and switches it on and off with generic operations.",
+  "rule": "https://mavlink-m.dronecode.org/en/services/generic_payload.html#discovery",
+  "example": "flashlight",
+  "untilMs": 4000,
+  "actions": [
+    {"atMs": 1500, "client": "gcs", "operation": "PAYLOAD_OPERATION_ACTIVATE", "payloadId": 1, "functionId": 1},
+    {"atMs": 3000, "client": "gcs", "operation": "PAYLOAD_OPERATION_DEACTIVATE", "payloadId": 1, "functionId": 1}
+  ],
+  "checkpoints": [
+    {"label": "Client requests COMPONENT_METADATA", "message": {"name": "COMMAND_LONG", "from": "gcs", "fields": {"param1": "397 (COMPONENT_METADATA)"}}},
+    {"label": "Payload Manager has no metadata files: UNSUPPORTED", "message": {"name": "COMMAND_ACK", "from": "manager", "fields": {"result": "MAV_RESULT_UNSUPPORTED"}}},
+    {"label": "Payload Manager reports the catalogue UNAVAILABLE, with unknown counts", "message": {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "fields": {"catalogue_state": "PAYLOAD_CATALOGUE_STATE_UNAVAILABLE", "request_id": 1}}},
+    {"label": "Client supports the manifest digest, knows the light from PAYLOAD_INFO, and has no lease", "belief": {"client": "gcs", "expect": {"1/25": {"manifest": "supported", "catalogue": "PAYLOAD_CATALOGUE_STATE_UNAVAILABLE", "lease": "none", "functions": {"1/1": {"functionLabel": "Light"}}}}}},
+    {"label": "Client switches on the light with a generic ACTIVATE", "message": {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": {"operation": "PAYLOAD_OPERATION_ACTIVATE", "payload_id": 1, "function_id": 1}}},
+    {"label": "ACTIVATE is COMPLETED with SUCCESS", "message": {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": {"operation": "PAYLOAD_OPERATION_ACTIVATE", "payload_id": 1, "function_id": 1, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS"}}},
+    {"label": "Client switches off the light with a generic DEACTIVATE", "message": {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "fields": {"operation": "PAYLOAD_OPERATION_DEACTIVATE", "payload_id": 1, "function_id": 1}}},
+    {"label": "DEACTIVATE is COMPLETED with SUCCESS", "message": {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "fields": {"operation": "PAYLOAD_OPERATION_DEACTIVATE", "payload_id": 1, "function_id": 1, "stage": "PAYLOAD_OPERATION_STAGE_COMPLETED", "result": "PAYLOAD_OPERATION_RESULT_SUCCESS"}}},
+    {"label": "The Client sends no MAVLink FTP message", "message": {"name": "FILE_TRANSFER_PROTOCOL", "from": "gcs", "absent": true}}
+  ]
+}

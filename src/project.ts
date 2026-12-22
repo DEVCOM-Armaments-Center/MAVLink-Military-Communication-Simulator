@@ -179,6 +179,8 @@ export interface ClientDecl {
   dialectSupport?: 'full' | 'none';
   /** false: it runs no TIMESYNC exchanges, so it has no usable time basis for a monotonic-only Payload Manager. */
   timesync?: boolean;
+  /** false: it cannot read files over MAVLink FTP, so it gets no catalogue, capability profile or events metadata. */
+  mavlinkFtp?: boolean;
 }
 
 export interface Scenario {

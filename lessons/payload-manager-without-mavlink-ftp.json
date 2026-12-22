@@ -1,0 +1,18 @@
+{
+  "$schema": "../lesson.schema.json",
+  "title": "A Payload Manager without MAVLink FTP",
+  "description": "The Client can read files over MAVLink FTP, but the Payload Manager has no MAVLink FTP and no catalogue. The Client uses the runtime reports and the generic operations.",
+  "scenario": "payload-manager-without-mavlink-ftp",
+  "parent": "catalogue-and-profile-actions",
+  "messages": [
+    {"name": "COMMAND_LONG", "from": "gcs", "what": "MAV_CMD_REQUEST_MESSAGE requests COMPONENT_METADATA.", "why": "The Client has MAVLink FTP, so it can read metadata files. It asks where they are.", "lookAt": ["command", "param1"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "what": "PAYLOAD_CATALOGUE_STATUS tells that the catalogue is UNAVAILABLE.", "why": "The Payload Manager is Runtime-only: it publishes no catalogue. The counts are 65535, which means unknown.", "lookAt": ["catalogue_state", "payload_count", "function_count"]},
+    {"name": "PAYLOAD_INFO", "from": "manager", "what": "PAYLOAD_INFO describes the Light: its type, its label and its generic operations.", "why": "The Payload Manager sends it after startup. Without a catalogue, this message is the only description of the function.", "lookAt": ["function_label", "function_type", "capability_flags"]},
+    {"name": "COMMAND_ACK", "from": "manager", "what": "COMMAND_ACK: the result is UNSUPPORTED.", "why": "The Payload Manager has no metadata files, so it gives no URI. The Client has nothing to download and sends no MAVLink FTP message.", "lookAt": ["command", "result"]},
+    {"name": "PAYLOAD_CATALOGUE_STATUS", "from": "manager", "nth": 2, "what": "PAYLOAD_CATALOGUE_STATUS answers the request of the Client: UNAVAILABLE again.", "why": "The Client supports the manifest digest, so it can read the payload messages without a catalogue. No inventory lease starts.", "lookAt": ["catalogue_state", "definition_manifest_sha256", "request_id"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "what": "PAYLOAD_OPERATION_REQUEST requests a generic ACTIVATE of the Light.", "why": "PAYLOAD_INFO advertises ACTIVATE. A generic operation does not use a catalogue or a profile.", "lookAt": ["operation", "payload_id", "function_id"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 3, "what": "PAYLOAD_OPERATION_STATUS: the ACTIVATE is COMPLETED with SUCCESS.", "why": "The Light is on. The Client did not read a file to do this.", "lookAt": ["stage", "result"]},
+    {"name": "PAYLOAD_OPERATION_REQUEST", "from": "gcs", "nth": 2, "what": "PAYLOAD_OPERATION_REQUEST requests a generic DEACTIVATE of the Light.", "why": "The operator switches off the Light.", "lookAt": ["operation"]},
+    {"name": "PAYLOAD_OPERATION_STATUS", "from": "manager", "nth": 6, "what": "PAYLOAD_OPERATION_STATUS: the DEACTIVATE is COMPLETED with SUCCESS.", "why": "The Light is off. Both this Payload Manager and a Client without MAVLink FTP give the same result: runtime reports and generic operations only.", "lookAt": ["stage", "result"]}
+  ]
+}

@@ -245,6 +245,11 @@
           "type": "boolean",
           "default": true,
           "description": "false: this Client runs no TIMESYNC exchanges. Thus it has no usable time basis for a monotonic Payload Manager."
+        },
+        "mavlinkFtp": {
+          "type": "boolean",
+          "default": true,
+          "description": "false: this Client cannot read files over MAVLink FTP. Thus it gets no catalogue and no capability profiles, and can use only the runtime reports and the generic operations."
         }
       }
     },
